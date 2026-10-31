@@ -1,0 +1,27 @@
+:root {
+  --paper: #eef1ec; --ink: #1b2a2f; --muted: #5d6d72; --line: #cdd5cf;
+  --sin_tocar: #9aa8ad; --pendiente: #6f8fa8; --jugando: #d9a441; --pasado: #3e7c59; --abandonado: #b4533c;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.5 "IBM Plex Sans", system-ui, sans-serif; }
+main { max-width: 56rem; margin: 0 auto; padding: 2.5rem 1rem 4rem; }
+h1 { font: 800 clamp(2rem, 6vw, 3.25rem)/1.05 "Bricolage Grotesque", system-ui, sans-serif; margin: 0 0 1.25rem; }
+form, .tools { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+input, select, button { font: inherit; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+form input { flex: 1 1 18rem; }
+button { background: var(--ink); color: var(--paper); border-color: var(--ink); cursor: pointer; }
+:focus-visible { outline: 3px solid var(--jugando); outline-offset: 2px; }
+#msg, #progress { color: var(--muted); margin: .5rem 0 0; }
+#headline { font: 600 1.5rem/1.2 "Bricolage Grotesque", system-ui, sans-serif; margin: 2rem 0 .75rem; }
+#bar { display: flex; height: 2.25rem; border-radius: 4px; overflow: hidden; background: var(--line); }
+#bar span { transition: flex-grow .4s; }
+#legend { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; list-style: none; padding: 0; margin: .75rem 0 1.5rem; }
+#legend i { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; margin-right: .4rem; }
+table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+th { text-align: left; font-weight: 500; color: var(--muted); border-bottom: 2px solid var(--ink); padding: .4rem; }
+td { padding: .4rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+td.game { display: flex; align-items: center; gap: .75rem; }
+td.game img { width: 92px; height: 35px; object-fit: cover; border-radius: 3px; background: var(--line); }
+td select { padding: .3rem .5rem; }
+@media (max-width: 36rem) { td.game img { display: none; } }
+@media (prefers-reduced-motion: reduce) { #bar span { transition: none; } }

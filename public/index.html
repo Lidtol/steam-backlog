@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Steam Backlog</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Tu backlog de Steam</h1>
+      <form id="form">
+        <input id="q" placeholder="SteamID64, URL de perfil o nombre de usuario" required>
+        <button>Cargar biblioteca</button>
+      </form>
+      <p id="msg" role="status"></p>
+    </header>
+
+    <section id="summary" hidden>
+      <p id="headline"></p>
+      <div id="bar" role="img" aria-label="Reparto de la biblioteca por estado"></div>
+      <ul id="legend"></ul>
+      <div class="tools">
+        <input id="search" type="search" placeholder="Buscar juego">
+        <select id="filter"></select>
+        <button id="check" type="button">Comprobar logros</button>
+        <span id="progress"></span>
+      </div>
+    </section>
+
+    <table id="table" hidden>
+      <thead><tr><th>Juego</th><th>Horas</th><th>Logros</th><th>Estado</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
