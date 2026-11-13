@@ -1,0 +1,67 @@
+<dialog #dialog id="picker" aria-labelledby="pk-title" (close)="stopRun()">
+  <div class="pk-head">
+    <h2 id="pk-title">¿Qué juego me apetece pasarme ahora?</h2>
+    <button type="button" aria-label="Cerrar" (click)="close()">✕</button>
+  </div>
+
+  @if (view() === 'setup') {
+    <section id="pk-setup">
+      <p id="pk-info">
+        @if (candidates().length) {
+          {{ candidates().length }} juegos candidatos (sin tocar, pendientes y en curso). Elige una
+          etiqueta de Steam o ve libre.
+          @if (missingTags()) {
+            Faltan las etiquetas de {{ missingTags() }} juegos.
+          }
+        } @else {
+          No hay juegos candidatos: todos están pasados, abandonados o sin final.
+        }
+      </p>
+      @if (candidates().length) {
+        <div id="pk-chips">
+          <button type="button" (click)="startRun('')">Libre ({{ candidates().length }})</button>
+          @for (t of topTags(); track t[0]) {
+            <button type="button" (click)="startRun(t[0])">{{ t[0] }} ({{ t[1] }})</button>
+          }
+        </div>
+      }
+      @if (missingTags()) {
+        <button type="button" [disabled]="loadingTags()" (click)="loadTags()">
+          Cargar etiquetas
+        </button>
+      }
+      <span id="pk-progress">{{ progress() }}</span>
+    </section>
+  } @else if (duel(); as d) {
+    <section id="pk-duel">
+      <p>Duelo {{ d.n }}: ¿cuál te apetece más ahora?</p>
+      <div class="pk-cards">
+        @for (g of [d.a, d.b]; track g.appid) {
+          <button type="button" (click)="pick(g)">
+            <img
+              alt=""
+              [src]="'https://cdn.cloudflare.steamstatic.com/steam/apps/' + g.appid + '/header.jpg'"
+              (error)="hideImage($event)"
+            />
+            <strong>{{ g.name }}</strong>
+            <span>{{ hours(g) }} h{{ cardTags(g) ? ' · ' + cardTags(g) : '' }}</span>
+          </button>
+        }
+      </div>
+      <p><button type="button" (click)="stopRun()">Parar y ver mi cola</button></p>
+    </section>
+  }
+
+  @if (queue().length) {
+    <section id="pk-queue">
+      <h3>Tu cola{{ backlog.saved.queueTag ? ' · ' + backlog.saved.queueTag : '' }}</h3>
+      <ol id="pk-list">
+        @for (g of queue(); track g.appid) {
+          <li>
+            {{ g.name }} <small>{{ hours(g) }} h</small>
+          </li>
+        }
+      </ol>
+    </section>
+  }
+</dialog>

@@ -1,0 +1,89 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { Game } from './api';
+import { Backlog, STATUSES, Status } from './backlog';
+import { Picker } from './picker/picker';
+
+@Component({
+  selector: 'app-root',
+  imports: [Picker],
+  templateUrl: './app.html',
+})
+export class App {
+  protected readonly backlog = inject(Backlog);
+  protected readonly statuses = STATUSES;
+
+  protected readonly msg = signal('');
+  protected readonly loaded = signal(false);
+  protected readonly search = signal('');
+  protected readonly filter = signal<Status | ''>('');
+  protected readonly progress = signal('');
+  protected readonly checking = signal(false);
+  protected readonly detecting = signal(false);
+
+  protected readonly summary = computed(() => {
+    const counts = this.backlog.counts();
+    const withEnd = this.backlog.games().length - counts.sin_final;
+    const pct = withEnd ? Math.round((counts.pasado / withEnd) * 100) : 0;
+    return (
+      `${counts.pasado} pasados de ${withEnd} juegos con final (${pct} %)` +
+      (counts.sin_final ? `, ${counts.sin_final} sin final` : '')
+    );
+  });
+
+  protected readonly rows = computed(() => {
+    this.backlog.version();
+    const term = this.search().toLowerCase();
+    const filter = this.filter();
+    return this.backlog
+      .games()
+      .filter(
+        (g) =>
+          g.name.toLowerCase().includes(term) && (!filter || this.backlog.statusOf(g) === filter),
+      )
+      .slice(0, 300)
+      .map((g) => {
+        const hint = this.backlog.saved.store[g.appid];
+        return {
+          game: g,
+          ach: this.backlog.saved.ach[g.appid],
+          status: this.backlog.statusOf(g),
+          suggestion: !this.backlog.saved.status[g.appid] && hint?.endless ? hint : null,
+        };
+      });
+  });
+
+  protected async load(q: string) {
+    this.msg.set('Cargando…');
+    try {
+      await this.backlog.load(q);
+      this.msg.set('');
+      this.loaded.set(true);
+    } catch (err) {
+      this.msg.set((err as Error).message);
+    }
+  }
+
+  protected setStatus(g: Game, status: string) {
+    this.backlog.setStatus(g.appid, status as Status);
+  }
+
+  protected async checkAchievements() {
+    this.checking.set(true);
+    await this.backlog.checkAchievements((m) => this.progress.set(m));
+    this.checking.set(false);
+  }
+
+  protected async detectEndless() {
+    this.detecting.set(true);
+    await this.backlog.detectEndless((m) => this.progress.set(m));
+    this.detecting.set(false);
+  }
+
+  protected hours(g: Game) {
+    return (g.minutes / 60).toFixed(1);
+  }
+
+  protected hideImage(e: Event) {
+    (e.target as HTMLElement).style.visibility = 'hidden';
+  }
+}

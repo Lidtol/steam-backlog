@@ -1,0 +1,189 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { Api, Game, StoreInfo } from './api';
+
+export const STATUS = {
+  sin_tocar: 'Sin tocar',
+  pendiente: 'Pendiente',
+  jugando: 'Jugando',
+  pasado: 'Pasado',
+  abandonado: 'Abandonado',
+  sin_final: 'Sin final',
+} as const;
+export type Status = keyof typeof STATUS;
+export const STATUSES = Object.entries(STATUS) as [Status, string][];
+
+/** Los juegos que tiene sentido proponer para pasarse ahora. */
+export const CANDIDATE: Status[] = ['sin_tocar', 'pendiente', 'jugando'];
+
+export interface Achievements {
+  total: number;
+  achieved: number;
+  minutes: number; // minutos jugados cuando se consultaron, para saber si hay que volver a consultar
+}
+
+/** Lo que se guarda en localStorage para cada usuario de Steam. */
+export interface Saved {
+  status: Record<number, Status>;
+  ach: Record<number, Achievements>;
+  store: Record<number, StoreInfo>;
+  tags: Record<number, string[]>;
+  duels: Record<string, number>;
+  queue: number[];
+  queueTag: string;
+}
+
+const empty = (): Saved => ({
+  status: {},
+  ach: {},
+  store: {},
+  tags: {},
+  duels: {},
+  queue: [],
+  queueTag: '',
+});
+
+/** Estado de la biblioteca cargada y lo que el usuario ha ido guardando sobre ella. */
+@Injectable({ providedIn: 'root' })
+export class Backlog {
+  private readonly api = inject(Api);
+
+  readonly games = signal<Game[]>([]);
+  steamid = '';
+
+  // `saved` puede ser grande (duelos, logros de cientos de juegos), así que se modifica en el sitio en vez de
+  // copiarlo. Cada cambio se anuncia subiendo `version`, y todo lo que depende de `saved` la lee.
+  saved: Saved = empty();
+  readonly version = signal(0);
+
+  readonly counts = computed(() => {
+    this.version();
+    const counts = Object.fromEntries(STATUSES.map(([k]) => [k, 0])) as Record<Status, number>;
+    this.games().forEach((g) => counts[this.statusOf(g)]++);
+    return counts;
+  });
+
+  async load(q: string) {
+    const { steamid } = await this.api.get<{ steamid: string }>('/api/resolve', { q });
+    const games = await this.api.get<Game[]>('/api/games', { steamid });
+    this.steamid = steamid;
+    this.saved = { ...empty(), ...JSON.parse(localStorage.getItem(`sb:${steamid}`) || '{}') };
+    this.games.set(games.sort((a, b) => b.minutes - a.minutes));
+    this.version.update((v) => v + 1);
+  }
+
+  persist() {
+    localStorage.setItem(`sb:${this.steamid}`, JSON.stringify(this.saved));
+    this.version.update((v) => v + 1);
+  }
+
+  /** Estado manual si existe; si no, se deduce de horas y logros. */
+  statusOf(g: Game): Status {
+    const manual = this.saved.status[g.appid];
+    if (manual) return manual;
+    const a = this.saved.ach[g.appid];
+    if (a && a.total > 0 && a.achieved === a.total && !this.saved.store[g.appid]?.endless)
+      return 'pasado';
+    return g.minutes === 0 ? 'sin_tocar' : 'pendiente';
+  }
+
+  candidates() {
+    return this.games().filter((g) => CANDIDATE.includes(this.statusOf(g)));
+  }
+
+  setStatus(appid: number, status: Status) {
+    this.saved.status[appid] = status;
+    this.persist();
+  }
+
+  dismissSuggestion(appid: number) {
+    this.saved.store[appid] = { ...this.saved.store[appid], endless: false };
+    this.persist();
+  }
+
+  /**
+   * Consulta logros de los juegos con horas, 4 peticiones a la vez. Se vuelven a consultar los que
+   * se han jugado desde la última consulta (se guardan los minutos de ese momento).
+   */
+  async checkAchievements(progress: (msg: string) => void) {
+    const todo = this.games().filter(
+      (g) => g.minutes > 0 && this.saved.ach[g.appid]?.minutes !== g.minutes,
+    );
+    const total = todo.length;
+    let done = 0;
+    let error: Error | null = null;
+    const worker = async () => {
+      while (todo.length && !error) {
+        const g = todo.pop()!;
+        try {
+          const a = await this.api.get<{ total: number; achieved: number }>('/api/achievements', {
+            steamid: this.steamid,
+            appid: g.appid,
+          });
+          this.saved.ach[g.appid] = { total: a.total, achieved: a.achieved, minutes: g.minutes };
+          this.persist();
+          progress(`Logros: ${++done}/${total}`);
+        } catch (err) {
+          error ??= err as Error; // los demás terminan su petición en curso y paran
+        }
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    progress(
+      error
+        ? `Detenido en ${done}/${total}: ${(error as Error).message}. Lo ya consultado se ha guardado.`
+        : `Listo: logros de ${done} juegos consultados.`,
+    );
+  }
+
+  /** Consulta la tienda de Steam (límite aproximado de 200 peticiones cada 5 min): una a una y parando si Steam limita. */
+  async detectEndless(progress: (msg: string) => void) {
+    const todo = this.games().filter((g) => !this.saved.store[g.appid]); // primero los más jugados
+    await this.storeLoop(todo, 'Tienda', progress, async (g) => {
+      this.saved.store[g.appid] = await this.api.store<StoreInfo>(
+        '/api/storeinfo',
+        { appid: g.appid },
+        progress,
+      );
+    });
+    if (!todo.length) {
+      const n = this.games().filter((g) => this.saved.store[g.appid]?.endless).length;
+      progress(`Listo: ${n} sugerencias.`);
+    }
+  }
+
+  /** Etiquetas de la tienda de los juegos candidatos: una a una, parando si Steam limita las peticiones. */
+  async loadTags(progress: (msg: string) => void) {
+    const todo = this.candidates().filter((g) => !this.saved.tags[g.appid]);
+    await this.storeLoop(todo, 'Etiquetas', progress, async (g) => {
+      const { tags } = await this.api.store<{ tags: string[] }>(
+        '/api/tags',
+        { appid: g.appid },
+        progress,
+      );
+      this.saved.tags[g.appid] = tags;
+    });
+    if (!todo.length) progress('');
+  }
+
+  private async storeLoop(
+    todo: Game[],
+    label: string,
+    progress: (msg: string) => void,
+    fetch: (g: Game) => Promise<void>,
+  ) {
+    const total = todo.length;
+    let done = 0;
+    try {
+      while (todo.length) {
+        await fetch(todo[0]);
+        todo.shift();
+        this.persist();
+        progress(`${label}: ${++done}/${total}`);
+      }
+    } catch (err) {
+      progress(
+        `Detenido en ${done}/${total}: ${(err as Error).message}. Lo ya consultado se ha guardado.`,
+      );
+    }
+  }
+}

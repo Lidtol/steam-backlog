@@ -1,0 +1,70 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+
+export interface Game {
+  appid: number;
+  name: string;
+  minutes: number;
+}
+
+export interface StoreInfo {
+  known: boolean;
+  endless?: boolean;
+  reason?: string;
+}
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly retryAfter?: number,
+  ) {
+    super(message);
+  }
+}
+
+type Params = Record<string, string | number>;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Peticiones al backend, con mensajes entendibles si está caído o no responde con JSON. */
+@Injectable({ providedIn: 'root' })
+export class Api {
+  private readonly http = inject(HttpClient);
+
+  async get<T>(url: string, params: Params = {}): Promise<T> {
+    try {
+      return await firstValueFrom(this.http.get<T>(url, { params }));
+    } catch (e) {
+      throw toApiError(e);
+    }
+  }
+
+  // <storeapi>
+  // Pide a la tienda a través del servidor. Si Steam limita (429), espera lo que indique el servidor y reintenta.
+  async store<T>(url: string, params: Params, setMsg: (msg: string) => void): Promise<T> {
+    for (;;) {
+      try {
+        return await this.get<T>(url, params);
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.status !== 429) throw e;
+        for (let s = e.retryAfter || 300; s > 0; s--) {
+          setMsg(
+            `Steam ha limitado las peticiones. Reanudo en ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`,
+          );
+          await sleep(1000);
+        }
+      }
+    }
+  }
+  // </storeapi>
+}
+
+function toApiError(e: unknown): ApiError {
+  if (!(e instanceof HttpErrorResponse)) return new ApiError(String(e), 0);
+  if (e.status === 0) return new ApiError('No puedo conectar con el servidor. ¿Está en marcha?', 0);
+  const body = e.error;
+  if (typeof body?.error === 'string') return new ApiError(body.error, e.status, body.retryAfter);
+  return new ApiError(`El servidor respondió ${e.status} de forma inesperada`, e.status);
+}
