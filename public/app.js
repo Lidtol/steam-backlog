@@ -14,10 +14,24 @@ function statusOf(g) {
   return g.minutes === 0 ? "sin_tocar" : "pendiente";
 }
 
+// Pide al servidor y lee el JSON, con mensajes entendibles si está caído o no responde con JSON.
+async function request(url) {
+  let res;
+  try {
+    res = await fetch(url);
+  } catch {
+    throw new Error("No puedo conectar con el servidor. ¿Está en marcha?");
+  }
+  try {
+    return { res, data: await res.json() };
+  } catch {
+    throw new Error(`El servidor respondió ${res.status} de forma inesperada`);
+  }
+}
+
 async function api(url) {
-  const res = await fetch(url);
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "Error inesperado");
+  const { res, data } = await request(url);
+  if (!res.ok) throw new Error(data?.error || "Error inesperado");
   return data;
 }
 
@@ -82,20 +96,32 @@ $("tbody").addEventListener("change", (e) => {
 $("#search").addEventListener("input", render);
 $("#filter").addEventListener("change", render);
 
-// Consulta logros de los juegos con horas, 4 peticiones a la vez.
+// Consulta logros de los juegos con horas, 4 peticiones a la vez. Se vuelven a consultar los que
+// se han jugado desde la última consulta (se guardan los minutos de ese momento).
 $("#check").addEventListener("click", async () => {
-  const todo = games.filter((g) => g.minutes > 0 && !saved.ach[g.appid]);
+  const todo = games.filter((g) => g.minutes > 0 && saved.ach[g.appid]?.minutes !== g.minutes);
   const total = todo.length;
   let done = 0;
+  let error = null;
+  $("#check").disabled = true;
   const worker = async () => {
-    while (todo.length) {
+    while (todo.length && !error) {
       const g = todo.pop();
-      saved.ach[g.appid] = await api(`/api/achievements?steamid=${steamid}&appid=${g.appid}`);
-      $("#progress").textContent = `Logros: ${++done}/${total}`;
+      try {
+        const a = await api(`/api/achievements?steamid=${steamid}&appid=${g.appid}`);
+        saved.ach[g.appid] = { total: a.total, achieved: a.achieved, minutes: g.minutes };
+        persist();
+        $("#progress").textContent = `Logros: ${++done}/${total}`;
+      } catch (err) {
+        error ??= err; // los demás terminan su petición en curso y paran
+      }
     }
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
-  persist();
+  $("#progress").textContent = error
+    ? `Detenido en ${done}/${total}: ${error.message}. Lo ya consultado se ha guardado.`
+    : `Listo: logros de ${done} juegos consultados.`;
+  $("#check").disabled = false;
   render();
 });
 
@@ -270,11 +296,10 @@ $("#pk-load").addEventListener("click", async () => {
 // Pide a la tienda a través del servidor. Si Steam limita (429), espera lo que indique el servidor y reintenta.
 async function storeApi(url, setMsg) {
   for (;;) {
-    const res = await fetch(url);
-    const data = await res.json();
+    const { res, data } = await request(url);
     if (res.ok) return data;
-    if (res.status !== 429) throw new Error(data.error || "Error inesperado");
-    for (let s = data.retryAfter || 300; s > 0; s--) {
+    if (res.status !== 429) throw new Error(data?.error || "Error inesperado");
+    for (let s = data?.retryAfter || 300; s > 0; s--) {
       setMsg(`Steam ha limitado las peticiones. Reanudo en ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
       await sleep(1000);
     }

@@ -14,8 +14,10 @@ const API = "https://api.steampowered.com";
 const steam = async (path, params) => {
   const url = `${API}/${path}/?${new URLSearchParams({ key: KEY, format: "json", ...params })}`;
   const res = await fetch(url);
-  if (!res.ok) throw Object.assign(new Error(`Steam respondió ${res.status}`), { status: res.status });
-  return res.json();
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw Object.assign(new Error(`Steam respondió ${res.status}`), { status: res.status, body });
+  if (!body) throw new Error("Respuesta inesperada de Steam");
+  return body;
 };
 
 const STEAMID = /^\d{17}$/;
@@ -55,7 +57,8 @@ app.get("/api/games", async (req, res) => {
   }
 });
 
-// Los juegos sin logros devuelven error en Steam: se tratan como 0 logros.
+// Los juegos sin logros devuelven 400 "Requested app has no stats" en Steam: se tratan como 0 logros.
+// Cualquier otro error se devuelve como error para que el cliente no lo guarde y pueda reintentar.
 app.get("/api/achievements", async (req, res) => {
   const steamid = String(req.query.steamid || "");
   const appid = String(req.query.appid || "");
@@ -68,8 +71,13 @@ app.get("/api/achievements", async (req, res) => {
     });
     const list = playerstats?.achievements || [];
     res.json({ total: list.length, achieved: list.filter((a) => a.achieved).length });
-  } catch {
-    res.json({ total: 0, achieved: 0 });
+  } catch (e) {
+    const detail = e.body?.playerstats?.error || "";
+    if (e.status === 400 && /no stats/i.test(detail)) return res.json({ total: 0, achieved: 0 });
+    if (e.status === 403) {
+      return res.status(403).json({ error: "No puedo ver tus logros. Pon los detalles de juego en público en tu perfil de Steam." });
+    }
+    res.status(502).json({ error: detail ? `${e.message}: ${detail}` : e.message });
   }
 });
 
