@@ -18,6 +18,10 @@ const steam = async (path, params) => {
   return res.json();
 };
 
+const STEAMID = /^\d{17}$/;
+const APPID = /^\d{1,10}$/;
+const bad = (res, msg) => res.status(400).json({ error: msg });
+
 // Acepta SteamID64, URL de perfil o nombre personalizado (vanity).
 app.get("/api/resolve", async (req, res) => {
   const q = String(req.query.q || "").trim();
@@ -34,9 +38,11 @@ app.get("/api/resolve", async (req, res) => {
 });
 
 app.get("/api/games", async (req, res) => {
+  const steamid = String(req.query.steamid || "");
+  if (!STEAMID.test(steamid)) return bad(res, "steamid no válido: deben ser 17 dígitos.");
   try {
     const { response } = await steam("IPlayerService/GetOwnedGames/v1", {
-      steamid: req.query.steamid,
+      steamid,
       include_appinfo: 1,
       include_played_free_games: 1,
     });
@@ -51,10 +57,14 @@ app.get("/api/games", async (req, res) => {
 
 // Los juegos sin logros devuelven error en Steam: se tratan como 0 logros.
 app.get("/api/achievements", async (req, res) => {
+  const steamid = String(req.query.steamid || "");
+  const appid = String(req.query.appid || "");
+  if (!STEAMID.test(steamid)) return bad(res, "steamid no válido: deben ser 17 dígitos.");
+  if (!APPID.test(appid)) return bad(res, "appid no válido.");
   try {
     const { playerstats } = await steam("ISteamUserStats/GetPlayerAchievements/v1", {
-      steamid: req.query.steamid,
-      appid: req.query.appid,
+      steamid,
+      appid,
     });
     const list = playerstats?.achievements || [];
     res.json({ total: list.length, achieved: list.filter((a) => a.achieved).length });
@@ -158,5 +168,7 @@ app.get("/api/tags", async (req, res) => {
   }
 });
 
+// Solo en local por defecto: el servidor usa tu clave de Steam, así que no conviene exponerlo a la red.
 const port = process.env.PORT || 3000;
-app.listen(port, () => console.log(`Steam Backlog en http://localhost:${port}`));
+const host = process.env.HOST || "127.0.0.1";
+app.listen(port, host, () => console.log(`Steam Backlog en http://${host === "0.0.0.0" ? "localhost" : host}:${port}`));
