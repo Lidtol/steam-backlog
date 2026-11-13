@@ -1,0 +1,123 @@
+<main>
+  <header>
+    <h1>Tu backlog de Steam</h1>
+    <form id="form" (submit)="$event.preventDefault(); load(q.value)">
+      <input #q id="q" placeholder="SteamID64, URL de perfil o nombre de usuario" required />
+      <button>Cargar biblioteca</button>
+    </form>
+    <p id="msg" role="status">{{ msg() }}</p>
+  </header>
+
+  @if (loaded()) {
+    <section id="summary">
+      <p id="headline">{{ summary() }}</p>
+      <div id="bar" role="img" aria-label="Reparto de la biblioteca por estado">
+        @for (s of statuses; track s[0]) {
+          <span
+            [style.flex-grow]="backlog.counts()[s[0]]"
+            [style.background]="'var(--' + s[0] + ')'"
+          ></span>
+        }
+      </div>
+      <ul id="legend">
+        @for (s of statuses; track s[0]) {
+          <li>
+            <i [style.background]="'var(--' + s[0] + ')'"></i>{{ s[1] }}
+            {{ backlog.counts()[s[0]] }}
+          </li>
+        }
+      </ul>
+      <div class="tools">
+        <button type="button" class="primary" (click)="picker.open()">
+          ¿Qué juego me apetece pasarme ahora?
+        </button>
+        <input
+          id="search"
+          type="search"
+          placeholder="Buscar juego"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+        <select
+          id="filter"
+          aria-label="Filtrar por estado"
+          (change)="filter.set($any($event.target).value)"
+        >
+          <option value="">Todos los estados</option>
+          @for (s of statuses; track s[0]) {
+            <option [value]="s[0]">{{ s[1] }}</option>
+          }
+        </select>
+        <button type="button" [disabled]="checking()" (click)="checkAchievements()">
+          Comprobar logros
+        </button>
+        <button type="button" [disabled]="detecting()" (click)="detectEndless()">
+          Buscar juegos sin final
+        </button>
+        <span id="progress">{{ progress() }}</span>
+      </div>
+    </section>
+
+    <table id="table">
+      <thead>
+        <tr>
+          <th>Juego</th>
+          <th>Horas</th>
+          <th>Logros</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.game.appid) {
+          <tr>
+            <td class="game">
+              <img
+                loading="lazy"
+                alt=""
+                [src]="
+                  'https://cdn.cloudflare.steamstatic.com/steam/apps/' +
+                  row.game.appid +
+                  '/capsule_184x69.jpg'
+                "
+                (error)="hideImage($event)"
+              />{{ row.game.name }}
+            </td>
+            <td>{{ hours(row.game) }}</td>
+            <td>
+              @if (row.ach) {
+                {{ row.ach.total ? row.ach.achieved + '/' + row.ach.total : '—' }}
+              }
+            </td>
+            <td>
+              <select
+                [attr.aria-label]="'Estado de ' + row.game.name"
+                (change)="setStatus(row.game, $any($event.target).value)"
+              >
+                @for (s of statuses; track s[0]) {
+                  <option [value]="s[0]" [selected]="s[0] === row.status">{{ s[1] }}</option>
+                }
+              </select>
+              @if (row.suggestion; as hint) {
+                <div class="sug">
+                  Parece un juego sin final{{ hint.reason ? ' (' + hint.reason + ')' : '' }}
+                  <button type="button" (click)="backlog.setStatus(row.game.appid, 'sin_final')">
+                    Marcar sin final
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Descartar sugerencia"
+                    (click)="backlog.dismissSuggestion(row.game.appid)"
+                  >
+                    ✕
+                  </button>
+                </div>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</main>
+
+<app-picker #picker />

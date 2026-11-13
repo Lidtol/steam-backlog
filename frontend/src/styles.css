@@ -431,3 +431,9 @@ dialog[open] {
     animation: none !important;
   }
 }
+
+/* Angular quita los espacios entre etiquetas: separación explícita donde antes la daba el HTML. */
+.sug button,
+#pk-progress {
+  margin-left: .4rem;
+}

@@ -1,3 +1,5 @@
-node_modules/
 .env
 cache.json
+
+# Build de Angular (se genera con `npm run build` en frontend/ y lo sirve Spring Boot)
+backend/src/main/resources/static/
