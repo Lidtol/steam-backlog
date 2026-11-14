@@ -93,7 +93,7 @@ class ApiController {
     @GetMapping("/achievements")
     Achievements achievements(@RequestParam(defaultValue = "") String steamid, @RequestParam(defaultValue = "") String appid) {
         checkSteamId(steamid);
-        if (!APPID.matcher(appid).matches()) throw new ApiException(400, "appid no válido.");
+        checkAppId(appid);
         try {
             JsonNode list = steam.get("ISteamUserStats/GetPlayerAchievements/v1", Map.of("steamid", steamid, "appid", appid))
                     .path("playerstats").path("achievements");
@@ -118,7 +118,7 @@ class ApiController {
      */
     @GetMapping("/storeinfo")
     StoreInfo storeInfo(@RequestParam(defaultValue = "") String appid) {
-        String id = digits(appid);
+        String id = checkAppId(appid);
         StoreInfo cached = cache.store.get(id);
         if (cached != null) return cached;
         var r = storeClient.get("https://store.steampowered.com/api/appdetails?appids=" + id + "&l=english", Map.of());
@@ -147,7 +147,7 @@ class ApiController {
      */
     @GetMapping("/tags")
     Tags tags(@RequestParam(defaultValue = "") String appid) {
-        String id = digits(appid);
+        String id = checkAppId(appid);
         List<String> cached = cache.tags.get(id);
         if (cached != null) return new Tags(cached);
         String html = storeClient.get("https://store.steampowered.com/app/" + id + "/?l=english",
@@ -180,10 +180,9 @@ class ApiController {
         if (!STEAMID.matcher(steamid).matches()) throw new ApiException(400, "steamid no válido: deben ser 17 dígitos.");
     }
 
-    private static String digits(String appid) {
-        String id = appid.replaceAll("\\D", "");
-        if (id.isEmpty()) throw new ApiException(400, "Falta appid");
-        return id;
+    private static String checkAppId(String appid) {
+        if (!APPID.matcher(appid).matches()) throw new ApiException(400, "appid no válido: debe ser numérico.");
+        return appid;
     }
 
     private static Set<Integer> ids(JsonNode list) {
