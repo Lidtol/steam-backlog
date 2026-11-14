@@ -32,6 +32,15 @@ export interface Saved {
   queueTag: string;
 }
 
+/** Última respuesta de la API para el perfil cargado, guardada en localStorage como caché. */
+interface LastLoad {
+  q: string;
+  steamid: string;
+  games: Game[];
+  at: number;
+}
+const LAST = 'sb:last';
+
 const empty = (): Saved => ({
   status: {},
   ach: {},
@@ -62,12 +71,42 @@ export class Backlog {
     return counts;
   });
 
+  /** Texto con el que se cargó el perfil y cuándo respondió la API por última vez (null si nunca). */
+  lastQuery = '';
+  readonly loadedAt = signal<number | null>(null);
+
+  constructor() {
+    this.restore();
+  }
+
   async load(q: string) {
     const { steamid } = await this.api.get<{ steamid: string }>('/api/resolve', { q });
     const games = await this.api.get<Game[]>('/api/games', { steamid });
+    const last: LastLoad = { q, steamid, games, at: Date.now() };
+    try {
+      localStorage.setItem(LAST, JSON.stringify(last));
+    } catch {
+      // sin espacio o almacenamiento bloqueado: se usa igual, solo que no sobrevivirá a la recarga
+    }
+    this.apply(last);
+  }
+
+  /** Recupera la última biblioteca descargada, para no perderla al recargar la página. */
+  private restore() {
+    try {
+      const last = JSON.parse(localStorage.getItem(LAST) || 'null') as LastLoad | null;
+      if (last?.steamid && Array.isArray(last.games)) this.apply(last);
+    } catch {
+      // caché corrupta o inaccesible: se empieza de cero
+    }
+  }
+
+  private apply({ q, steamid, games, at }: LastLoad) {
     this.steamid = steamid;
+    this.lastQuery = q;
     this.saved = { ...empty(), ...JSON.parse(localStorage.getItem(`sb:${steamid}`) || '{}') };
-    this.games.set(games.sort((a, b) => b.minutes - a.minutes));
+    this.games.set([...games].sort((a, b) => b.minutes - a.minutes));
+    this.loadedAt.set(at);
     this.version.update((v) => v + 1);
   }
 

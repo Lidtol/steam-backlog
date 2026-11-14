@@ -2,8 +2,14 @@
   <header>
     <h1>Tu backlog de Steam</h1>
     <form id="form" (submit)="$event.preventDefault(); load(q.value)">
-      <input #q id="q" placeholder="SteamID64, URL de perfil o nombre de usuario" required />
-      <button>Cargar biblioteca</button>
+      <input
+        #q
+        id="q"
+        placeholder="SteamID64, URL de perfil o nombre de usuario"
+        required
+        [value]="backlog.lastQuery"
+      />
+      <button>{{ loaded() ? 'Actualizar biblioteca' : 'Cargar biblioteca' }}</button>
     </form>
     <p id="msg" role="status">{{ msg() }}</p>
   </header>
@@ -11,6 +17,9 @@
   @if (loaded()) {
     <section id="summary">
       <p id="headline">{{ summary() }}</p>
+      <p id="cached">
+        <small>Biblioteca descargada de Steam el {{ loadedAt() }}</small>
+      </p>
       <div id="bar" role="img" aria-label="Reparto de la biblioteca por estado">
         @for (s of statuses; track s[0]) {
           <span

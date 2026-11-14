@@ -13,7 +13,13 @@ export class App {
   protected readonly statuses = STATUSES;
 
   protected readonly msg = signal('');
-  protected readonly loaded = signal(false);
+  protected readonly loaded = computed(() => this.backlog.loadedAt() !== null);
+  protected readonly loadedAt = computed(() => {
+    const at = this.backlog.loadedAt();
+    return at === null
+      ? ''
+      : new Date(at).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
+  });
   protected readonly search = signal('');
   protected readonly filter = signal<Status | ''>('');
   protected readonly progress = signal('');
@@ -57,7 +63,6 @@ export class App {
     try {
       await this.backlog.load(q);
       this.msg.set('');
-      this.loaded.set(true);
     } catch (err) {
       this.msg.set((err as Error).message);
     }
