@@ -84,6 +84,9 @@
         </button>
       </div>
       <div class="actions">
+        <button type="button" (click)="review.open()">
+          Repasar mis juegos{{ toReview() ? ' (' + toReview() + ')' : '' }}
+        </button>
         <button type="button" [disabled]="checking()" (click)="checkAchievements()">
           Comprobar logros
         </button>
@@ -193,3 +196,4 @@
 
 <app-picker #picker />
 <app-similar #similar />
+<app-review #review />

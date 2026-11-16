@@ -183,6 +183,18 @@ export class Backlog {
     void this.save(this.api.put('/api/status', { status }, { steamid: this.steamid, appid }));
   }
 
+  /** Quita el estado elegido a mano: vuelve a deducirse por horas y logros. */
+  clearStatus(appid: number) {
+    delete this.saved.status[appid];
+    this.persist();
+    void this.save(this.api.put('/api/status', { status: '' }, { steamid: this.steamid, appid }));
+  }
+
+  /** Juegos con horas cuyo estado aún no has confirmado (el deducido no cuenta), de más a menos jugado. */
+  toReview() {
+    return this.games().filter((g) => g.minutes > 0 && !this.saved.status[g.appid]);
+  }
+
   /** Guarda la respuesta a un duelo ya anotada en `saved.duels`. */
   recordDuel(a: number, b: number, winner: number) {
     this.persist();

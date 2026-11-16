@@ -1,0 +1,68 @@
+<dialog #dialog id="review" aria-labelledby="rv-title">
+  <div class="pk-head">
+    <h2 id="rv-title">Repasar mis juegos</h2>
+    <button type="button" class="ghost" aria-label="Cerrar" (click)="close()">✕</button>
+  </div>
+
+  @if (current(); as g) {
+    <p class="rv-count">
+      Juego {{ index() + 1 }} de {{ queue().length }} · los que tienen horas y aún no has
+      clasificado
+    </p>
+    <div class="rv-card">
+      <img
+        alt=""
+        [src]="'https://cdn.cloudflare.steamstatic.com/steam/apps/' + g.appid + '/header.jpg'"
+        (error)="hideImage($event)"
+      />
+      <strong>{{ g.name }}</strong>
+      <span>
+        {{ hours(g) }} h jugadas
+        @if (hint(); as h) {
+          · {{ h }}
+        }
+      </span>
+    </div>
+
+    @if (!askWhy()) {
+      <p class="rv-question">¿Te lo has pasado?</p>
+      <div class="rv-options">
+        <button type="button" class="primary" (click)="finished()">Sí, me lo he pasado</button>
+        <button type="button" (click)="notFinished()">No</button>
+      </div>
+    } @else {
+      <p class="rv-question">¿Por qué no?</p>
+      <div class="rv-options">
+        <button type="button" (click)="answer('jugando')">Lo sigo jugando</button>
+        <button type="button" (click)="answer('abandonado')">Lo he abandonado</button>
+        <button type="button" (click)="answer('sin_final')">
+          No tiene final <small>(MMO, solo multijugador…)</small>
+        </button>
+      </div>
+    }
+
+    <div class="rv-nav">
+      <button type="button" class="ghost" [disabled]="!canUndo()" (click)="undo()">
+        ← {{ askWhy() ? 'Volver' : 'Deshacer' }}
+      </button>
+      <button type="button" class="ghost" (click)="skip()">Saltar →</button>
+    </div>
+  } @else {
+    <p class="rv-question">
+      @if (queue().length) {
+        ¡Listo! Has clasificado {{ answered() }} de {{ queue().length }} juegos.
+      } @else {
+        No te queda nada por repasar: todos tus juegos con horas tienen estado.
+      }
+    </p>
+    <div class="rv-nav">
+      @if (canUndo()) {
+        <button type="button" class="ghost" (click)="undo()">← Deshacer</button>
+      }
+      @if (remaining()) {
+        <button type="button" (click)="start()">Repasar los que faltan ({{ remaining() }})</button>
+      }
+      <button type="button" class="primary" (click)="close()">Cerrar</button>
+    </div>
+  }
+</dialog>

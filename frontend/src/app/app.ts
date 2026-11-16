@@ -2,11 +2,12 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Game } from './api';
 import { Backlog, STATUSES, Status } from './backlog';
 import { Picker } from './picker/picker';
+import { Review } from './review/review';
 import { Similar } from './similar/similar';
 
 @Component({
   selector: 'app-root',
-  imports: [Picker, Similar],
+  imports: [Picker, Similar, Review],
   templateUrl: './app.html',
 })
 export class App {
@@ -27,6 +28,12 @@ export class App {
   protected readonly progress = signal('');
   protected readonly checking = signal(false);
   protected readonly detecting = signal(false);
+
+  /** Juegos con horas sin estado confirmado, para el botón "Repasar mis juegos". */
+  protected readonly toReview = computed(() => {
+    this.backlog.version();
+    return this.backlog.toReview().length;
+  });
 
   protected readonly summary = computed(() => {
     const counts = this.backlog.counts();

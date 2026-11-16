@@ -1,0 +1,65 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { Backlog } from '../backlog';
+import { Review } from './review';
+
+describe('Review', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    localStorage.clear();
+    const games = [
+      { appid: 1, name: 'Mucho', minutes: 600 },
+      { appid: 2, name: 'Clasificado', minutes: 300 },
+      { appid: 3, name: 'Poco', minutes: 60 },
+      { appid: 4, name: 'Sin tocar', minutes: 0 },
+    ];
+    localStorage.setItem('sb:last', JSON.stringify({ q: 'x', steamid: '123', games, at: 1 }));
+    localStorage.setItem('sb:123', JSON.stringify({ status: { 2: 'pasado' } }));
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+    TestBed.inject(Backlog); // al crearse sincroniza con el servidor
+    http.expectOne('/api/state?steamid=123').flush({ status: { 2: 'pasado' }, duels: {} });
+  });
+
+  afterEach(() => localStorage.clear());
+
+  // los métodos son protected para la plantilla; en el test se llaman igual
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const create = () => TestBed.createComponent(Review).componentInstance as any;
+
+  it('pregunta por los juegos con horas sin estado, de más a menos jugado', () => {
+    const review = create();
+    review.start();
+    expect(review.queue().map((g: { appid: number }) => g.appid)).toEqual([1, 3]);
+  });
+
+  it('guarda "pasado" o el motivo de no habérselo pasado, y se puede deshacer', () => {
+    const backlog = TestBed.inject(Backlog);
+    const review = create();
+    review.start();
+
+    review.finished();
+    expect(backlog.saved.status[1]).toBe('pasado');
+    http.expectOne('/api/status?steamid=123&appid=1').flush({});
+
+    review.notFinished();
+    expect(review.askWhy()).toBe(true);
+    review.answer('sin_final');
+    expect(backlog.saved.status[3]).toBe('sin_final');
+    http.expectOne('/api/status?steamid=123&appid=3').flush({});
+    expect(review.current()).toBeNull();
+    expect(review.answered()).toBe(2);
+
+    review.undo(); // el juego 3 vuelve a no tener estado
+    expect(backlog.saved.status[3]).toBeUndefined();
+    const req = http.expectOne('/api/status?steamid=123&appid=3');
+    expect(req.request.body).toEqual({ status: '' });
+    req.flush({});
+    expect(review.current().appid).toBe(3);
+    http.verify();
+  });
+});
