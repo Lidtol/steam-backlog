@@ -23,6 +23,8 @@ interface SteamSource {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record StoreInfo(boolean known, Boolean endless, String reason) {}
 
+    record Reviews(long positive, long negative) {}
+
     /** Nombre personalizado (vanity) → SteamID64. Vacío si no existe. */
     Optional<String> resolveVanity(String vanity);
 
@@ -37,4 +39,16 @@ interface SteamSource {
 
     /** Etiquetas de usuario de la tienda, de más a menos votada (como mucho 10). */
     List<String> tags(String appid);
+
+    /** SteamID64 de los amigos. Vacía si la lista de amigos es privada. */
+    List<String> friends(String steamid);
+
+    /**
+     * Etiquetas que ya se conocen, sin pedir nada a la tienda: los recomendadores las usan para no gastar
+     * el límite de peticiones. Vacío si nunca se han consultado.
+     */
+    Optional<List<String>> knownTags(String appid);
+
+    /** Reseñas positivas y negativas que ya se conocen (sin pedir nada a la tienda). */
+    Optional<Reviews> knownReviews(String appid);
 }

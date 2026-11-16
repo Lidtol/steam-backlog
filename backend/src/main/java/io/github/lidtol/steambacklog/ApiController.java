@@ -26,9 +26,11 @@ class ApiController {
     private static final Pattern VANITY_URL = Pattern.compile("steamcommunity\\.com/id/([^/?#]+)");
 
     private final SteamSource steam;
+    private final Libraries libraries;
 
-    ApiController(SteamSource steam) {
+    ApiController(SteamSource steam, Libraries libraries) {
         this.steam = steam;
+        this.libraries = libraries;
     }
 
     /** Acepta SteamID64, URL de perfil o nombre personalizado (vanity). */
@@ -46,10 +48,11 @@ class ApiController {
                 .orElseThrow(() -> new ApiException(404, "No encuentro ese perfil."));
     }
 
+    /** Además de devolverla, guarda la biblioteca en la base de datos para los recomendadores. */
     @GetMapping("/games")
     List<Game> games(@RequestParam(defaultValue = "") String steamid) {
         checkSteamId(steamid);
-        return steam.ownedGames(steamid)
+        return libraries.download(steamid)
                 .orElseThrow(() -> new ApiException(403, "Biblioteca vacía o privada. " + SteamSource.PRIVATE));
     }
 
@@ -69,11 +72,11 @@ class ApiController {
         return new Tags(steam.tags(checkAppId(appid)));
     }
 
-    private static void checkSteamId(String steamid) {
+    static void checkSteamId(String steamid) {
         if (!STEAMID.matcher(steamid).matches()) throw new ApiException(400, "steamid no válido: deben ser 17 dígitos.");
     }
 
-    private static String checkAppId(String appid) {
+    static String checkAppId(String appid) {
         if (!APPID.matcher(appid).matches()) throw new ApiException(400, "appid no válido: debe ser numérico.");
         return appid;
     }

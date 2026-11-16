@@ -19,7 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Steam de mentira para trabajar sin internet ni clave de API (perfil {@code offline}).
  * Los datos están en resources/fake-steam:
  * <ul>
- *   <li>players.json: cuentas de prueba y su nombre personalizado (vanity).</li>
+ *   <li>players.json: cuentas de prueba, su nombre personalizado (vanity) y sus amigos.</li>
  *   <li>owned-games.json: bibliotecas con la forma de GetOwnedGames.</li>
  *   <li>catalog.json: juegos con etiquetas y votos, con la forma de SteamSpy appdetails.</li>
  * </ul>
@@ -100,6 +100,25 @@ class FakeSteamSource implements SteamSource {
                 .findFirst()
                 .orElse("");
         return new StoreInfo(true, !reason.isEmpty(), reason);
+    }
+
+    @Override
+    public List<String> friends(String steamid) {
+        List<String> out = new ArrayList<>();
+        for (JsonNode f : players.path(steamid).path("friends")) out.add(f.asString());
+        return out;
+    }
+
+    @Override
+    public Optional<List<String>> knownTags(String appid) {
+        return catalog.has(appid) ? Optional.of(tags(appid)) : Optional.empty();
+    }
+
+    @Override
+    public Optional<Reviews> knownReviews(String appid) {
+        JsonNode game = catalog.get(appid);
+        if (game == null) return Optional.empty();
+        return Optional.of(new Reviews(game.path("positive").asLong(), game.path("negative").asLong()));
     }
 
     @Override

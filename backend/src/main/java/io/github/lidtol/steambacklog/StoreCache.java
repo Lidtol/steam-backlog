@@ -1,5 +1,6 @@
 package io.github.lidtol.steambacklog;
 
+import io.github.lidtol.steambacklog.SteamSource.Reviews;
 import io.github.lidtol.steambacklog.SteamSource.StoreInfo;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,12 +17,13 @@ import tools.jackson.databind.json.JsonMapper;
 @Profile("!offline") // en modo offline se usa FakeSteamSource
 class StoreCache {
 
-    record Data(Map<String, StoreInfo> store, Map<String, List<String>> tags) {}
+    record Data(Map<String, StoreInfo> store, Map<String, List<String>> tags, Map<String, Reviews> reviews) {}
 
     private final Path file;
     private final JsonMapper json;
     final Map<String, StoreInfo> store = new ConcurrentHashMap<>();
     final Map<String, List<String>> tags = new ConcurrentHashMap<>();
+    final Map<String, Reviews> reviews = new ConcurrentHashMap<>();
 
     StoreCache(@Value("${steam.cache-file}") String file, JsonMapper json) {
         this.file = Path.of(file);
@@ -30,6 +32,7 @@ class StoreCache {
             Data d = json.readValue(Files.readString(this.file), Data.class);
             if (d.store() != null) store.putAll(d.store());
             if (d.tags() != null) tags.putAll(d.tags());
+            if (d.reviews() != null) reviews.putAll(d.reviews());
         } catch (Exception e) {
             // no existe o no se puede leer: se empieza vacía
         }
@@ -37,7 +40,7 @@ class StoreCache {
 
     synchronized void save() {
         try {
-            Files.writeString(file, json.writeValueAsString(new Data(store, tags)));
+            Files.writeString(file, json.writeValueAsString(new Data(store, tags, reviews)));
         } catch (Exception e) {
             // no es crítico
         }

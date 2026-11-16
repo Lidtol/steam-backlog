@@ -14,6 +14,28 @@ export interface StoreInfo {
   reason?: string;
 }
 
+/** Juego del backlog puntuado por el servidor; `reasons` son las etiquetas que más pesan a su favor. */
+export interface Scored {
+  appid: number;
+  score: number;
+  affinity: number;
+  reasons: string[];
+}
+
+/** Juego que no tienes y que juegan perfiles parecidos al tuyo. */
+export interface Suggestion {
+  appid: number;
+  name: string;
+  score: number;
+  players: number;
+  hours: number;
+}
+
+export interface SimilarResult {
+  neighbors: number;
+  games: Suggestion[];
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -36,6 +58,22 @@ export class Api {
   async get<T>(url: string, params: Params = {}): Promise<T> {
     try {
       return await firstValueFrom(this.http.get<T>(url, { params }));
+    } catch (e) {
+      throw toApiError(e);
+    }
+  }
+
+  async post<T>(url: string, body: unknown, params: Params = {}): Promise<T> {
+    try {
+      return await firstValueFrom(this.http.post<T>(url, body, { params }));
+    } catch (e) {
+      throw toApiError(e);
+    }
+  }
+
+  async put<T>(url: string, body: unknown, params: Params = {}): Promise<T> {
+    try {
+      return await firstValueFrom(this.http.put<T>(url, body, { params }));
     } catch (e) {
       throw toApiError(e);
     }

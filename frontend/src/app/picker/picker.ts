@@ -1,24 +1,35 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
-import { Game } from '../api';
+import { Api, Game, Scored } from '../api';
 import { Backlog, CANDIDATE } from '../backlog';
 import { rank } from './rank';
 
 const HIDE = new Set(['Singleplayer', 'Multiplayer']); // etiquetas demasiado generales para elegir ánimo
 const STOP = Symbol('stop');
+/** Juegos que entran en el torneo: los de más afinidad según el servidor (16 → 15 duelos para el primero). */
+export const TOP = 16;
 
-/** ¿Qué juego me apetece pasarme ahora? Ordena los candidatos con duelos de dos en dos. */
+/**
+ * ¿Qué juego me apetece pasarme ahora? El servidor puntúa los candidatos (etiquetas, horas, reseñas y duelos
+ * anteriores) y los mejores se ordenan con duelos de dos en dos.
+ */
 @Component({
   selector: 'app-picker',
   templateUrl: './picker.html',
 })
 export class Picker {
+  protected readonly top = TOP;
   protected readonly backlog = inject(Backlog);
+  private readonly api = inject(Api);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   protected readonly view = signal<'setup' | 'duel'>('setup');
   protected readonly progress = signal('');
   protected readonly loadingTags = signal(false);
   protected readonly duel = signal<{ a: Game; b: Game; n: number } | null>(null);
+  /** Por qué se recomienda cada juego (etiquetas), según la última puntuación del servidor. */
+  private readonly reasons = signal<Record<number, string[]>>({});
+  /** Cuántos juegos entran en el torneo actual y de cuántos posibles. */
+  protected readonly pool = signal<{ size: number; of: number; scored: boolean } | null>(null);
   private choose: ((g: Game) => void) | null = null;
   private stop: ((reason: unknown) => void) | null = null;
 
@@ -29,7 +40,7 @@ export class Picker {
 
   protected readonly missingTags = computed(() => {
     this.backlog.version();
-    return this.candidates().filter((g) => !this.backlog.saved.tags[g.appid]).length;
+    return this.backlog.tagTargets().filter((g) => !this.backlog.saved.tags[g.appid]).length;
   });
 
   protected readonly topTags = computed(() => {
@@ -77,12 +88,13 @@ export class Picker {
 
   protected async startRun(tag: string) {
     const saved = this.backlog.saved;
-    const pool = this.candidates().filter((g) => !tag || (saved.tags[g.appid] || []).includes(tag));
-    for (let i = pool.length - 1; i > 0; i--) {
-      // orden aleatorio para que los primeros duelos no dependan del orden de la lista
-      const j = Math.floor(Math.random() * (i + 1));
-      [pool[i], pool[j]] = [pool[j], pool[i]];
-    }
+    let pool = this.candidates().filter((g) => !tag || (saved.tags[g.appid] || []).includes(tag));
+    shuffle(pool); // orden aleatorio para que los primeros duelos no dependan del orden de la lista
+    const of = pool.length;
+    const scored = await this.byAffinity(pool);
+    if (scored) pool = scored.slice(0, TOP);
+    this.pool.set({ size: pool.length, of, scored: !!scored });
+    shuffle(pool); // el torneo no depende del orden, pero así los primeros duelos no son siempre los mismos
     saved.queue = [];
     saved.queueTag = tag;
     this.view.set('duel');
@@ -95,7 +107,9 @@ export class Picker {
       });
     };
     try {
-      for await (const g of rank(pool, ask, saved.duels, () => this.backlog.persist())) {
+      const record = (a: Game, b: Game, w: Game) =>
+        this.backlog.recordDuel(a.appid, b.appid, w.appid);
+      for await (const g of rank(pool, ask, saved.duels, record)) {
         saved.queue.push(g.appid);
         this.backlog.persist();
       }
@@ -109,6 +123,27 @@ export class Picker {
     }
   }
 
+  /**
+   * Ordena el grupo de más a menos afinidad según el servidor. Si el servidor falla, devuelve null y el torneo se
+   * hace con todos, como antes.
+   */
+  private async byAffinity(pool: Game[]): Promise<Game[] | null> {
+    this.progress.set('Calculando afinidad…');
+    try {
+      const scores = await this.api.get<Scored[]>('/api/recommendations/backlog', {
+        steamid: this.backlog.steamid,
+      });
+      this.progress.set('');
+      const pos = new Map(scores.map((s, i) => [s.appid, i]));
+      this.reasons.set(Object.fromEntries(scores.map((s) => [s.appid, s.reasons])));
+      // los que el servidor no puntúa (p. ej. estado cambiado hace un momento) van al final
+      return [...pool].sort((a, b) => (pos.get(a.appid) ?? 1e9) - (pos.get(b.appid) ?? 1e9));
+    } catch (err) {
+      this.progress.set(`Sin afinidad (${(err as Error).message}): entran todos los juegos.`);
+      return null;
+    }
+  }
+
   protected hours(g: Game) {
     return (g.minutes / 60).toFixed(1);
   }
@@ -117,7 +152,19 @@ export class Picker {
     return (this.backlog.saved.tags[g.appid] || []).slice(0, 3).join(', ');
   }
 
+  /** "Te encaja por: Roguelike, Deckbuilding" si el servidor ha dado motivos. */
+  protected cardReasons(g: Game) {
+    return (this.reasons()[g.appid] || []).join(', ');
+  }
+
   protected hideImage(e: Event) {
     (e.target as HTMLElement).style.visibility = 'hidden';
+  }
+}
+
+function shuffle<T>(list: T[]) {
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
   }
 }

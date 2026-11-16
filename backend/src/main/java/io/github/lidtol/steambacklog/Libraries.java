@@ -1,0 +1,106 @@
+package io.github.lidtol.steambacklog;
+
+import io.github.lidtol.steambacklog.SteamSource.Game;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Bibliotecas de Steam guardadas en la base de datos. Se guarda la de cada perfil que se carga en la app y la de
+ * sus amigos, para poder buscar perfiles parecidos sin pedírselo todo a Steam cada vez.
+ */
+@Service
+class Libraries {
+
+    /** Pasado este tiempo, la biblioteca de un amigo se vuelve a descargar. */
+    static final Duration FRESH = Duration.ofDays(7);
+    /** Como mucho se descargan tantos amigos por consulta (cada uno es una petición a Steam). */
+    static final int MAX_FRIENDS = 60;
+    private static final int PARALLEL = 6;
+
+    private final SteamSource steam;
+    private final ProfileRepo profiles;
+    private final OwnedGameRepo owned;
+    private final TransactionTemplate tx;
+
+    Libraries(SteamSource steam, ProfileRepo profiles, OwnedGameRepo owned, TransactionTemplate tx) {
+        this.steam = steam;
+        this.profiles = profiles;
+        this.owned = owned;
+        this.tx = tx;
+    }
+
+    /** Descarga la biblioteca de Steam y la guarda (también si es privada, para no volver a pedirla enseguida). */
+    Optional<List<Game>> download(String steamid) {
+        Optional<List<Game>> games = steam.ownedGames(steamid);
+        tx.executeWithoutResult(s -> {
+            owned.deleteAllOf(steamid);
+            games.ifPresent(list -> owned.saveAll(list.stream()
+                    .map(g -> new OwnedGame(steamid, g.appid(), g.name(), g.minutes()))
+                    .toList()));
+            profiles.save(new Profile(steamid, Instant.now()));
+        });
+        return games;
+    }
+
+    /**
+     * La biblioteca guardada. Si no hay ninguna (nunca se descargó, o era privada), se vuelve a pedir a Steam, por si
+     * el usuario la ha hecho pública desde entonces.
+     */
+    List<OwnedGame> library(String steamid) {
+        List<OwnedGame> games = owned.findBySteamid(steamid);
+        if (!games.isEmpty()) return games;
+        download(steamid).filter(list -> !list.isEmpty())
+                .orElseThrow(() -> new ApiException(403, "Biblioteca vacía o privada. " + SteamSource.PRIVATE));
+        return owned.findBySteamid(steamid);
+    }
+
+    /**
+     * Bibliotecas con las que comparar a un usuario: las de sus amigos de Steam (se descargan si faltan o son
+     * antiguas) y las de cualquier otro perfil que se haya cargado en la app.
+     */
+    Map<String, List<OwnedGame>> others(String steamid) {
+        refreshFriends(steamid);
+        Set<String> ids = new LinkedHashSet<>();
+        profiles.findAll().forEach(p -> ids.add(p.steamid));
+        ids.remove(steamid);
+        Map<String, List<OwnedGame>> out = new HashMap<>();
+        for (OwnedGame g : owned.findBySteamidIn(ids)) out.computeIfAbsent(g.steamid, k -> new ArrayList<>()).add(g);
+        return out;
+    }
+
+    /** Descarga en paralelo (con un tope) las bibliotecas de amigos que falten o estén caducadas. */
+    private void refreshFriends(String steamid) {
+        Instant stale = Instant.now().minus(FRESH);
+        List<String> todo = steam.friends(steamid).stream()
+                .filter(f -> profiles.findById(f).map(p -> p.libraryAt == null || p.libraryAt.isBefore(stale)).orElse(true))
+                .limit(MAX_FRIENDS)
+                .toList();
+        Semaphore slots = new Semaphore(PARALLEL); // para no saturar la API de Steam
+        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (String friend : todo) {
+                pool.submit(() -> {
+                    slots.acquireUninterruptibly();
+                    try {
+                        download(friend);
+                    } catch (RuntimeException e) {
+                        // un amigo que falla no impide recomendar con el resto
+                    } finally {
+                        slots.release();
+                    }
+                });
+            }
+        }
+    }
+}

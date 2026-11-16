@@ -22,6 +22,8 @@ class RealSteamSource implements SteamSource {
     private static final Pattern NO_STATS = Pattern.compile("no stats", Pattern.CASE_INSENSITIVE);
     private static final Pattern TAG_MODAL = Pattern.compile("InitAppTagModal\\(\\s*\\d+,\\s*(\\[[^\\]]*\\])");
     private static final Pattern TAG_LINK = Pattern.compile("class=\"app_tag\"[^>]*>\\s*([^<]+?)\\s*<");
+    /** Resumen de reseñas de la página del juego: "96% of the 1,234 user reviews ... are positive". */
+    private static final Pattern REVIEWS = Pattern.compile("(\\d{1,3})% of the ([\\d,]+) user reviews");
 
     private final SteamApi steam;
     private final StoreClient storeClient;
@@ -145,9 +147,46 @@ class RealSteamSource implements SteamSource {
         tags = List.copyOf(tags.subList(0, Math.min(10, tags.size())));
         if (!tags.isEmpty()) { // una lista vacía no se guarda: puede ser un fallo de lectura y así se podrá reintentar
             cache.tags.put(appid, tags);
+            reviews(html).ifPresent(r -> cache.reviews.put(appid, r)); // aprovecha la misma página
             cache.save();
         }
         return tags;
+    }
+
+    /** La página trae el resumen reciente y el total: se queda con el de más reseñas (el total). */
+    private static Optional<Reviews> reviews(String html) {
+        Reviews best = null;
+        Matcher m = REVIEWS.matcher(html);
+        while (m.find()) {
+            long total = Long.parseLong(m.group(2).replace(",", ""));
+            long positive = Math.round(total * Integer.parseInt(m.group(1)) / 100.0);
+            if (best == null || total > best.positive() + best.negative()) best = new Reviews(positive, total - positive);
+        }
+        return Optional.ofNullable(best);
+    }
+
+    /** Si la lista de amigos es privada, Steam responde 401: se trata como "sin amigos". */
+    @Override
+    public List<String> friends(String steamid) {
+        try {
+            JsonNode list = steam.get("ISteamUser/GetFriendList/v1", Map.of("steamid", steamid, "relationship", "friend"))
+                    .path("friendslist").path("friends");
+            List<String> out = new ArrayList<>();
+            for (JsonNode f : list) out.add(f.path("steamid").asString());
+            return out;
+        } catch (SteamApi.SteamError e) {
+            return List.of();
+        }
+    }
+
+    @Override
+    public Optional<List<String>> knownTags(String appid) {
+        return Optional.ofNullable(cache.tags.get(appid));
+    }
+
+    @Override
+    public Optional<Reviews> knownReviews(String appid) {
+        return Optional.ofNullable(cache.reviews.get(appid));
     }
 
     private static Set<Integer> ids(JsonNode list) {

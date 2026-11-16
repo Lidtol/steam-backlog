@@ -2,10 +2,11 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Game } from './api';
 import { Backlog, STATUSES, Status } from './backlog';
 import { Picker } from './picker/picker';
+import { Similar } from './similar/similar';
 
 @Component({
   selector: 'app-root',
-  imports: [Picker],
+  imports: [Picker, Similar],
   templateUrl: './app.html',
 })
 export class App {

@@ -5,7 +5,7 @@
 #                     http://localhost:4200 (redirige /api al backend). Ctrl+C para los dos.
 #   ./dev.sh --build  Compila el frontend y lo sirve el propio backend en http://127.0.0.1:3000.
 #   --offline         Steam falso (resources/fake-steam), sin red ni clave. Se puede combinar con --build.
-#                     Cuentas de prueba: meowtester, soulsenjoyer, coopsquad, privado, nuevo.
+#                     Cuentas de prueba: meowtester, soulsenjoyer, coopsquad, pixelrogue, cozycorner, metroidmaker, privado, nuevo.
 
 set -euo pipefail
 
@@ -43,6 +43,10 @@ fi
 
 port_open() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 port_open "$port" && fail "El puerto $port ya está en uso. ¿Hay otra copia del backend en marcha?"
+# Sin modo offline los datos van a MySQL (en offline, a una base en memoria). Solo se comprueba la de por defecto.
+if ! $offline && ! grep -qE '^DB_URL=' "$root/.env" 2>/dev/null && ! port_open 3306; then
+  fail 'MySQL no responde en localhost:3306. Arráncalo (sudo systemctl start mysql) o usa --offline.'
+fi
 
 if $build; then
   info 'Compilando el frontend...'

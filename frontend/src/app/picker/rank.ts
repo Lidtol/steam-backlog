@@ -2,12 +2,12 @@ import { Game } from '../api';
 
 // <rank>
 // Ordena con duelos (torneo con repetición): el primero sale tras n-1 duelos y cada siguiente cuesta unos log n.
-// Las respuestas se guardan en memo, así que nunca se repite un duelo.
+// Las respuestas se guardan en memo, así que nunca se repite un duelo. `record` avisa de cada respuesta nueva.
 export async function* rank(
   items: Game[],
   ask: (a: Game, b: Game) => Promise<Game>,
   memo: Record<string, number>,
-  persist: () => void,
+  record: (a: Game, b: Game, winner: Game) => void,
 ): AsyncGenerator<Game> {
   const size = 2 ** Math.ceil(Math.log2(items.length || 1));
   const tree: (Game | null)[] = new Array(size * 2).fill(null);
@@ -16,8 +16,9 @@ export async function* rank(
     if (!a || !b) return a || b;
     const k = a.appid < b.appid ? `${a.appid}|${b.appid}` : `${b.appid}|${a.appid}`;
     if (memo[k] === undefined) {
-      memo[k] = (await ask(a, b)).appid;
-      persist();
+      const winner = await ask(a, b);
+      memo[k] = winner.appid;
+      record(a, b, winner);
     }
     return memo[k] === a.appid ? a : b;
   };

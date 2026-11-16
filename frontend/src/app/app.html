@@ -50,6 +50,12 @@
       <p id="cached">
         <small>Biblioteca descargada de Steam el {{ loadedAt() }}</small>
       </p>
+      @if (backlog.syncError(); as err) {
+        <p id="sync" role="alert">
+          {{ err }}. Tus cambios siguen guardados en este navegador.
+          <button type="button" class="ghost" (click)="backlog.sync()">Reintentar</button>
+        </p>
+      }
       <div id="bar" role="img" aria-label="Reparto de la biblioteca por estado">
         @for (s of statuses; track s[0]) {
           @if (backlog.counts()[s[0]]; as n) {
@@ -69,9 +75,14 @@
           </li>
         }
       </ul>
-      <button type="button" class="primary cta" (click)="picker.open()">
-        ¿Qué juego me apetece pasarme ahora?
-      </button>
+      <div class="ctas">
+        <button type="button" class="primary cta" (click)="picker.open()">
+          ¿Qué juego me apetece pasarme ahora?
+        </button>
+        <button type="button" class="cta" (click)="similar.open()">
+          ¿Qué juegos me recomiendas?
+        </button>
+      </div>
       <div class="actions">
         <button type="button" [disabled]="checking()" (click)="checkAchievements()">
           Comprobar logros
@@ -181,3 +192,4 @@
 </main>
 
 <app-picker #picker />
+<app-similar #similar />

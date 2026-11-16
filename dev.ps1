@@ -9,7 +9,7 @@
   Con -Build, compila el frontend y lo sirve el propio backend en http://127.0.0.1:3000.
 
   Con -Offline, usa el Steam falso (resources/fake-steam): sin red ni clave de API. Se puede combinar con -Build.
-  Cuentas de prueba: meowtester, soulsenjoyer, coopsquad, privado, nuevo.
+  Cuentas de prueba: meowtester, soulsenjoyer, coopsquad, pixelrogue, cozycorner, metroidmaker, privado, nuevo.
 
 .EXAMPLE
   .\dev.ps1
@@ -53,6 +53,11 @@ function Test-Port($p) {
   try { $client.Connect('127.0.0.1', $p); return $true } catch { return $false } finally { $client.Dispose() }
 }
 if (Test-Port $port) { Fail "El puerto $port ya está en uso. ¿Hay otra copia del backend en marcha?" }
+# Sin modo offline los datos van a MySQL (en offline, a una base en memoria). Solo se comprueba la de por defecto.
+$customDb = (Test-Path $envFile) -and (Select-String -Path $envFile -Pattern '^DB_URL=' -Quiet)
+if (-not $Offline -and -not $customDb -and -not (Test-Port 3306)) {
+  Fail 'MySQL no responde en localhost:3306. Arranca el servicio de MySQL o usa -Offline.'
+}
 
 # Termina un proceso y todos sus hijos (mvnw y npm lanzan java y node por debajo).
 function Stop-Tree($proc) {
