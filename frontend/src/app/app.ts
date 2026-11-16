@@ -13,6 +13,7 @@ export class App {
   protected readonly statuses = STATUSES;
 
   protected readonly msg = signal('');
+  protected readonly loading = signal(false);
   protected readonly loaded = computed(() => this.backlog.loadedAt() !== null);
   protected readonly loadedAt = computed(() => {
     const at = this.backlog.loadedAt();
@@ -36,7 +37,8 @@ export class App {
     );
   });
 
-  protected readonly rows = computed(() => {
+  /** Juegos que coinciden con la búsqueda y el filtro (sin límite). */
+  protected readonly matches = computed(() => {
     this.backlog.version();
     const term = this.search().toLowerCase();
     const filter = this.filter();
@@ -45,8 +47,16 @@ export class App {
       .filter(
         (g) =>
           g.name.toLowerCase().includes(term) && (!filter || this.backlog.statusOf(g) === filter),
-      )
-      .slice(0, 300)
+      );
+  });
+
+  /** Máximo de filas pintadas a la vez, para que la tabla no se vuelva lenta. */
+  protected readonly maxRows = 300;
+
+  protected readonly rows = computed(() => {
+    this.backlog.version();
+    return this.matches()
+      .slice(0, this.maxRows)
       .map((g) => {
         const hint = this.backlog.saved.store[g.appid];
         return {
@@ -59,12 +69,14 @@ export class App {
   });
 
   protected async load(q: string) {
-    this.msg.set('Cargando…');
+    this.loading.set(true);
+    this.msg.set('');
     try {
       await this.backlog.load(q);
-      this.msg.set('');
     } catch (err) {
       this.msg.set((err as Error).message);
+    } finally {
+      this.loading.set(false);
     }
   }
 
@@ -82,6 +94,11 @@ export class App {
     this.detecting.set(true);
     await this.backlog.detectEndless((m) => this.progress.set(m));
     this.detecting.set(false);
+  }
+
+  protected clearFilters() {
+    this.search.set('');
+    this.filter.set('');
   }
 
   protected hours(g: Game) {
