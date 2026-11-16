@@ -1,0 +1,123 @@
+package io.github.lidtol.steambacklog;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.springframework.context.annotation.Profile;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Steam de mentira para trabajar sin internet ni clave de API (perfil {@code offline}).
+ * Los datos están en resources/fake-steam:
+ * <ul>
+ *   <li>players.json: cuentas de prueba y su nombre personalizado (vanity).</li>
+ *   <li>owned-games.json: bibliotecas con la forma de GetOwnedGames.</li>
+ *   <li>catalog.json: juegos con etiquetas y votos, con la forma de SteamSpy appdetails.</li>
+ * </ul>
+ * Los appid y nombres son reales, pero horas, votos y precios son inventados. Para añadir juegos o
+ * cuentas, edita los JSON manteniendo el formato.
+ */
+@Component
+@Profile("offline")
+class FakeSteamSource implements SteamSource {
+
+    /** Etiquetas que delatan un juego sin final. "Multiplayer" no vale: la llevan también juegos con historia. */
+    private static final Map<String, String> ENDLESS_TAGS = Map.of(
+            "Massively Multiplayer", "MMO",
+            "MMO", "MMO",
+            "MMORPG", "MMO",
+            "Competitive", "solo multijugador",
+            "MOBA", "solo multijugador",
+            "Team-Based", "solo multijugador");
+
+    /** Minutos jugados con los que un juego sale con todos los logros (100 h). */
+    private static final double FULL_ACHIEVEMENTS_MINUTES = 6000;
+
+    private final JsonNode players;
+    private final JsonNode ownedGames;
+    private final JsonNode catalog;
+
+    FakeSteamSource(JsonMapper json) {
+        this.players = read(json, "fake-steam/players.json");
+        this.ownedGames = read(json, "fake-steam/owned-games.json");
+        this.catalog = read(json, "fake-steam/catalog.json");
+    }
+
+    @Override
+    public Optional<String> resolveVanity(String vanity) {
+        return players.properties().stream()
+                .filter(p -> p.getValue().path("vanity").asString("").equalsIgnoreCase(vanity))
+                .map(Map.Entry::getKey)
+                .findFirst();
+    }
+
+    @Override
+    public Optional<List<Game>> ownedGames(String steamid) {
+        // Como la API real: un perfil privado (o desconocido) responde "response": {} sin "games".
+        JsonNode games = ownedGames.path(steamid).path("response").path("games");
+        if (!games.isArray()) return Optional.empty();
+        List<Game> out = new ArrayList<>();
+        for (JsonNode g : games) {
+            out.add(new Game(g.path("appid").asLong(), g.path("name").asString(), g.path("playtime_forever").asLong()));
+        }
+        return Optional.of(out);
+    }
+
+    /**
+     * Inventados pero estables: el total depende del appid y los conseguidos crecen con las horas jugadas,
+     * de modo que los juegos con 100 h o más salen completos (y cuentan como pasados si tienen final).
+     */
+    @Override
+    public Achievements achievements(String steamid, String appid) {
+        long minutes = 0;
+        for (JsonNode g : ownedGames.path(steamid).path("response").path("games")) {
+            if (g.path("appid").asString().equals(appid)) minutes = g.path("playtime_forever").asLong();
+        }
+        int total = 10 + (int) (Long.parseLong(appid) % 41);
+        int achieved = (int) Math.round(total * Math.min(1, minutes / FULL_ACHIEVEMENTS_MINUTES));
+        return new Achievements(total, achieved);
+    }
+
+    /** El catálogo falso no trae las categorías de la tienda, así que se deduce de las etiquetas. */
+    @Override
+    public StoreInfo storeInfo(String appid) {
+        JsonNode game = catalog.get(appid);
+        if (game == null) return new StoreInfo(false, null, null);
+        Collection<String> tags = game.path("tags").propertyNames();
+        String reason = ENDLESS_TAGS.entrySet().stream()
+                .filter(e -> tags.contains(e.getKey()))
+                .map(Map.Entry::getValue)
+                .sorted() // "MMO" antes que "solo multijugador"
+                .findFirst()
+                .orElse("");
+        return new StoreInfo(true, !reason.isEmpty(), reason);
+    }
+
+    @Override
+    public List<String> tags(String appid) {
+        JsonNode game = catalog.get(appid);
+        if (game == null) return List.of();
+        return game.path("tags").properties().stream()
+                .sorted(Comparator.comparingInt((Map.Entry<String, JsonNode> t) -> t.getValue().asInt()).reversed())
+                .limit(10)
+                .map(Map.Entry::getKey)
+                .toList();
+    }
+
+    private static JsonNode read(JsonMapper json, String path) {
+        try (InputStream in = new ClassPathResource(path).getInputStream()) {
+            return json.readTree(in);
+        } catch (IOException e) {
+            throw new UncheckedIOException("No se puede leer " + path, e);
+        }
+    }
+}

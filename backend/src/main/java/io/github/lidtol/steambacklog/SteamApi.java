@@ -5,6 +5,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -15,6 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Cliente de la Web API de Steam (api.steampowered.com), que necesita la clave. */
 @Component
+@Profile("!offline") // en modo offline se usa FakeSteamSource
 class SteamApi {
 
     private static final String API = "https://api.steampowered.com";

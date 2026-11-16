@@ -1,0 +1,32 @@
+{
+  "76561198000000001": {
+    "personaname": "MeowTester",
+    "avatarfull": "",
+    "communityvisibilitystate": 3,
+    "vanity": "meowtester"
+  },
+  "76561198000000002": {
+    "personaname": "SoulsEnjoyer",
+    "avatarfull": "",
+    "communityvisibilitystate": 3,
+    "vanity": "soulsenjoyer"
+  },
+  "76561198000000003": {
+    "personaname": "CoopSquad",
+    "avatarfull": "",
+    "communityvisibilitystate": 3,
+    "vanity": "coopsquad"
+  },
+  "76561198000000004": {
+    "personaname": "PerfilPrivado",
+    "avatarfull": "",
+    "communityvisibilitystate": 1,
+    "vanity": "privado"
+  },
+  "76561198000000005": {
+    "personaname": "CuentaNueva",
+    "avatarfull": "",
+    "communityvisibilitystate": 3,
+    "vanity": "nuevo"
+  }
+}

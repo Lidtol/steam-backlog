@@ -1,0 +1,1035 @@
+{
+  "1145360": {
+    "appid": 1145360,
+    "name": "Hades",
+    "positive": 260000,
+    "negative": 4500,
+    "initialprice": "2450",
+    "price": "2450",
+    "discount": "0",
+    "tags": {
+      "Roguelike": 6520,
+      "Action": 5339,
+      "Hack and Slash": 4395,
+      "Indie": 3586,
+      "Great Soundtrack": 2942,
+      "Mythology": 2443,
+      "Difficult": 1982,
+      "Singleplayer": 1643
+    }
+  },
+  "1145350": {
+    "appid": 1145350,
+    "name": "Hades II",
+    "positive": 95000,
+    "negative": 5200,
+    "initialprice": "2950",
+    "price": "2950",
+    "discount": "0",
+    "tags": {
+      "Roguelike": 2412,
+      "Action": 1950,
+      "Hack and Slash": 1628,
+      "Indie": 1322,
+      "Mythology": 1075,
+      "Great Soundtrack": 885,
+      "Singleplayer": 749
+    }
+  },
+  "588650": {
+    "appid": 588650,
+    "name": "Dead Cells",
+    "positive": 140000,
+    "negative": 9000,
+    "initialprice": "2499",
+    "price": "999",
+    "discount": "60",
+    "tags": {
+      "Roguelite": 3526,
+      "Metroidvania": 2874,
+      "Action": 2368,
+      "Pixel Graphics": 1934,
+      "Difficult": 1617,
+      "Indie": 1324,
+      "2D": 1067,
+      "Singleplayer": 908
+    }
+  },
+  "367520": {
+    "appid": 367520,
+    "name": "Hollow Knight",
+    "positive": 320000,
+    "negative": 9500,
+    "initialprice": "1499",
+    "price": "749",
+    "discount": "50",
+    "tags": {
+      "Metroidvania": 8007,
+      "Souls-like": 6574,
+      "Difficult": 5419,
+      "Hand-drawn": 4450,
+      "Atmospheric": 3653,
+      "Exploration": 2968,
+      "Indie": 2468,
+      "2D": 2031
+    }
+  },
+  "1030300": {
+    "appid": 1030300,
+    "name": "Hollow Knight: Silksong",
+    "positive": 150000,
+    "negative": 12000,
+    "initialprice": "1950",
+    "price": "1950",
+    "discount": "0",
+    "tags": {
+      "Metroidvania": 3775,
+      "Souls-like": 3078,
+      "Difficult": 2535,
+      "Hand-drawn": 2069,
+      "Atmospheric": 1730,
+      "Indie": 1398,
+      "2D": 1158
+    }
+  },
+  "504230": {
+    "appid": 504230,
+    "name": "Celeste",
+    "positive": 85000,
+    "negative": 2500,
+    "initialprice": "1999",
+    "price": "499",
+    "discount": "75",
+    "tags": {
+      "Platformer": 2151,
+      "Difficult": 1751,
+      "Pixel Graphics": 1462,
+      "Story Rich": 1178,
+      "Great Soundtrack": 996,
+      "Indie": 806,
+      "2D": 681
+    }
+  },
+  "413150": {
+    "appid": 413150,
+    "name": "Stardew Valley",
+    "positive": 600000,
+    "negative": 9000,
+    "initialprice": "1399",
+    "price": "1399",
+    "discount": "0",
+    "tags": {
+      "Farming Sim": 15011,
+      "Cozy": 12306,
+      "Pixel Graphics": 10122,
+      "Relaxing": 8306,
+      "Life Sim": 6821,
+      "Multiplayer": 5573,
+      "Indie": 4583,
+      "Cute": 3745
+    }
+  },
+  "646570": {
+    "appid": 646570,
+    "name": "Slay the Spire",
+    "positive": 150000,
+    "negative": 5000,
+    "initialprice": "2399",
+    "price": "719",
+    "discount": "70",
+    "tags": {
+      "Deckbuilding": 3785,
+      "Roguelike": 3079,
+      "Card Game": 2557,
+      "Strategy": 2070,
+      "Turn-Based": 1734,
+      "Indie": 1403,
+      "Difficult": 1171
+    }
+  },
+  "2379780": {
+    "appid": 2379780,
+    "name": "Balatro",
+    "positive": 110000,
+    "negative": 3000,
+    "initialprice": "1449",
+    "price": "1449",
+    "discount": "0",
+    "tags": {
+      "Deckbuilding": 2784,
+      "Roguelike": 2282,
+      "Card Game": 1869,
+      "Strategy": 1545,
+      "Pixel Graphics": 1280,
+      "Indie": 1048,
+      "Relaxing": 859
+    }
+  },
+  "1102190": {
+    "appid": 1102190,
+    "name": "Monster Train",
+    "positive": 30000,
+    "negative": 1600,
+    "initialprice": "2499",
+    "price": "624",
+    "discount": "75",
+    "tags": {
+      "Deckbuilding": 769,
+      "Roguelike": 630,
+      "Card Game": 515,
+      "Strategy": 428,
+      "Turn-Based": 344,
+      "Indie": 314
+    }
+  },
+  "1092790": {
+    "appid": 1092790,
+    "name": "Inscryption",
+    "positive": 95000,
+    "negative": 3500,
+    "initialprice": "1999",
+    "price": "599",
+    "discount": "70",
+    "tags": {
+      "Deckbuilding": 2394,
+      "Card Game": 1980,
+      "Horror": 1627,
+      "Puzzle": 1330,
+      "Story Rich": 1101,
+      "Atmospheric": 898,
+      "Indie": 760
+    }
+  },
+  "1313140": {
+    "appid": 1313140,
+    "name": "Cult of the Lamb",
+    "positive": 110000,
+    "negative": 8000,
+    "initialprice": "2499",
+    "price": "2499",
+    "discount": "0",
+    "tags": {
+      "Roguelite": 2754,
+      "Base Building": 2262,
+      "Cute": 1881,
+      "Action": 1542,
+      "Colony Sim": 1253,
+      "Indie": 1040,
+      "Dark Humor": 845
+    }
+  },
+  "972660": {
+    "appid": 972660,
+    "name": "Spiritfarer",
+    "positive": 45000,
+    "negative": 2000,
+    "initialprice": "2999",
+    "price": "599",
+    "discount": "80",
+    "tags": {
+      "Cozy": 1156,
+      "Management": 948,
+      "Hand-drawn": 758,
+      "Story Rich": 624,
+      "Relaxing": 543,
+      "Emotional": 453,
+      "Indie": 362,
+      "Cute": 301
+    }
+  },
+  "1055540": {
+    "appid": 1055540,
+    "name": "A Short Hike",
+    "positive": 30000,
+    "negative": 500,
+    "initialprice": "699",
+    "price": "699",
+    "discount": "0",
+    "tags": {
+      "Cozy": 772,
+      "Exploration": 653,
+      "Relaxing": 535,
+      "Pixel Graphics": 450,
+      "Cute": 368,
+      "Indie": 282,
+      "Short": 233
+    }
+  },
+  "1135690": {
+    "appid": 1135690,
+    "name": "Unpacking",
+    "positive": 28000,
+    "negative": 1300,
+    "initialprice": "1999",
+    "price": "1999",
+    "discount": "0",
+    "tags": {
+      "Cozy": 717,
+      "Puzzle": 604,
+      "Relaxing": 474,
+      "Pixel Graphics": 388,
+      "Story Rich": 335,
+      "Cute": 295,
+      "Indie": 240
+    }
+  },
+  "914800": {
+    "appid": 914800,
+    "name": "Coffee Talk",
+    "positive": 20000,
+    "negative": 900,
+    "initialprice": "1299",
+    "price": "649",
+    "discount": "50",
+    "tags": {
+      "Cozy": 518,
+      "Visual Novel": 434,
+      "Relaxing": 358,
+      "Pixel Graphics": 276,
+      "Story Rich": 255,
+      "Indie": 207
+    }
+  },
+  "1057090": {
+    "appid": 1057090,
+    "name": "Ori and the Will of the Wisps",
+    "positive": 75000,
+    "negative": 3000,
+    "initialprice": "2999",
+    "price": "749",
+    "discount": "75",
+    "tags": {
+      "Metroidvania": 1885,
+      "Platformer": 1576,
+      "Atmospheric": 1267,
+      "Great Soundtrack": 1064,
+      "Emotional": 850,
+      "Exploration": 708,
+      "2D": 588
+    }
+  },
+  "1244090": {
+    "appid": 1244090,
+    "name": "Sea of Stars",
+    "positive": 25000,
+    "negative": 4000,
+    "initialprice": "3499",
+    "price": "3499",
+    "discount": "0",
+    "tags": {
+      "JRPG": 633,
+      "Turn-Based": 527,
+      "Pixel Graphics": 445,
+      "RPG": 369,
+      "Fantasy": 313,
+      "Great Soundtrack": 236,
+      "Indie": 200
+    }
+  },
+  "813230": {
+    "appid": 813230,
+    "name": "Animal Well",
+    "positive": 15000,
+    "negative": 600,
+    "initialprice": "2499",
+    "price": "2499",
+    "discount": "0",
+    "tags": {
+      "Metroidvania": 403,
+      "Puzzle": 332,
+      "Pixel Graphics": 287,
+      "Atmospheric": 223,
+      "Exploration": 177,
+      "Indie": 166,
+      "2D": 149
+    }
+  },
+  "2231450": {
+    "appid": 2231450,
+    "name": "Pizza Tower",
+    "positive": 60000,
+    "negative": 1200,
+    "initialprice": "1999",
+    "price": "1999",
+    "discount": "0",
+    "tags": {
+      "Platformer": 1517,
+      "Action": 1256,
+      "Pixel Graphics": 1030,
+      "Great Soundtrack": 851,
+      "Comedy": 692,
+      "Indie": 565,
+      "2D": 461
+    }
+  },
+  "1868140": {
+    "appid": 1868140,
+    "name": "Dave the Diver",
+    "positive": 90000,
+    "negative": 3000,
+    "initialprice": "1999",
+    "price": "1999",
+    "discount": "0",
+    "tags": {
+      "Management": 2261,
+      "Exploration": 1854,
+      "Pixel Graphics": 1526,
+      "Cozy": 1254,
+      "Adventure": 1017,
+      "Comedy": 865,
+      "Indie": 721
+    }
+  },
+  "268910": {
+    "appid": 268910,
+    "name": "Cuphead",
+    "positive": 160000,
+    "negative": 6000,
+    "initialprice": "1999",
+    "price": "1999",
+    "discount": "0",
+    "tags": {
+      "Difficult": 4011,
+      "Hand-drawn": 3296,
+      "Bullet Hell": 2707,
+      "Platformer": 2205,
+      "Great Soundtrack": 1817,
+      "Co-op": 1508,
+      "2D": 1250
+    }
+  },
+  "311690": {
+    "appid": 311690,
+    "name": "Enter the Gungeon",
+    "positive": 70000,
+    "negative": 4000,
+    "initialprice": "1499",
+    "price": "299",
+    "discount": "80",
+    "tags": {
+      "Roguelike": 1773,
+      "Bullet Hell": 1474,
+      "Pixel Graphics": 1212,
+      "Action": 984,
+      "Difficult": 799,
+      "Indie": 680,
+      "Co-op": 571
+    }
+  },
+  "250900": {
+    "appid": 250900,
+    "name": "The Binding of Isaac: Rebirth",
+    "positive": 230000,
+    "negative": 6000,
+    "initialprice": "1499",
+    "price": "1499",
+    "discount": "0",
+    "tags": {
+      "Roguelike": 5753,
+      "Action": 4744,
+      "Difficult": 3901,
+      "Pixel Graphics": 3195,
+      "Dark Humor": 2624,
+      "Indie": 2156,
+      "2D": 1773
+    }
+  },
+  "1794680": {
+    "appid": 1794680,
+    "name": "Vampire Survivors",
+    "positive": 210000,
+    "negative": 5000,
+    "initialprice": "499",
+    "price": "499",
+    "discount": "0",
+    "tags": {
+      "Roguelite": 5256,
+      "Bullet Hell": 4335,
+      "Pixel Graphics": 3570,
+      "Action": 2919,
+      "Indie": 2376,
+      "Casual": 1958
+    }
+  },
+  "632360": {
+    "appid": 632360,
+    "name": "Risk of Rain 2",
+    "positive": 200000,
+    "negative": 25000,
+    "initialprice": "2499",
+    "price": "999",
+    "discount": "60",
+    "tags": {
+      "Roguelike": 5004,
+      "Action": 4113,
+      "Online Co-Op": 3389,
+      "Third-Person Shooter": 2766,
+      "Multiplayer": 2267,
+      "Indie": 1874,
+      "3D": 1558
+    }
+  },
+  "391540": {
+    "appid": 391540,
+    "name": "Undertale",
+    "positive": 190000,
+    "negative": 7000,
+    "initialprice": "999",
+    "price": "999",
+    "discount": "0",
+    "tags": {
+      "Story Rich": 4753,
+      "Great Soundtrack": 3900,
+      "Pixel Graphics": 3193,
+      "RPG": 2654,
+      "Choices Matter": 2156,
+      "Cute": 1795,
+      "Indie": 1450,
+      "Comedy": 1207
+    }
+  },
+  "753640": {
+    "appid": 753640,
+    "name": "Outer Wilds",
+    "positive": 90000,
+    "negative": 5000,
+    "initialprice": "2299",
+    "price": "919",
+    "discount": "60",
+    "tags": {
+      "Exploration": 2289,
+      "Space": 1846,
+      "Mystery": 1516,
+      "Atmospheric": 1253,
+      "Story Rich": 1056,
+      "Puzzle": 858,
+      "Open World": 693,
+      "Indie": 600
+    }
+  },
+  "264710": {
+    "appid": 264710,
+    "name": "Subnautica",
+    "positive": 260000,
+    "negative": 9000,
+    "initialprice": "2999",
+    "price": "899",
+    "discount": "70",
+    "tags": {
+      "Survival": 6516,
+      "Open World": 5352,
+      "Exploration": 4408,
+      "Underwater": 3606,
+      "Crafting": 2968,
+      "Base Building": 2416,
+      "Atmospheric": 1983
+    }
+  },
+  "1332010": {
+    "appid": 1332010,
+    "name": "Stray",
+    "positive": 85000,
+    "negative": 3500,
+    "initialprice": "2999",
+    "price": "1499",
+    "discount": "50",
+    "tags": {
+      "Cats": 2156,
+      "Adventure": 1771,
+      "Atmospheric": 1458,
+      "Cyberpunk": 1201,
+      "Exploration": 979,
+      "Cute": 792,
+      "3D": 655
+    }
+  },
+  "1245620": {
+    "appid": 1245620,
+    "name": "ELDEN RING",
+    "positive": 700000,
+    "negative": 60000,
+    "initialprice": "5999",
+    "price": "5999",
+    "discount": "0",
+    "tags": {
+      "Souls-like": 17506,
+      "Open World": 14371,
+      "Difficult": 11782,
+      "RPG": 9678,
+      "Dark Fantasy": 7922,
+      "Action": 6520,
+      "Exploration": 5321,
+      "3D": 4375
+    }
+  },
+  "374320": {
+    "appid": 374320,
+    "name": "DARK SOULS III",
+    "positive": 270000,
+    "negative": 15000,
+    "initialprice": "5999",
+    "price": "1499",
+    "discount": "75",
+    "tags": {
+      "Souls-like": 6783,
+      "Difficult": 5558,
+      "Dark Fantasy": 4547,
+      "RPG": 3755,
+      "Action": 3052,
+      "Atmospheric": 2535,
+      "3D": 2071
+    }
+  },
+  "814380": {
+    "appid": 814380,
+    "name": "Sekiro: Shadows Die Twice",
+    "positive": 250000,
+    "negative": 12000,
+    "initialprice": "5999",
+    "price": "2999",
+    "discount": "50",
+    "tags": {
+      "Souls-like": 6255,
+      "Difficult": 5141,
+      "Action": 4235,
+      "Ninja": 3469,
+      "Singleplayer": 2835,
+      "Stealth": 2339,
+      "3D": 1914
+    }
+  },
+  "1627720": {
+    "appid": 1627720,
+    "name": "Lies of P",
+    "positive": 55000,
+    "negative": 5000,
+    "initialprice": "5999",
+    "price": "3599",
+    "discount": "40",
+    "tags": {
+      "Souls-like": 1409,
+      "Difficult": 1161,
+      "Action": 956,
+      "Dark Fantasy": 779,
+      "RPG": 661,
+      "Atmospheric": 523,
+      "3D": 457
+    }
+  },
+  "292030": {
+    "appid": 292030,
+    "name": "The Witcher 3: Wild Hunt",
+    "positive": 700000,
+    "negative": 25000,
+    "initialprice": "2999",
+    "price": "599",
+    "discount": "80",
+    "tags": {
+      "Open World": 17512,
+      "RPG": 14365,
+      "Story Rich": 11791,
+      "Fantasy": 9662,
+      "Choices Matter": 7924,
+      "Mature": 6520,
+      "3D": 5351
+    }
+  },
+  "489830": {
+    "appid": 489830,
+    "name": "The Elder Scrolls V: Skyrim Special Edition",
+    "positive": 300000,
+    "negative": 30000,
+    "initialprice": "3999",
+    "price": "999",
+    "discount": "75",
+    "tags": {
+      "Open World": 7522,
+      "RPG": 6151,
+      "Fantasy": 5043,
+      "Moddable": 4152,
+      "Exploration": 3420,
+      "Singleplayer": 2796,
+      "3D": 2292
+    }
+  },
+  "1086940": {
+    "appid": 1086940,
+    "name": "Baldur's Gate 3",
+    "positive": 650000,
+    "negative": 20000,
+    "initialprice": "5999",
+    "price": "5999",
+    "discount": "0",
+    "tags": {
+      "RPG": 16288,
+      "Turn-Based": 13347,
+      "Choices Matter": 10954,
+      "Story Rich": 8981,
+      "Fantasy": 7369,
+      "Co-op": 6029,
+      "Dungeons & Dragons": 4954
+    }
+  },
+  "632470": {
+    "appid": 632470,
+    "name": "Disco Elysium - The Final Cut",
+    "positive": 90000,
+    "negative": 7000,
+    "initialprice": "3999",
+    "price": "999",
+    "discount": "75",
+    "tags": {
+      "RPG": 2256,
+      "Story Rich": 1859,
+      "Choices Matter": 1542,
+      "Detective": 1252,
+      "Narrative": 1038,
+      "Mature": 847,
+      "Atmospheric": 714
+    }
+  },
+  "1091500": {
+    "appid": 1091500,
+    "name": "Cyberpunk 2077",
+    "positive": 650000,
+    "negative": 120000,
+    "initialprice": "5999",
+    "price": "2999",
+    "discount": "50",
+    "tags": {
+      "Open World": 16289,
+      "RPG": 13364,
+      "Cyberpunk": 10926,
+      "Sci-fi": 8989,
+      "FPS": 7368,
+      "Story Rich": 6029,
+      "Mature": 4947,
+      "3D": 4074
+    }
+  },
+  "582010": {
+    "appid": 582010,
+    "name": "Monster Hunter: World",
+    "positive": 330000,
+    "negative": 60000,
+    "initialprice": "2999",
+    "price": "1019",
+    "discount": "66",
+    "tags": {
+      "Action": 8262,
+      "Co-op": 6795,
+      "Open World": 5558,
+      "Hunting": 4575,
+      "Multiplayer": 3770,
+      "RPG": 3079,
+      "3D": 2513
+    }
+  },
+  "1687950": {
+    "appid": 1687950,
+    "name": "Persona 5 Royal",
+    "positive": 70000,
+    "negative": 2500,
+    "initialprice": "5999",
+    "price": "2999",
+    "discount": "50",
+    "tags": {
+      "JRPG": 1775,
+      "Anime": 1464,
+      "Turn-Based": 1201,
+      "Story Rich": 969,
+      "Great Soundtrack": 801,
+      "Life Sim": 658,
+      "RPG": 540
+    }
+  },
+  "892970": {
+    "appid": 892970,
+    "name": "Valheim",
+    "positive": 390000,
+    "negative": 20000,
+    "initialprice": "1999",
+    "price": "1999",
+    "discount": "0",
+    "tags": {
+      "Survival": 9751,
+      "Open World": 8003,
+      "Online Co-Op": 6592,
+      "Crafting": 5404,
+      "Base Building": 4417,
+      "Multiplayer": 3653,
+      "Exploration": 3002
+    }
+  },
+  "548430": {
+    "appid": 548430,
+    "name": "Deep Rock Galactic",
+    "positive": 280000,
+    "negative": 7000,
+    "initialprice": "2999",
+    "price": "989",
+    "discount": "67",
+    "tags": {
+      "Online Co-Op": 7030,
+      "FPS": 5762,
+      "Multiplayer": 4715,
+      "Mining": 3894,
+      "Action": 3199,
+      "Procedural Generation": 2603,
+      "Comedy": 2129
+    }
+  },
+  "1966720": {
+    "appid": 1966720,
+    "name": "Lethal Company",
+    "positive": 420000,
+    "negative": 10000,
+    "initialprice": "999",
+    "price": "999",
+    "discount": "0",
+    "tags": {
+      "Online Co-Op": 10500,
+      "Horror": 8616,
+      "Multiplayer": 7093,
+      "Comedy": 5797,
+      "Survival Horror": 4774,
+      "Indie": 3904,
+      "Funny": 3205
+    }
+  },
+  "739630": {
+    "appid": 739630,
+    "name": "Phasmophobia",
+    "positive": 600000,
+    "negative": 30000,
+    "initialprice": "1399",
+    "price": "1399",
+    "discount": "0",
+    "tags": {
+      "Online Co-Op": 15001,
+      "Horror": 12316,
+      "Psychological Horror": 10098,
+      "Multiplayer": 8288,
+      "Investigation": 6813,
+      "VR": 5576,
+      "Indie": 4597
+    }
+  },
+  "322330": {
+    "appid": 322330,
+    "name": "Don't Starve Together",
+    "positive": 300000,
+    "negative": 15000,
+    "initialprice": "1499",
+    "price": "509",
+    "discount": "66",
+    "tags": {
+      "Survival": 7520,
+      "Online Co-Op": 6166,
+      "Crafting": 5076,
+      "Multiplayer": 4161,
+      "Hand-drawn": 3398,
+      "Difficult": 2783,
+      "2D": 2302
+    }
+  },
+  "105600": {
+    "appid": 105600,
+    "name": "Terraria",
+    "positive": 1100000,
+    "negative": 25000,
+    "initialprice": "999",
+    "price": "499",
+    "discount": "50",
+    "tags": {
+      "Sandbox": 27529,
+      "Survival": 22587,
+      "Crafting": 18523,
+      "Online Co-Op": 15188,
+      "Pixel Graphics": 12465,
+      "Exploration": 10203,
+      "Multiplayer": 8394,
+      "2D": 6864
+    }
+  },
+  "728880": {
+    "appid": 728880,
+    "name": "Overcooked! 2",
+    "positive": 45000,
+    "negative": 4000,
+    "initialprice": "2499",
+    "price": "624",
+    "discount": "75",
+    "tags": {
+      "Local Co-Op": 1158,
+      "Party Game": 954,
+      "Online Co-Op": 757,
+      "Cooking": 648,
+      "Multiplayer": 519,
+      "Casual": 455,
+      "Cute": 342
+    }
+  },
+  "1426210": {
+    "appid": 1426210,
+    "name": "It Takes Two",
+    "positive": 200000,
+    "negative": 9000,
+    "initialprice": "3999",
+    "price": "3999",
+    "discount": "0",
+    "tags": {
+      "Co-op": 5009,
+      "Split Screen": 4111,
+      "Adventure": 3370,
+      "Platformer": 2786,
+      "Story Rich": 2299,
+      "Local Co-Op": 1860,
+      "3D": 1555
+    }
+  },
+  "945360": {
+    "appid": 945360,
+    "name": "Among Us",
+    "positive": 600000,
+    "negative": 50000,
+    "initialprice": "399",
+    "price": "399",
+    "discount": "0",
+    "tags": {
+      "Multiplayer": 15003,
+      "Online Co-Op": 12320,
+      "Social Deduction": 10118,
+      "Party Game": 8303,
+      "Casual": 6816,
+      "Cute": 5591,
+      "2D": 4566
+    }
+  },
+  "252950": {
+    "appid": 252950,
+    "name": "Rocket League",
+    "positive": 700000,
+    "negative": 90000,
+    "initialprice": "0",
+    "price": "0",
+    "discount": "0",
+    "tags": {
+      "Free to Play": 17535,
+      "Multiplayer": 14353,
+      "Competitive": 11781,
+      "Sports": 9660,
+      "Racing": 7929,
+      "Team-Based": 6489,
+      "3D": 5326
+    }
+  },
+  "730": {
+    "appid": 730,
+    "name": "Counter-Strike 2",
+    "positive": 7000000,
+    "negative": 1100000,
+    "initialprice": "0",
+    "price": "0",
+    "discount": "0",
+    "tags": {
+      "FPS": 175032,
+      "Shooter": 143528,
+      "Multiplayer": 117704,
+      "Competitive": 96490,
+      "Free to Play": 79125,
+      "Tactical": 64907,
+      "Team-Based": 53221
+    }
+  },
+  "570": {
+    "appid": 570,
+    "name": "Dota 2",
+    "positive": 1700000,
+    "negative": 350000,
+    "initialprice": "0",
+    "price": "0",
+    "discount": "0",
+    "tags": {
+      "Free to Play": 42539,
+      "MOBA": 34882,
+      "Multiplayer": 28614,
+      "Strategy": 23465,
+      "Competitive": 19227,
+      "Team-Based": 15773,
+      "Difficult": 12948
+    }
+  },
+  "427520": {
+    "appid": 427520,
+    "name": "Factorio",
+    "positive": 190000,
+    "negative": 3000,
+    "initialprice": "3200",
+    "price": "3200",
+    "discount": "0",
+    "tags": {
+      "Automation": 4782,
+      "Base Building": 3928,
+      "Factory Building": 3223,
+      "Strategy": 2650,
+      "Sandbox": 2162,
+      "Multiplayer": 1794,
+      "2D": 1460
+    }
+  },
+  "294100": {
+    "appid": 294100,
+    "name": "RimWorld",
+    "positive": 180000,
+    "negative": 3500,
+    "initialprice": "3499",
+    "price": "3499",
+    "discount": "0",
+    "tags": {
+      "Colony Sim": 4535,
+      "Base Building": 3702,
+      "Survival": 3053,
+      "Strategy": 2489,
+      "Management": 2060,
+      "Sandbox": 1675,
+      "Story Rich": 1393
+    }
+  },
+  "620": {
+    "appid": 620,
+    "name": "Portal 2",
+    "positive": 450000,
+    "negative": 3000,
+    "initialprice": "999",
+    "price": "99",
+    "discount": "90",
+    "tags": {
+      "Puzzle": 11278,
+      "Co-op": 9245,
+      "First-Person": 7568,
+      "Sci-fi": 6217,
+      "Comedy": 5113,
+      "Story Rich": 4174,
+      "Singleplayer": 3433
+    }
+  },
+  "220": {
+    "appid": 220,
+    "name": "Half-Life 2",
+    "positive": 200000,
+    "negative": 5000,
+    "initialprice": "999",
+    "price": "99",
+    "discount": "90",
+    "tags": {
+      "FPS": 5019,
+      "Action": 4107,
+      "Sci-fi": 3370,
+      "Classic": 2779,
+      "Story Rich": 2269,
+      "Atmospheric": 1869,
+      "Singleplayer": 1528
+    }
+  }
+}

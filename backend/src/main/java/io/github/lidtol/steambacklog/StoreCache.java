@@ -1,21 +1,20 @@
 package io.github.lidtol.steambacklog;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
+import io.github.lidtol.steambacklog.SteamSource.StoreInfo;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Caché en disco de lo que se ha leído de la tienda, para no volver a pedirlo nunca. */
 @Component
+@Profile("!offline") // en modo offline se usa FakeSteamSource
 class StoreCache {
-
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    record StoreInfo(boolean known, Boolean endless, String reason) {}
 
     record Data(Map<String, StoreInfo> store, Map<String, List<String>> tags) {}
 

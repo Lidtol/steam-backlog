@@ -14,7 +14,7 @@
 	<name>steam-backlog</name>
 	<description>Mira tu biblioteca de Steam y lleva la cuenta de qué juegos te has pasado.</description>
 	<properties>
-		<java.version>25</java.version>
+		<java.version>21</java.version>
 	</properties>
 	<dependencies>
 		<dependency>
