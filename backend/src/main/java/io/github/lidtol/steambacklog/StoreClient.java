@@ -3,6 +3,7 @@ package io.github.lidtol.steambacklog;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -13,6 +14,7 @@ import org.springframework.web.client.RestClientException;
  * 1,6 s entre peticiones y, si Steam responde 429, se pausa todo (5 min por defecto) en lugar de insistir.
  */
 @Component
+@Profile("!offline") // en modo offline se usa FakeSteamSource
 class StoreClient {
 
     record Response(int status, String body) {}

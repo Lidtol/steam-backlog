@@ -1,0 +1,65 @@
+<dialog #dialog id="similar" aria-labelledby="sim-title">
+  <div class="pk-head">
+    <h2 id="sim-title">¿Qué juegos me recomiendas?</h2>
+    <button type="button" class="ghost" aria-label="Cerrar" (click)="close()">✕</button>
+  </div>
+
+  <p class="sim-info">
+    Juegos que no tienes y que juegan los perfiles más parecidos al tuyo (tus amigos de Steam y
+    otros perfiles cargados aquí). Pesan más los que se parecen mucho a ti y los juegos a los que
+    les han echado más horas.
+  </p>
+
+  @if (loading()) {
+    <p class="sim-status" role="status">
+      <span class="spinner" aria-hidden="true"></span>Buscando perfiles parecidos… La primera vez
+      puede tardar: hay que descargar las bibliotecas de tus amigos.
+    </p>
+  } @else if (error()) {
+    <p class="sim-status error" role="alert">{{ error() }}</p>
+    <button type="button" (click)="refresh()">Reintentar</button>
+  } @else if (result(); as r) {
+    @if (!r.games.length) {
+      <p class="sim-status">
+        @if (!r.neighbors) {
+          No he encontrado perfiles parecidos al tuyo. Haz pública tu lista de amigos en Steam o
+          carga aquí otros perfiles para tener con quién compararte.
+        } @else {
+          Los perfiles parecidos no tienen juegos jugados que no tengas tú.
+        }
+      </p>
+    } @else {
+      <p class="sim-status">
+        Comparado con {{ r.neighbors }}
+        {{ r.neighbors === 1 ? 'perfil parecido' : 'perfiles parecidos' }}.
+      </p>
+      <ol class="sim-list">
+        @for (s of r.games; track s.appid) {
+          <li>
+            <a
+              [href]="'https://store.steampowered.com/app/' + s.appid"
+              target="_blank"
+              rel="noopener"
+            >
+              <img
+                loading="lazy"
+                alt=""
+                [src]="
+                  'https://cdn.cloudflare.steamstatic.com/steam/apps/' +
+                  s.appid +
+                  '/capsule_184x69.jpg'
+                "
+                (error)="hideImage($event)"
+              />
+              <span>
+                <strong>{{ s.name }}</strong>
+                <small>Lo ha jugado {{ players(s) }} · media de {{ hours(s) }} h</small>
+              </span>
+            </a>
+          </li>
+        }
+      </ol>
+      <button type="button" (click)="refresh()">Actualizar</button>
+    }
+  }
+</dialog>

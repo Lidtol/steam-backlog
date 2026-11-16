@@ -26,6 +26,18 @@ describe('rank', () => {
     expect(again.asked).toBe(0);
   });
 
+  it('avisa de cada duelo nuevo, y solo de los nuevos', async () => {
+    const memo = {};
+    const seen: string[] = [];
+    const ask = async (a: Game, b: Game) => (a.appid > b.appid ? a : b);
+    const record = (a: Game, b: Game, w: Game) => seen.push(`${a.appid}-${b.appid}:${w.appid}`);
+    for await (const _ of rank([1, 2, 3].map(game), ask, memo, record));
+    expect(seen.length).toBe(Object.keys(memo).length);
+    seen.length = 0;
+    for await (const _ of rank([1, 2, 3].map(game), ask, memo, record));
+    expect(seen).toEqual([]);
+  });
+
   it('funciona con listas vacías y de un elemento', async () => {
     expect((await collect([])).out).toEqual([]);
     expect((await collect([game(1)])).out).toEqual([1]);

@@ -8,13 +8,19 @@
 
   Con -Build, compila el frontend y lo sirve el propio backend en http://127.0.0.1:3000.
 
+  Con -Offline, usa el Steam falso (resources/fake-steam): sin red ni clave de API. Se puede combinar con -Build.
+  Cuentas de prueba: meowtester, soulsenjoyer, coopsquad, pixelrogue, cozycorner, metroidmaker, privado, nuevo.
+
 .EXAMPLE
   .\dev.ps1
 .EXAMPLE
   .\dev.ps1 -Build
+.EXAMPLE
+  .\dev.ps1 -Offline
 #>
 param(
-  [switch]$Build
+  [switch]$Build,
+  [switch]$Offline
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,8 +39,8 @@ foreach ($cmd in 'java', 'npm') {
   if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) { Fail "No encuentro '$cmd' en el PATH." }
 }
 $envFile = Join-Path $root '.env'
-if (-not (Test-Path $envFile) -or -not (Select-String -Path $envFile -Pattern '^STEAM_API_KEY=\S' -Quiet)) {
-  Fail 'Falta STEAM_API_KEY. Copia .env.example a .env y rellénala.'
+if (-not $Offline -and (-not (Test-Path $envFile) -or -not (Select-String -Path $envFile -Pattern '^STEAM_API_KEY=\S' -Quiet))) {
+  Fail 'Falta STEAM_API_KEY. Copia .env.example a .env y rellénala, o usa -Offline para el Steam falso.'
 }
 if (-not (Test-Path (Join-Path $frontend 'node_modules'))) {
   Write-Host 'Instalando dependencias del frontend...' -ForegroundColor Cyan
@@ -47,6 +53,11 @@ function Test-Port($p) {
   try { $client.Connect('127.0.0.1', $p); return $true } catch { return $false } finally { $client.Dispose() }
 }
 if (Test-Port $port) { Fail "El puerto $port ya está en uso. ¿Hay otra copia del backend en marcha?" }
+# Sin modo offline los datos van a MySQL (en offline, a una base en memoria). Solo se comprueba la de por defecto.
+$customDb = (Test-Path $envFile) -and (Select-String -Path $envFile -Pattern '^DB_URL=' -Quiet)
+if (-not $Offline -and -not $customDb -and -not (Test-Port 3306)) {
+  Fail 'MySQL no responde en localhost:3306. Arranca el servicio de MySQL o usa -Offline.'
+}
 
 # Termina un proceso y todos sus hijos (mvnw y npm lanzan java y node por debajo).
 function Stop-Tree($proc) {
@@ -61,8 +72,14 @@ if ($Build) {
 
 $procs = @()
 try {
-  Write-Host 'Arrancando backend...' -ForegroundColor Cyan
-  $procs += Start-Process -FilePath (Join-Path $backend 'mvnw.cmd') -ArgumentList '-q', 'spring-boot:run' `
+  $runArgs = @('-q', 'spring-boot:run')
+  if ($Offline) {
+    Write-Host 'Arrancando backend en modo offline (Steam falso)...' -ForegroundColor Cyan
+    $runArgs += '"-Dspring-boot.run.profiles=offline"' # entre comillas para que cmd no parta el argumento
+  } else {
+    Write-Host 'Arrancando backend...' -ForegroundColor Cyan
+  }
+  $procs += Start-Process -FilePath (Join-Path $backend 'mvnw.cmd') -ArgumentList $runArgs `
     -WorkingDirectory $backend -NoNewWindow -PassThru
 
   # Espera a que el backend escuche antes de abrir el frontend, para que las primeras llamadas a /api no fallen.

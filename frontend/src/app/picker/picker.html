@@ -1,7 +1,7 @@
 <dialog #dialog id="picker" aria-labelledby="pk-title" (close)="stopRun()">
   <div class="pk-head">
     <h2 id="pk-title">¿Qué juego me apetece pasarme ahora?</h2>
-    <button type="button" aria-label="Cerrar" (click)="close()">✕</button>
+    <button type="button" class="ghost" aria-label="Cerrar" (click)="close()">✕</button>
   </div>
 
   @if (view() === 'setup') {
@@ -9,9 +9,11 @@
       <p id="pk-info">
         @if (candidates().length) {
           {{ candidates().length }} juegos candidatos (sin tocar, pendientes y en curso). Elige una
-          etiqueta de Steam o ve libre.
+          etiqueta de Steam o ve libre: se enfrentan los {{ top }} que más encajan contigo según tus
+          horas, etiquetas, reseñas y duelos anteriores.
           @if (missingTags()) {
-            Faltan las etiquetas de {{ missingTags() }} juegos.
+            Faltan las etiquetas de {{ missingTags() }} juegos (tus más jugados y los candidatos):
+            sin ellas la afinidad es menos precisa.
           }
         } @else {
           No hay juegos candidatos: todos están pasados, abandonados o sin final.
@@ -34,7 +36,18 @@
     </section>
   } @else if (duel(); as d) {
     <section id="pk-duel">
-      <p>Duelo {{ d.n }}: ¿cuál te apetece más ahora?</p>
+      <p>
+        Duelo {{ d.n }}: ¿cuál te apetece más ahora?
+        @if (pool(); as p) {
+          <small class="pk-pool">
+            @if (p.scored && p.size < p.of) {
+              Tus {{ p.size }} de {{ p.of }} juegos con más afinidad.
+            } @else {
+              {{ p.size }} juegos.
+            }
+          </small>
+        }
+      </p>
       <div class="pk-cards">
         @for (g of [d.a, d.b]; track g.appid) {
           <button type="button" (click)="pick(g)">
@@ -45,6 +58,9 @@
             />
             <strong>{{ g.name }}</strong>
             <span>{{ hours(g) }} h{{ cardTags(g) ? ' · ' + cardTags(g) : '' }}</span>
+            @if (cardReasons(g); as why) {
+              <span class="pk-why">Te encaja por: {{ why }}</span>
+            }
           </button>
         }
       </div>

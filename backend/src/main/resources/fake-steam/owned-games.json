@@ -1,0 +1,507 @@
+{
+  "76561198000000001": {
+    "response": {
+      "game_count": 18,
+      "games": [
+        {
+          "appid": 1145360,
+          "name": "Hades",
+          "playtime_forever": 7200,
+          "rtime_last_played": 1742342400
+        },
+        {
+          "appid": 588650,
+          "name": "Dead Cells",
+          "playtime_forever": 3600,
+          "rtime_last_played": 1753315200
+        },
+        {
+          "appid": 367520,
+          "name": "Hollow Knight",
+          "playtime_forever": 2700,
+          "rtime_last_played": 1729987200
+        },
+        {
+          "appid": 413150,
+          "name": "Stardew Valley",
+          "playtime_forever": 12000,
+          "rtime_last_played": 1763078400
+        },
+        {
+          "appid": 646570,
+          "name": "Slay the Spire",
+          "playtime_forever": 4800,
+          "rtime_last_played": 1758844800
+        },
+        {
+          "appid": 504230,
+          "name": "Celeste",
+          "playtime_forever": 900,
+          "rtime_last_played": 1745452800
+        },
+        {
+          "appid": 1313140,
+          "name": "Cult of the Lamb",
+          "playtime_forever": 1500,
+          "rtime_last_played": 1741478400
+        },
+        {
+          "appid": 2379780,
+          "name": "Balatro",
+          "playtime_forever": 1800,
+          "rtime_last_played": 1762819200
+        },
+        {
+          "appid": 1135690,
+          "name": "Unpacking",
+          "playtime_forever": 240,
+          "rtime_last_played": 1755820800
+        },
+        {
+          "appid": 105600,
+          "name": "Terraria",
+          "playtime_forever": 120,
+          "rtime_last_played": 1733529600
+        },
+        {
+          "appid": 1092790,
+          "name": "Inscryption",
+          "playtime_forever": 18,
+          "rtime_last_played": 1753142400
+        },
+        {
+          "appid": 972660,
+          "name": "Spiritfarer",
+          "playtime_forever": 0,
+          "rtime_last_played": 0
+        },
+        {
+          "appid": 1145350,
+          "name": "Hades II",
+          "playtime_forever": 0,
+          "rtime_last_played": 0
+        },
+        {
+          "appid": 1055540,
+          "name": "A Short Hike",
+          "playtime_forever": 0,
+          "rtime_last_played": 0
+        },
+        {
+          "appid": 1102190,
+          "name": "Monster Train",
+          "playtime_forever": 0,
+          "rtime_last_played": 0
+        },
+        {
+          "appid": 1057090,
+          "name": "Ori and the Will of the Wisps",
+          "playtime_forever": 0,
+          "rtime_last_played": 0
+        },
+        {
+          "appid": 1244090,
+          "name": "Sea of Stars",
+          "playtime_forever": 0,
+          "rtime_last_played": 0
+        },
+        {
+          "appid": 620,
+          "name": "Portal 2",
+          "playtime_forever": 0,
+          "rtime_last_played": 0
+        }
+      ]
+    }
+  },
+  "76561198000000002": {
+    "response": {
+      "game_count": 13,
+      "games": [
+        {
+          "appid": 1245620,
+          "name": "ELDEN RING",
+          "playtime_forever": 18000,
+          "rtime_last_played": 1755907200
+        },
+        {
+          "appid": 374320,
+          "name": "DARK SOULS III",
+          "playtime_forever": 9000,
+          "rtime_last_played": 1731801600
+        },
+        {
+          "appid": 814380,
+          "name": "Sekiro: Shadows Die Twice",
+          "playtime_forever": 4200,
+          "rtime_last_played": 1743984000
+        },
+        {
+          "appid": 292030,
+          "name": "The Witcher 3: Wild Hunt",
+          "playtime_forever": 5400,
+          "rtime_last_played": 1740268800
+        },
+        {
+          "appid": 1086940,
+          "name": "Baldur's Gate 3",
+          "playtime_forever": 10800,
+          "rtime_last_played": 1745193600
+        },
+        {
+          "appid": 489830,
+          "name": "The Elder Scrolls V: Skyrim Special Edition",
+          "playtime_forever": 48000,
+          "rtime_last_played": 1748044800
+        },
+        {
+          "appid": 367520,
+          "name": "Hollow Knight",
+          "playtime_forever": 1200,
+          "rtime_last_played": 1744416000
+        },
+        {
+          "appid": 1627720,
+          "name": "Lies of P",
+          "playtime_forever": 2400,
+          "rtime_last_played": 1754352000
+        },
+        {
+          "appid": 582010,
+          "name": "Monster Hunter: World",
+          "playtime_forever": 0,
+          "rtime_last_played": 0
+        },
+        {
+          "appid": 1091500,
+          "name": "Cyberpunk 2077",
+          "playtime_forever": 30,
+          "rtime_last_played": 1747267200
+        },
+        {
+          "appid": 632470,
+          "name": "Disco Elysium - The Final Cut",
+          "playtime_forever": 0,
+          "rtime_last_played": 0
+        },
+        {
+          "appid": 1030300,
+          "name": "Hollow Knight: Silksong",
+          "playtime_forever": 0,
+          "rtime_last_played": 0
+        },
+        {
+          "appid": 220,
+          "name": "Half-Life 2",
+          "playtime_forever": 360,
+          "rtime_last_played": 1748908800
+        }
+      ]
+    }
+  },
+  "76561198000000003": {
+    "response": {
+      "game_count": 15,
+      "games": [
+        {
+          "appid": 892970,
+          "name": "Valheim",
+          "playtime_forever": 6600,
+          "rtime_last_played": 1758931200
+        },
+        {
+          "appid": 548430,
+          "name": "Deep Rock Galactic",
+          "playtime_forever": 8400,
+          "rtime_last_played": 1731110400
+        },
+        {
+          "appid": 1966720,
+          "name": "Lethal Company",
+          "playtime_forever": 2100,
+          "rtime_last_played": 1746835200
+        },
+        {
+          "appid": 739630,
+          "name": "Phasmophobia",
+          "playtime_forever": 3600,
+          "rtime_last_played": 1762214400
+        },
+        {
+          "appid": 322330,
+          "name": "Don't Starve Together",
+          "playtime_forever": 5400,
+          "rtime_last_played": 1748044800
+        },
+        {
+          "appid": 105600,
+          "name": "Terraria",
+          "playtime_forever": 15000,
+          "rtime_last_played": 1738540800
+        },
+        {
+          "appid": 728880,
+          "name": "Overcooked! 2",
+          "playtime_forever": 1200,
+          "rtime_last_played": 1742774400
+        },
+        {
+          "appid": 1426210,
+          "name": "It Takes Two",
+          "playtime_forever": 1080,
+          "rtime_last_played": 1743552000
+        },
+        {
+          "appid": 945360,
+          "name": "Among Us",
+          "playtime_forever": 1500,
+          "rtime_last_played": 1731888000
+        },
+        {
+          "appid": 252950,
+          "name": "Rocket League",
+          "playtime_forever": 18000,
+          "rtime_last_played": 1762214400
+        },
+        {
+          "appid": 730,
+          "name": "Counter-Strike 2",
+          "playtime_forever": 90000,
+          "rtime_last_played": 1746057600
+        },
+        {
+          "appid": 632360,
+          "name": "Risk of Rain 2",
+          "playtime_forever": 4200,
+          "rtime_last_played": 1748390400
+        },
+        {
+          "appid": 427520,
+          "name": "Factorio",
+          "playtime_forever": 0,
+          "rtime_last_played": 0
+        },
+        {
+          "appid": 294100,
+          "name": "RimWorld",
+          "playtime_forever": 0,
+          "rtime_last_played": 0
+        },
+        {
+          "appid": 264710,
+          "name": "Subnautica",
+          "playtime_forever": 12,
+          "rtime_last_played": 1740182400
+        }
+      ]
+    }
+  },
+  "76561198000000004": {
+    "response": {}
+  },
+  "76561198000000005": {
+    "response": {
+      "game_count": 2,
+      "games": [
+        {
+          "appid": 413150,
+          "name": "Stardew Valley",
+          "playtime_forever": 180,
+          "rtime_last_played": 1735430400
+        },
+        {
+          "appid": 620,
+          "name": "Portal 2",
+          "playtime_forever": 0,
+          "rtime_last_played": 0
+        }
+      ]
+    }
+  },
+  "76561198000000006": {
+    "response": {
+      "game_count": 12,
+      "games": [
+        {
+          "appid": 1145360,
+          "name": "Hades",
+          "playtime_forever": 8400
+        },
+        {
+          "appid": 588650,
+          "name": "Dead Cells",
+          "playtime_forever": 5400
+        },
+        {
+          "appid": 646570,
+          "name": "Slay the Spire",
+          "playtime_forever": 9600
+        },
+        {
+          "appid": 2379780,
+          "name": "Balatro",
+          "playtime_forever": 4200
+        },
+        {
+          "appid": 311690,
+          "name": "Enter the Gungeon",
+          "playtime_forever": 7200
+        },
+        {
+          "appid": 250900,
+          "name": "The Binding of Isaac: Rebirth",
+          "playtime_forever": 18000
+        },
+        {
+          "appid": 1794680,
+          "name": "Vampire Survivors",
+          "playtime_forever": 2700
+        },
+        {
+          "appid": 367520,
+          "name": "Hollow Knight",
+          "playtime_forever": 2400
+        },
+        {
+          "appid": 632360,
+          "name": "Risk of Rain 2",
+          "playtime_forever": 4800
+        },
+        {
+          "appid": 1102190,
+          "name": "Monster Train",
+          "playtime_forever": 2100
+        },
+        {
+          "appid": 504230,
+          "name": "Celeste",
+          "playtime_forever": 720
+        },
+        {
+          "appid": 268910,
+          "name": "Cuphead",
+          "playtime_forever": 0
+        }
+      ]
+    }
+  },
+  "76561198000000007": {
+    "response": {
+      "game_count": 10,
+      "games": [
+        {
+          "appid": 413150,
+          "name": "Stardew Valley",
+          "playtime_forever": 21000
+        },
+        {
+          "appid": 972660,
+          "name": "Spiritfarer",
+          "playtime_forever": 1800
+        },
+        {
+          "appid": 1135690,
+          "name": "Unpacking",
+          "playtime_forever": 360
+        },
+        {
+          "appid": 1055540,
+          "name": "A Short Hike",
+          "playtime_forever": 240
+        },
+        {
+          "appid": 914800,
+          "name": "Coffee Talk",
+          "playtime_forever": 540
+        },
+        {
+          "appid": 1868140,
+          "name": "Dave the Diver",
+          "playtime_forever": 2400
+        },
+        {
+          "appid": 1313140,
+          "name": "Cult of the Lamb",
+          "playtime_forever": 1800
+        },
+        {
+          "appid": 105600,
+          "name": "Terraria",
+          "playtime_forever": 3600
+        },
+        {
+          "appid": 391540,
+          "name": "Undertale",
+          "playtime_forever": 900
+        },
+        {
+          "appid": 1145360,
+          "name": "Hades",
+          "playtime_forever": 1200
+        }
+      ]
+    }
+  },
+  "76561198000000008": {
+    "response": {
+      "game_count": 11,
+      "games": [
+        {
+          "appid": 367520,
+          "name": "Hollow Knight",
+          "playtime_forever": 6600
+        },
+        {
+          "appid": 1030300,
+          "name": "Hollow Knight: Silksong",
+          "playtime_forever": 3600
+        },
+        {
+          "appid": 1057090,
+          "name": "Ori and the Will of the Wisps",
+          "playtime_forever": 1500
+        },
+        {
+          "appid": 813230,
+          "name": "Animal Well",
+          "playtime_forever": 1080
+        },
+        {
+          "appid": 588650,
+          "name": "Dead Cells",
+          "playtime_forever": 3000
+        },
+        {
+          "appid": 504230,
+          "name": "Celeste",
+          "playtime_forever": 2400
+        },
+        {
+          "appid": 268910,
+          "name": "Cuphead",
+          "playtime_forever": 1800
+        },
+        {
+          "appid": 2231450,
+          "name": "Pizza Tower",
+          "playtime_forever": 1200
+        },
+        {
+          "appid": 753640,
+          "name": "Outer Wilds",
+          "playtime_forever": 1320
+        },
+        {
+          "appid": 391540,
+          "name": "Undertale",
+          "playtime_forever": 600
+        },
+        {
+          "appid": 374320,
+          "name": "DARK SOULS III",
+          "playtime_forever": 2100
+        }
+      ]
+    }
+  }
+}
