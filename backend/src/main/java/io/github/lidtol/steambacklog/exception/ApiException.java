@@ -1,4 +1,4 @@
-package io.github.lidtol.steambacklog;
+package io.github.lidtol.steambacklog.exception;
 
 /** Error que se devuelve al cliente tal cual: código HTTP, mensaje y, si Steam limita, segundos de espera. */
 public class ApiException extends RuntimeException {

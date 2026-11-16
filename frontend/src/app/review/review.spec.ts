@@ -7,7 +7,7 @@ import { Review } from './review';
 describe('Review', () => {
   let http: HttpTestingController;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     localStorage.clear();
     const games = [
       { appid: 1, name: 'Mucho', minutes: 600 },
@@ -21,8 +21,10 @@ describe('Review', () => {
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
-    TestBed.inject(Backlog); // al crearse sincroniza con el servidor
-    http.expectOne('/api/state?steamid=123').flush({ status: { 2: 'pasado' }, duels: {} });
+    TestBed.inject(Backlog); // al crearse pregunta por la sesión y, si es la suya, sincroniza
+    http.expectOne('/api/auth/me').flush({ steamid: '123', name: 'Yo' });
+    await new Promise((r) => setTimeout(r));
+    http.expectOne('/api/state').flush({ status: { 2: 'pasado' }, duels: {} });
   });
 
   afterEach(() => localStorage.clear());
@@ -44,19 +46,19 @@ describe('Review', () => {
 
     review.finished();
     expect(backlog.saved.status[1]).toBe('pasado');
-    http.expectOne('/api/status?steamid=123&appid=1').flush({});
+    http.expectOne('/api/status?appid=1').flush({});
 
     review.notFinished();
     expect(review.askWhy()).toBe(true);
     review.answer('sin_final');
     expect(backlog.saved.status[3]).toBe('sin_final');
-    http.expectOne('/api/status?steamid=123&appid=3').flush({});
+    http.expectOne('/api/status?appid=3').flush({});
     expect(review.current()).toBeNull();
     expect(review.answered()).toBe(2);
 
     review.undo(); // el juego 3 vuelve a no tener estado
     expect(backlog.saved.status[3]).toBeUndefined();
-    const req = http.expectOne('/api/status?steamid=123&appid=3');
+    const req = http.expectOne('/api/status?appid=3');
     expect(req.request.body).toEqual({ status: '' });
     req.flush({});
     expect(review.current().appid).toBe(3);

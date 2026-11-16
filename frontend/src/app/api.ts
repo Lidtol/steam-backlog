@@ -6,6 +6,28 @@ export interface Game {
   appid: number;
   name: string;
   minutes: number;
+  /** Última partida en segundos desde 1970; 0 si nunca o Steam no lo sabe. Falta en cachés antiguas. */
+  lastPlayed?: number;
+}
+
+/** Duración estimada: mediana de quienes lo han pasado ("pasados") o aproximación con quienes lo han jugado. */
+export interface Duration {
+  hours: number;
+  samples: number;
+  source: 'pasados' | 'jugadores';
+}
+
+/** Quién ha iniciado sesión con Steam (null si nadie). */
+export interface Me {
+  steamid: string | null;
+  name: string | null;
+}
+
+export interface Stats {
+  totals: { games: number; played: number; hours: number };
+  history: { date: string; counts: Record<string, number>; hours: number }[];
+  hoursByTag: { tag: string; hours: number; games: number }[];
+  lastPlayedByYear: { year: number; games: number }[];
 }
 
 export interface StoreInfo {
@@ -20,6 +42,7 @@ export interface Scored {
   score: number;
   affinity: number;
   reasons: string[];
+  duration: number | null;
 }
 
 /** Juego que no tienes y que juegan perfiles parecidos al tuyo. */

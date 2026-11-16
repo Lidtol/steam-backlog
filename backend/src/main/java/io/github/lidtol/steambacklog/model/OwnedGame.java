@@ -1,4 +1,4 @@
-package io.github.lidtol.steambacklog;
+package io.github.lidtol.steambacklog.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -12,30 +12,54 @@ import jakarta.persistence.UniqueConstraint;
 /** Un juego de la biblioteca de un perfil, con los minutos jugados cuando se descargó. */
 @Entity
 @Table(
-        uniqueConstraints = @UniqueConstraint(columnNames = {"steamid", "appid"}),
-        indexes = @Index(columnList = "appid"))
-class OwnedGame {
+        uniqueConstraints = @UniqueConstraint(name = "uk_owned_game", columnNames = {"steamid", "appid"}),
+        indexes = @Index(name = "idx_owned_game_appid", columnList = "appid"))
+public class OwnedGame {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    Long id;
+    private Long id;
 
     @Column(length = 17, nullable = false)
-    String steamid;
+    private String steamid;
 
-    long appid;
+    private long appid;
 
     @Column(length = 255)
-    String name;
+    private String name;
 
-    long minutes;
+    private long minutes;
+
+    /** Última partida en segundos desde 1970 ({@code rtime_last_played} de Steam); 0 si nunca o no se sabe. */
+    private long lastPlayed;
 
     protected OwnedGame() {}
 
-    OwnedGame(String steamid, long appid, String name, long minutes) {
+    public OwnedGame(String steamid, long appid, String name, long minutes, long lastPlayed) {
         this.steamid = steamid;
         this.appid = appid;
         this.name = name;
         this.minutes = minutes;
+        this.lastPlayed = lastPlayed;
+    }
+
+    public String getSteamid() {
+        return steamid;
+    }
+
+    public long getAppid() {
+        return appid;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public long getMinutes() {
+        return minutes;
+    }
+
+    public long getLastPlayed() {
+        return lastPlayed;
     }
 }

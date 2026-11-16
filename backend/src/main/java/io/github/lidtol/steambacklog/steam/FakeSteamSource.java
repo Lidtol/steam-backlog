@@ -1,11 +1,15 @@
-package io.github.lidtol.steambacklog;
+package io.github.lidtol.steambacklog.steam;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,12 +27,12 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>owned-games.json: bibliotecas con la forma de GetOwnedGames.</li>
  *   <li>catalog.json: juegos con etiquetas y votos, con la forma de SteamSpy appdetails.</li>
  * </ul>
- * Los appid y nombres son reales, pero horas, votos y precios son inventados. Para añadir juegos o
+ * Los appid y nombres son reales, pero horas, votos, precios y fechas de última partida son inventados. Para añadir juegos o
  * cuentas, edita los JSON manteniendo el formato.
  */
 @Component
 @Profile("offline")
-class FakeSteamSource implements SteamSource {
+public class FakeSteamSource implements SteamSource {
 
     /** Etiquetas que delatan un juego sin final. "Multiplayer" no vale: la llevan también juegos con historia. */
     private static final Map<String, String> ENDLESS_TAGS = Map.of(
@@ -60,6 +64,18 @@ class FakeSteamSource implements SteamSource {
                 .findFirst();
     }
 
+    /** Cuentas de prueba (SteamID64 → nombre personalizado), para la pantalla de inicio de sesión falsa. */
+    public Map<String, String> accounts() {
+        Map<String, String> out = new LinkedHashMap<>();
+        players.properties().forEach(p -> out.put(p.getKey(), p.getValue().path("vanity").asString(p.getKey())));
+        return out;
+    }
+
+    @Override
+    public Optional<String> personaName(String steamid) {
+        return Optional.ofNullable(accounts().get(steamid));
+    }
+
     @Override
     public Optional<List<Game>> ownedGames(String steamid) {
         // Como la API real: un perfil privado (o desconocido) responde "response": {} sin "games".
@@ -67,9 +83,20 @@ class FakeSteamSource implements SteamSource {
         if (!games.isArray()) return Optional.empty();
         List<Game> out = new ArrayList<>();
         for (JsonNode g : games) {
-            out.add(new Game(g.path("appid").asLong(), g.path("name").asString(), g.path("playtime_forever").asLong()));
+            long appid = g.path("appid").asLong(), minutes = g.path("playtime_forever").asLong();
+            out.add(new Game(appid, g.path("name").asString(), minutes, lastPlayed(steamid, appid, minutes)));
         }
         return Optional.of(out);
+    }
+
+    /**
+     * Última partida inventada pero estable durante el día: entre hoy y hace unos dos años, según el juego y la
+     * cuenta. Los juegos sin horas no se han jugado nunca (0, como en Steam).
+     */
+    static long lastPlayed(String steamid, long appid, long minutes) {
+        if (minutes == 0) return 0;
+        long daysAgo = Math.floorMod(appid * 7919 + Long.parseLong(steamid.substring(steamid.length() - 4)) * 104729, 730);
+        return Instant.now().truncatedTo(ChronoUnit.DAYS).minus(Duration.ofDays(daysAgo)).getEpochSecond();
     }
 
     /**

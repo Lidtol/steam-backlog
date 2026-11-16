@@ -1,7 +1,7 @@
-package io.github.lidtol.steambacklog;
+package io.github.lidtol.steambacklog.steam;
 
-import io.github.lidtol.steambacklog.SteamSource.Reviews;
-import io.github.lidtol.steambacklog.SteamSource.StoreInfo;
+import io.github.lidtol.steambacklog.steam.SteamSource.Reviews;
+import io.github.lidtol.steambacklog.steam.SteamSource.StoreInfo;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;

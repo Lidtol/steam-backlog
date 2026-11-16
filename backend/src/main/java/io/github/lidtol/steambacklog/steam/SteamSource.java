@@ -1,4 +1,4 @@
-package io.github.lidtol.steambacklog;
+package io.github.lidtol.steambacklog.steam;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
@@ -10,13 +10,17 @@ import java.util.Optional;
  *   <li>{@link RealSteamSource}: la Web API y la tienda de Steam de verdad (necesita STEAM_API_KEY).</li>
  *   <li>{@link FakeSteamSource}: perfil {@code offline}, lee JSON de resources/fake-steam, sin red ni clave.</li>
  * </ul>
- * Los parámetros ya llegan validados desde {@link ApiController}.
+ * Los parámetros ya llegan validados desde los controladores.
  */
-interface SteamSource {
+public interface SteamSource {
 
     String PRIVATE = "Pon los detalles de juego en público en tu perfil de Steam.";
 
-    record Game(long appid, String name, long minutes) {}
+    /**
+     * Juego de una biblioteca. {@code lastPlayed}: cuándo se jugó por última vez, en segundos desde 1970
+     * ({@code rtime_last_played} de Steam); 0 si nunca o si Steam no lo sabe.
+     */
+    record Game(long appid, String name, long minutes, long lastPlayed) {}
 
     record Achievements(int total, int achieved) {}
 
@@ -27,6 +31,9 @@ interface SteamSource {
 
     /** Nombre personalizado (vanity) → SteamID64. Vacío si no existe. */
     Optional<String> resolveVanity(String vanity);
+
+    /** Nombre público del perfil (el que se ve en Steam). Vacío si no se puede saber. */
+    Optional<String> personaName(String steamid);
 
     /** Biblioteca con minutos jugados. Vacío si el perfil es privado o no tiene juegos. */
     Optional<List<Game>> ownedGames(String steamid);

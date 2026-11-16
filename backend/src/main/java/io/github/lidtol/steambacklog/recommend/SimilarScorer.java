@@ -1,4 +1,4 @@
-package io.github.lidtol.steambacklog;
+package io.github.lidtol.steambacklog.recommend;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -22,16 +22,16 @@ import java.util.function.Function;
  *   <li>MMR con las etiquetas (si se conocen) para que la lista sea variada.</li>
  * </ol>
  */
-final class SimilarScorer {
+public final class SimilarScorer {
 
-    record Played(long appid, String name, long minutes) {}
+    public record Played(long appid, String name, long minutes) {}
 
     /** {@code players}: cuántos perfiles parecidos lo han jugado; {@code hours}: media de horas entre ellos. */
-    record Suggestion(long appid, String name, double score, int players, double hours) {}
+    public record Suggestion(long appid, String name, double score, int players, double hours) {}
 
-    record Result(int neighbors, List<Suggestion> games) {}
+    public record Result(int neighbors, List<Suggestion> games) {}
 
-    static final int NEIGHBORS = 20;
+    public static final int NEIGHBORS = 20;
     static final double SHRINK = 3;
     static final double MMR_LAMBDA = 0.8;
 
@@ -41,7 +41,7 @@ final class SimilarScorer {
      * @param disliked juegos que el usuario abandonó: no cuentan para buscar perfiles parecidos
      * @param tags vector de etiquetas de un appid (vacío si no se conoce), solo para variar la lista
      */
-    static Result recommend(List<Played> mine, Set<Long> disliked, Map<String, List<Played>> others,
+    public static Result recommend(List<Played> mine, Set<Long> disliked, Map<String, List<Played>> others,
                             Function<Long, Map<String, Double>> tags, int limit) {
         Set<Long> owned = new HashSet<>();
         mine.forEach(p -> owned.add(p.appid()));

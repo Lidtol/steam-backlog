@@ -1,6 +1,12 @@
-package io.github.lidtol.steambacklog;
+package io.github.lidtol.steambacklog.service;
 
-import io.github.lidtol.steambacklog.SteamSource.Game;
+import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.model.OwnedGame;
+import io.github.lidtol.steambacklog.model.Profile;
+import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
+import io.github.lidtol.steambacklog.repository.ProfileRepository;
+import io.github.lidtol.steambacklog.steam.SteamSource;
+import io.github.lidtol.steambacklog.steam.SteamSource.Game;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -21,7 +27,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * sus amigos, para poder buscar perfiles parecidos sin pedírselo todo a Steam cada vez.
  */
 @Service
-class Libraries {
+public class LibraryService {
 
     /** Pasado este tiempo, la biblioteca de un amigo se vuelve a descargar. */
     static final Duration FRESH = Duration.ofDays(7);
@@ -30,11 +36,11 @@ class Libraries {
     private static final int PARALLEL = 6;
 
     private final SteamSource steam;
-    private final ProfileRepo profiles;
-    private final OwnedGameRepo owned;
+    private final ProfileRepository profiles;
+    private final OwnedGameRepository owned;
     private final TransactionTemplate tx;
 
-    Libraries(SteamSource steam, ProfileRepo profiles, OwnedGameRepo owned, TransactionTemplate tx) {
+    LibraryService(SteamSource steam, ProfileRepository profiles, OwnedGameRepository owned, TransactionTemplate tx) {
         this.steam = steam;
         this.profiles = profiles;
         this.owned = owned;
@@ -42,12 +48,12 @@ class Libraries {
     }
 
     /** Descarga la biblioteca de Steam y la guarda (también si es privada, para no volver a pedirla enseguida). */
-    Optional<List<Game>> download(String steamid) {
+    public Optional<List<Game>> download(String steamid) {
         Optional<List<Game>> games = steam.ownedGames(steamid);
         tx.executeWithoutResult(s -> {
             owned.deleteAllOf(steamid);
             games.ifPresent(list -> owned.saveAll(list.stream()
-                    .map(g -> new OwnedGame(steamid, g.appid(), g.name(), g.minutes()))
+                    .map(g -> new OwnedGame(steamid, g.appid(), g.name(), g.minutes(), g.lastPlayed()))
                     .toList()));
             profiles.save(new Profile(steamid, Instant.now()));
         });
@@ -58,7 +64,7 @@ class Libraries {
      * La biblioteca guardada. Si no hay ninguna (nunca se descargó, o era privada), se vuelve a pedir a Steam, por si
      * el usuario la ha hecho pública desde entonces.
      */
-    List<OwnedGame> library(String steamid) {
+    public List<OwnedGame> library(String steamid) {
         List<OwnedGame> games = owned.findBySteamid(steamid);
         if (!games.isEmpty()) return games;
         download(steamid).filter(list -> !list.isEmpty())
@@ -70,13 +76,13 @@ class Libraries {
      * Bibliotecas con las que comparar a un usuario: las de sus amigos de Steam (se descargan si faltan o son
      * antiguas) y las de cualquier otro perfil que se haya cargado en la app.
      */
-    Map<String, List<OwnedGame>> others(String steamid) {
+    public Map<String, List<OwnedGame>> others(String steamid) {
         refreshFriends(steamid);
         Set<String> ids = new LinkedHashSet<>();
-        profiles.findAll().forEach(p -> ids.add(p.steamid));
+        profiles.findAll().forEach(p -> ids.add(p.getSteamid()));
         ids.remove(steamid);
         Map<String, List<OwnedGame>> out = new HashMap<>();
-        for (OwnedGame g : owned.findBySteamidIn(ids)) out.computeIfAbsent(g.steamid, k -> new ArrayList<>()).add(g);
+        for (OwnedGame g : owned.findBySteamidIn(ids)) out.computeIfAbsent(g.getSteamid(), k -> new ArrayList<>()).add(g);
         return out;
     }
 
@@ -84,7 +90,9 @@ class Libraries {
     private void refreshFriends(String steamid) {
         Instant stale = Instant.now().minus(FRESH);
         List<String> todo = steam.friends(steamid).stream()
-                .filter(f -> profiles.findById(f).map(p -> p.libraryAt == null || p.libraryAt.isBefore(stale)).orElse(true))
+                .filter(f -> profiles.findById(f)
+                        .map(p -> p.getLibraryAt() == null || p.getLibraryAt().isBefore(stale))
+                        .orElse(true))
                 .limit(MAX_FRIENDS)
                 .toList();
         Semaphore slots = new Semaphore(PARALLEL); // para no saturar la API de Steam

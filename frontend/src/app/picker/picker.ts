@@ -25,6 +25,8 @@ export class Picker {
   protected readonly view = signal<'setup' | 'duel'>('setup');
   protected readonly progress = signal('');
   protected readonly loadingTags = signal(false);
+  /** Favorecer los juegos a los que les queda poco para acabar (según la duración estimada). */
+  protected readonly preferShort = signal(false);
   protected readonly duel = signal<{ a: Game; b: Game; n: number } | null>(null);
   /** Por qué se recomienda cada juego (etiquetas), según la última puntuación del servidor. */
   private readonly reasons = signal<Record<number, string[]>>({});
@@ -131,7 +133,7 @@ export class Picker {
     this.progress.set('Calculando afinidad…');
     try {
       const scores = await this.api.get<Scored[]>('/api/recommendations/backlog', {
-        steamid: this.backlog.steamid,
+        short: String(this.preferShort()),
       });
       this.progress.set('');
       const pos = new Map(scores.map((s, i) => [s.appid, i]));
@@ -146,6 +148,16 @@ export class Picker {
 
   protected hours(g: Game) {
     return (g.minutes / 60).toFixed(1);
+  }
+
+  /** "≈ 26 h para pasarlo · te quedan ~11" si se conoce la duración. */
+  protected cardDuration(g: Game) {
+    const d = this.backlog.durations()[g.appid];
+    if (!d) return '';
+    const left = Math.round(d.hours - g.minutes / 60);
+    return (
+      `≈ ${d.hours} h para pasarlo` + (g.minutes > 0 && left > 0 ? ` · te quedan ~${left}` : '')
+    );
   }
 
   protected cardTags(g: Game) {

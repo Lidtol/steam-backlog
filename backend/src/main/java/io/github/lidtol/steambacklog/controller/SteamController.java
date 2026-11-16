@@ -1,8 +1,16 @@
-package io.github.lidtol.steambacklog;
+package io.github.lidtol.steambacklog.controller;
 
-import io.github.lidtol.steambacklog.SteamSource.Achievements;
-import io.github.lidtol.steambacklog.SteamSource.Game;
-import io.github.lidtol.steambacklog.SteamSource.StoreInfo;
+import io.github.lidtol.steambacklog.dto.SteamIdResponse;
+import io.github.lidtol.steambacklog.dto.TagsResponse;
+import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.service.LibraryService;
+import io.github.lidtol.steambacklog.steam.SteamSource;
+import io.github.lidtol.steambacklog.steam.SteamSource.Achievements;
+import io.github.lidtol.steambacklog.steam.SteamSource.Game;
+import io.github.lidtol.steambacklog.steam.SteamSource.StoreInfo;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -11,73 +19,68 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Valida lo que llega del navegador y se lo pide a Steam (el real o el falso, según el perfil). */
+/**
+ * Datos públicos de Steam: se pueden consultar sin iniciar sesión y de cualquier perfil público. Valida lo que
+ * llega del navegador y se lo pide a Steam (el real o el falso, según el perfil de Spring).
+ */
 @RestController
 @RequestMapping("/api")
-class ApiController {
+@Tag(name = "Steam", description = "Datos públicos de Steam. No hace falta iniciar sesión.")
+public class SteamController {
 
-    record SteamId(String steamid) {}
-
-    record Tags(List<String> tags) {}
-
-    private static final Pattern STEAMID = Pattern.compile("^\\d{17}$");
-    private static final Pattern APPID = Pattern.compile("^\\d{1,10}$");
     private static final Pattern PROFILE_URL = Pattern.compile("steamcommunity\\.com/profiles/(\\d{17})");
     private static final Pattern VANITY_URL = Pattern.compile("steamcommunity\\.com/id/([^/?#]+)");
 
     private final SteamSource steam;
-    private final Libraries libraries;
+    private final LibraryService libraries;
 
-    ApiController(SteamSource steam, Libraries libraries) {
+    SteamController(SteamSource steam, LibraryService libraries) {
         this.steam = steam;
         this.libraries = libraries;
     }
 
-    /** Acepta SteamID64, URL de perfil o nombre personalizado (vanity). */
     @GetMapping("/resolve")
-    SteamId resolve(@RequestParam(defaultValue = "") String q) {
+    @Operation(summary = "Busca un perfil", description = "Acepta SteamID64, URL de perfil o nombre personalizado (vanity).")
+    public SteamIdResponse resolve(@Parameter(example = "meowtester") @RequestParam(defaultValue = "") String q) {
         q = q.trim();
         Matcher profile = PROFILE_URL.matcher(q);
-        if (profile.find()) return new SteamId(profile.group(1));
-        if (STEAMID.matcher(q).matches()) return new SteamId(q);
+        if (profile.find()) return new SteamIdResponse(profile.group(1));
+        if (Checks.STEAMID.matcher(q).matches()) return new SteamIdResponse(q);
         Matcher vanityUrl = VANITY_URL.matcher(q);
         String vanity = vanityUrl.find() ? vanityUrl.group(1) : q;
         if (vanity.isEmpty()) throw new ApiException(400, "Escribe un SteamID64, una URL de perfil o un nombre de usuario.");
         return steam.resolveVanity(vanity)
-                .map(SteamId::new)
+                .map(SteamIdResponse::new)
                 .orElseThrow(() -> new ApiException(404, "No encuentro ese perfil."));
     }
 
-    /** Además de devolverla, guarda la biblioteca en la base de datos para los recomendadores. */
     @GetMapping("/games")
-    List<Game> games(@RequestParam(defaultValue = "") String steamid) {
-        checkSteamId(steamid);
+    @Operation(summary = "Biblioteca de un perfil",
+            description = "Minutos jugados y última partida de cada juego. Además de devolverla, la guarda en la base "
+                    + "de datos para los recomendadores, las duraciones y las estadísticas.")
+    public List<Game> games(@Parameter(example = "76561198000000001") @RequestParam(defaultValue = "") String steamid) {
+        Checks.steamId(steamid);
         return libraries.download(steamid)
                 .orElseThrow(() -> new ApiException(403, "Biblioteca vacía o privada. " + SteamSource.PRIVATE));
     }
 
     @GetMapping("/achievements")
-    Achievements achievements(@RequestParam(defaultValue = "") String steamid, @RequestParam(defaultValue = "") String appid) {
-        checkSteamId(steamid);
-        return steam.achievements(steamid, checkAppId(appid));
+    @Operation(summary = "Logros de un perfil en un juego")
+    public Achievements achievements(@RequestParam(defaultValue = "") String steamid,
+                                     @RequestParam(defaultValue = "") String appid) {
+        Checks.steamId(steamid);
+        return steam.achievements(steamid, Checks.appId(appid));
     }
 
     @GetMapping("/storeinfo")
-    StoreInfo storeInfo(@RequestParam(defaultValue = "") String appid) {
-        return steam.storeInfo(checkAppId(appid));
+    @Operation(summary = "¿Es un juego sin final?", description = "Lo deduce de las categorías de la tienda (MMO, solo multijugador...).")
+    public StoreInfo storeInfo(@Parameter(example = "730") @RequestParam(defaultValue = "") String appid) {
+        return steam.storeInfo(Checks.appId(appid));
     }
 
     @GetMapping("/tags")
-    Tags tags(@RequestParam(defaultValue = "") String appid) {
-        return new Tags(steam.tags(checkAppId(appid)));
-    }
-
-    static void checkSteamId(String steamid) {
-        if (!STEAMID.matcher(steamid).matches()) throw new ApiException(400, "steamid no válido: deben ser 17 dígitos.");
-    }
-
-    static String checkAppId(String appid) {
-        if (!APPID.matcher(appid).matches()) throw new ApiException(400, "appid no válido: debe ser numérico.");
-        return appid;
+    @Operation(summary = "Etiquetas de la tienda", description = "De más a menos votada, como mucho 10.")
+    public TagsResponse tags(@Parameter(example = "1145360") @RequestParam(defaultValue = "") String appid) {
+        return new TagsResponse(steam.tags(Checks.appId(appid)));
     }
 }

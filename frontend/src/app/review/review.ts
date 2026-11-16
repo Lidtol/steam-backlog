@@ -1,6 +1,6 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { Game } from '../api';
-import { Backlog, Status } from '../backlog';
+import { Backlog, Status, ago } from '../backlog';
 
 /** Respuesta dada a un juego, para poder deshacerla. `previous`: estado manual que tenía antes (si tenía). */
 interface Answer {
@@ -42,6 +42,13 @@ export class Review {
     this.backlog.version();
     const g = this.current();
     if (!g) return '';
+    const when = ago(g.lastPlayed);
+    return [this.achievementHint(g), when ? `Última partida: ${when}.` : '']
+      .filter(Boolean)
+      .join(' ');
+  });
+
+  private achievementHint(g: Game) {
     const a = this.backlog.saved.ach[g.appid];
     const store = this.backlog.saved.store[g.appid];
     if (store?.endless)
@@ -49,7 +56,7 @@ export class Review {
     if (a && a.total > 0 && a.achieved === a.total) return 'Tienes todos los logros.';
     if (a && a.total > 0) return `Logros: ${a.achieved}/${a.total}.`;
     return '';
-  });
+  }
 
   open() {
     this.start();

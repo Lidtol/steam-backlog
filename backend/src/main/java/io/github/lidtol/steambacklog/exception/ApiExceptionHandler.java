@@ -1,6 +1,6 @@
-package io.github.lidtol.steambacklog;
+package io.github.lidtol.steambacklog.exception;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
+import io.github.lidtol.steambacklog.dto.ApiError;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -8,9 +8,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /** Convierte los errores en el JSON que espera el frontend: { "error": "...", "retryAfter": 300 }. */
 @RestControllerAdvice
 class ApiExceptionHandler {
-
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    record ApiError(String error, Integer retryAfter) {}
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ApiError> handle(ApiException e) {

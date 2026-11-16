@@ -1,12 +1,15 @@
-package io.github.lidtol.steambacklog;
+package io.github.lidtol.steambacklog.controller;
 
-import static io.github.lidtol.steambacklog.ApiController.checkAppId;
-import static io.github.lidtol.steambacklog.ApiController.checkSteamId;
-
-import java.util.HashMap;
-import java.util.Map;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.transaction.annotation.Transactional;
+import io.github.lidtol.steambacklog.config.OpenApiConfig;
+import io.github.lidtol.steambacklog.dto.DuelBody;
+import io.github.lidtol.steambacklog.dto.StateDto;
+import io.github.lidtol.steambacklog.dto.StatusBody;
+import io.github.lidtol.steambacklog.service.StateService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -16,112 +19,46 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Lo que el usuario decide sobre su biblioteca, guardado en la base de datos: estados elegidos a mano y
- * respuestas a los duelos. Mismo formato que usaba el frontend en localStorage.
+ * Lo que el usuario decide sobre su biblioteca: estados elegidos a mano y respuestas a los duelos. Siempre es la del
+ * usuario con sesión iniciada: el SteamID sale de la sesión, no de la petición, así que nadie puede tocar la de otro.
  */
 @RestController
 @RequestMapping("/api")
-class StateController {
+@Tag(name = "Mi biblioteca", description = "Estados y duelos del usuario con sesión iniciada.")
+@SecurityRequirement(name = OpenApiConfig.SESSION)
+public class StateController {
 
-    /** {@code status}: appid → estado. {@code duels}: "appidMenor|appidMayor" → appid ganador. */
-    record State(Map<Long, String> status, Map<String, Long> duels) {}
+    private final StateService state;
 
-    record StatusBody(String status) {}
-
-    record DuelBody(long a, long b, long winner) {}
-
-    private final GameStatusRepo statuses;
-    private final DuelRepo duels;
-
-    StateController(GameStatusRepo statuses, DuelRepo duels) {
-        this.statuses = statuses;
-        this.duels = duels;
+    StateController(StateService state) {
+        this.state = state;
     }
 
     @GetMapping("/state")
-    @Transactional(readOnly = true)
-    State state(@RequestParam(defaultValue = "") String steamid) {
-        checkSteamId(steamid);
-        Map<Long, String> status = new HashMap<>();
-        statuses.findBySteamid(steamid).forEach(s -> status.put(s.appid, s.status));
-        Map<String, Long> duelMap = new HashMap<>();
-        duels.findBySteamid(steamid).forEach(d -> duelMap.put(d.key(), d.winner));
-        return new State(status, duelMap);
+    @Operation(summary = "Estados y duelos guardados")
+    public StateDto state(@Parameter(hidden = true) @AuthenticationPrincipal String steamid) {
+        return state.state(steamid);
     }
 
-    /**
-     * Sube lo que el navegador tenga y el servidor no (lo que se guardó en localStorage antes de existir la base de
-     * datos, o cambios que no llegaron). Si ya hay algo guardado para ese juego o duelo, gana el servidor.
-     * Devuelve el estado completo tras mezclar.
-     */
     @PostMapping("/state")
-    @Transactional
-    State merge(@RequestParam(defaultValue = "") String steamid, @RequestBody State local) {
-        checkSteamId(steamid);
-        State current = state(steamid);
-        if (local.status() != null) {
-            local.status().forEach((appid, status) -> {
-                if (!current.status().containsKey(appid) && GameStatus.VALUES.contains(status)) {
-                    statuses.save(new GameStatus(steamid, appid, status));
-                }
-            });
-        }
-        if (local.duels() != null) {
-            local.duels().forEach((key, winner) -> {
-                if (current.duels().containsKey(key)) return;
-                Duel d = parseDuel(steamid, key, winner);
-                if (d != null) duels.save(d);
-            });
-        }
-        return state(steamid);
+    @Operation(summary = "Mezcla lo guardado en el navegador",
+            description = "Sube los estados y duelos que el servidor no tenga. Si ya hay algo guardado para un juego "
+                    + "o duelo, gana el servidor. Devuelve el estado completo tras mezclar.")
+    public StateDto merge(@Parameter(hidden = true) @AuthenticationPrincipal String steamid, @RequestBody StateDto local) {
+        return state.merge(steamid, local);
     }
 
-    /** Cambia el estado de un juego. Un estado vacío lo borra (vuelve a deducirse por horas y logros). */
     @PutMapping("/status")
-    @Transactional
-    StatusBody setStatus(@RequestParam(defaultValue = "") String steamid, @RequestParam(defaultValue = "") String appid,
-                         @RequestBody StatusBody body) {
-        checkSteamId(steamid);
-        long id = Long.parseLong(checkAppId(appid));
-        String status = body.status() == null ? "" : body.status();
-        var existing = statuses.findBySteamidAndAppid(steamid, id);
-        if (status.isEmpty()) {
-            existing.ifPresent(statuses::delete);
-        } else {
-            if (!GameStatus.VALUES.contains(status)) throw new ApiException(400, "Estado no válido: " + status);
-            existing.ifPresentOrElse(s -> s.status = status, () -> statuses.save(new GameStatus(steamid, id, status)));
-        }
-        return new StatusBody(status);
+    @Operation(summary = "Cambia el estado de un juego", description = "Un estado vacío lo borra: vuelve a deducirse por horas y logros.")
+    public StatusBody setStatus(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
+                                @RequestParam(defaultValue = "") String appid, @RequestBody StatusBody body) {
+        return new StatusBody(state.setStatus(steamid, Long.parseLong(Checks.appId(appid)), body.status()));
     }
 
-    /** Guarda la respuesta a un duelo. Si ya estaba respondido, se actualiza. */
     @PostMapping("/duels")
-    StatusBody saveDuel(@RequestParam(defaultValue = "") String steamid, @RequestBody DuelBody body) {
-        checkSteamId(steamid);
-        Duel d = parseDuel(steamid, Math.min(body.a(), body.b()) + "|" + Math.max(body.a(), body.b()), body.winner());
-        if (d == null) throw new ApiException(400, "Duelo no válido: el ganador debe ser uno de los dos juegos.");
-        try {
-            duels.findBySteamidAndAppAAndAppB(steamid, d.appA, d.appB)
-                    .ifPresentOrElse(old -> {
-                        old.winner = d.winner;
-                        duels.save(old);
-                    }, () -> duels.save(d));
-        } catch (DataIntegrityViolationException e) {
-            // otra petición lo guardó a la vez: ya está
-        }
+    @Operation(summary = "Guarda la respuesta a un duelo", description = "Si ya estaba respondido, se actualiza.")
+    public StatusBody saveDuel(@Parameter(hidden = true) @AuthenticationPrincipal String steamid, @RequestBody DuelBody body) {
+        state.saveDuel(steamid, body.a(), body.b(), body.winner());
         return new StatusBody("ok");
-    }
-
-    /** "a|b" con a &lt; b y ganador a o b; null si no es válido. */
-    private static Duel parseDuel(String steamid, String key, Long winner) {
-        String[] parts = key.split("\\|");
-        if (parts.length != 2 || winner == null) return null;
-        try {
-            long a = Long.parseLong(parts[0]), b = Long.parseLong(parts[1]);
-            if (a >= b || (winner != a && winner != b)) return null;
-            return new Duel(steamid, a, b, winner);
-        } catch (NumberFormatException e) {
-            return null;
-        }
     }
 }

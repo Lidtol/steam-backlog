@@ -1,9 +1,16 @@
-package io.github.lidtol.steambacklog;
+package io.github.lidtol.steambacklog.controller;
 
-import static io.github.lidtol.steambacklog.ApiController.checkSteamId;
-
-import io.github.lidtol.steambacklog.BacklogScorer.Scored;
+import io.github.lidtol.steambacklog.config.OpenApiConfig;
+import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.recommend.BacklogScorer.Scored;
+import io.github.lidtol.steambacklog.recommend.SimilarScorer;
+import io.github.lidtol.steambacklog.service.RecommendationService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -11,29 +18,32 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/recommendations")
-class RecommendationController {
+@Tag(name = "Recomendaciones", description = "Para el usuario con sesión iniciada (usan sus estados y duelos).")
+@SecurityRequirement(name = OpenApiConfig.SESSION)
+public class RecommendationController {
 
-    private final Recommendations recommendations;
+    private final RecommendationService recommendations;
 
-    RecommendationController(Recommendations recommendations) {
+    RecommendationController(RecommendationService recommendations) {
         this.recommendations = recommendations;
     }
 
-    /**
-     * Juegos candidatos de tu biblioteca, de más a menos recomendado.
-     * {@code explore} (0 a 1) es cuánto azar se mezcla para que la lista no sea siempre la misma.
-     */
     @GetMapping("/backlog")
-    List<Scored> backlog(@RequestParam(defaultValue = "") String steamid, @RequestParam(defaultValue = "0.05") double explore) {
-        checkSteamId(steamid);
+    @Operation(summary = "¿Qué juego me apetece pasarme ahora?",
+            description = "Juegos candidatos de tu biblioteca, de más a menos recomendado.")
+    public List<Scored> backlog(
+            @Parameter(hidden = true) @AuthenticationPrincipal String steamid,
+            @Parameter(description = "Cuánto azar se mezcla (0 a 1) para que la lista no sea siempre la misma")
+            @RequestParam(defaultValue = "0.05") double explore,
+            @Parameter(description = "Favorecer los juegos a los que les queda poco para acabar")
+            @RequestParam(name = "short", defaultValue = "false") boolean preferShort) {
         if (!(explore >= 0 && explore <= 1)) throw new ApiException(400, "explore debe estar entre 0 y 1.");
-        return recommendations.backlog(steamid, explore);
+        return recommendations.backlog(steamid, explore, preferShort);
     }
 
-    /** Juegos que no tienes y que juegan los perfiles más parecidos al tuyo. */
     @GetMapping("/similar")
-    SimilarScorer.Result similar(@RequestParam(defaultValue = "") String steamid) {
-        checkSteamId(steamid);
+    @Operation(summary = "¿Qué juegos me recomiendas?", description = "Juegos que no tienes y que juegan los perfiles más parecidos al tuyo.")
+    public SimilarScorer.Result similar(@Parameter(hidden = true) @AuthenticationPrincipal String steamid) {
         return recommendations.similar(steamid);
     }
 }

@@ -1,13 +1,15 @@
-package io.github.lidtol.steambacklog;
+package io.github.lidtol.steambacklog.recommend;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
-import io.github.lidtol.steambacklog.BacklogScorer.DuelResult;
-import io.github.lidtol.steambacklog.BacklogScorer.Item;
-import io.github.lidtol.steambacklog.BacklogScorer.Scored;
-import io.github.lidtol.steambacklog.SimilarScorer.Played;
-import io.github.lidtol.steambacklog.SteamSource.Reviews;
+import io.github.lidtol.steambacklog.recommend.BacklogScorer.DuelResult;
+import io.github.lidtol.steambacklog.recommend.BacklogScorer.Item;
+import io.github.lidtol.steambacklog.recommend.BacklogScorer.Scored;
+import io.github.lidtol.steambacklog.recommend.SimilarScorer.Played;
+import io.github.lidtol.steambacklog.steam.SteamSource.Reviews;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -97,6 +99,50 @@ class ScorerTests {
                 new Item(12, 60, "jugando", null, null));
         List<Scored> out = BacklogScorer.score(items, List.of(), 0, new Random(1));
         assertThat(order(out)).containsExactly(12L, 11L, 10L);
+    }
+
+    // ---- Última partida y duración
+
+    private static final Instant NOW = Instant.parse("2026-11-16T12:00:00Z");
+
+    private static long daysAgo(int days) {
+        return NOW.minus(Duration.ofDays(days)).getEpochSecond();
+    }
+
+    @Test
+    void loJugadoHaceTiempoPesaMenosEnTuPerfil() {
+        Item reciente = new Item(1, 6000, "pasado", ROGUE, null, daysAgo(1), null);
+        Item antiguo = new Item(2, 6000, "pasado", COZY, null, daysAgo(1500), null);
+        assertThat(BacklogScorer.weight(reciente, NOW)).isGreaterThan(BacklogScorer.weight(antiguo, NOW));
+        // nunca menos de la mitad: lo que te gustó sigue diciendo algo de ti
+        assertThat(BacklogScorer.weight(antiguo, NOW)).isGreaterThan(0.5 * BacklogScorer.weight(reciente, NOW) * 0.99);
+
+        List<Item> items = List.of(reciente, antiguo,
+                new Item(10, 0, "sin_tocar", ROGUE, null),
+                new Item(11, 0, "sin_tocar", COZY, null));
+        List<Scored> out = BacklogScorer.score(items, List.of(), 0, false, NOW, new Random(1));
+        assertThat(order(out)).startsWith(10L); // a igualdad de horas, gana lo parecido a lo reciente
+    }
+
+    @Test
+    void loAbiertoHacePocoSubeEnLaLista() {
+        List<Item> items = List.of(
+                new Item(10, 120, "pendiente", null, null, daysAgo(400), null),
+                new Item(11, 120, "pendiente", null, null, daysAgo(2), null));
+        assertThat(order(BacklogScorer.score(items, List.of(), 0, false, NOW, new Random(1)))).containsExactly(11L, 10L);
+    }
+
+    @Test
+    void siPidesCortosGanaLoQueTeQuedaPocoPorAcabar() {
+        List<Item> items = List.of(
+                new Item(10, 0, "sin_tocar", null, null, 0, 60.0),
+                new Item(11, 0, "sin_tocar", null, null, 0, null), // duración desconocida
+                new Item(12, 25 * 60, "pendiente", null, null, 0, 30.0)); // 30 h, pero ya lleva 25
+        assertThat(order(BacklogScorer.score(items, List.of(), 0, true, NOW, new Random(1)))).containsExactly(12L, 11L, 10L);
+        // sin pedirlo, la duración no cuenta
+        List<Scored> normal = BacklogScorer.score(items, List.of(), 0, false, NOW, new Random(1));
+        assertThat(normal.get(0).score()).isEqualTo(normal.get(1).score());
+        assertThat(normal).allMatch(s -> s.appid() != 10 || s.duration() == 60.0);
     }
 
     // ---- Filtrado colaborativo

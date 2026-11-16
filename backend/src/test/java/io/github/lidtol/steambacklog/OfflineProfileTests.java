@@ -3,7 +3,9 @@ package io.github.lidtol.steambacklog;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.lidtol.steambacklog.SteamSource.Game;
+import io.github.lidtol.steambacklog.controller.SteamController;
+import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.steam.SteamSource.Game;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,7 +22,7 @@ class OfflineProfileTests {
     private static final String COOP = "76561198000000003";
 
     @Autowired
-    ApiController api;
+    SteamController api;
 
     @Test
     void resuelveSteamIdUrlYVanity() {
@@ -34,6 +36,9 @@ class OfflineProfileTests {
     void devuelveLaBibliotecaYRechazaPerfilesPrivados() {
         List<Game> games = api.games(MEOW);
         assertThat(games).hasSize(18).anyMatch(g -> g.name().equals("Hades") && g.minutes() == 7200);
+        // última partida inventada: los jugados tienen fecha (como mucho de hace dos años) y los no jugados, 0
+        long twoYearsAgo = java.time.Instant.now().minus(java.time.Duration.ofDays(731)).getEpochSecond();
+        assertThat(games).allMatch(g -> g.minutes() == 0 ? g.lastPlayed() == 0 : g.lastPlayed() > twoYearsAgo);
         assertThatThrownBy(() -> api.games("76561198000000004"))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(403));
     }

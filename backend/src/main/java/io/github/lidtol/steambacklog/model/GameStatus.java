@@ -1,4 +1,4 @@
-package io.github.lidtol.steambacklog;
+package io.github.lidtol.steambacklog.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -11,28 +11,44 @@ import java.util.Set;
 
 /** Estado que el usuario ha elegido a mano para un juego (los deducidos no se guardan). */
 @Entity
-@Table(uniqueConstraints = @UniqueConstraint(columnNames = {"steamid", "appid"}))
-class GameStatus {
+@Table(uniqueConstraints = @UniqueConstraint(name = "uk_game_status", columnNames = {"steamid", "appid"}))
+public class GameStatus {
 
-    static final Set<String> VALUES = Set.of("sin_tocar", "pendiente", "jugando", "pasado", "abandonado", "sin_final");
+    public static final Set<String> VALUES = Set.of("sin_tocar", "pendiente", "jugando", "pasado", "abandonado", "sin_final");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    Long id;
+    private Long id;
 
     @Column(length = 17, nullable = false)
-    String steamid;
+    private String steamid;
 
-    long appid;
+    private long appid;
 
     @Column(length = 20, nullable = false)
-    String status;
+    private String status;
 
     protected GameStatus() {}
 
-    GameStatus(String steamid, long appid, String status) {
+    public GameStatus(String steamid, long appid, String status) {
         this.steamid = steamid;
         this.appid = appid;
+        this.status = status;
+    }
+
+    public String getSteamid() {
+        return steamid;
+    }
+
+    public long getAppid() {
+        return appid;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
         this.status = status;
     }
 }

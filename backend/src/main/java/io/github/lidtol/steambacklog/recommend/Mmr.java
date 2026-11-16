@@ -1,4 +1,4 @@
-package io.github.lidtol.steambacklog;
+package io.github.lidtol.steambacklog.recommend;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -9,11 +9,11 @@ import java.util.function.ToDoubleFunction;
  * Maximal Marginal Relevance: reordena una lista para que no salgan seguidos elementos casi iguales.
  * En cada paso elige el que maximiza {@code λ·puntuación − (1−λ)·parecido con lo ya elegido}.
  */
-final class Mmr {
+public final class Mmr {
 
     private Mmr() {}
 
-    static <T> List<T> rerank(List<T> items, ToDoubleFunction<T> score, ToDoubleBiFunction<T, T> similarity, double lambda) {
+    public static <T> List<T> rerank(List<T> items, ToDoubleFunction<T> score, ToDoubleBiFunction<T, T> similarity, double lambda) {
         List<T> left = new ArrayList<>(items);
         List<T> out = new ArrayList<>();
         // parecido máximo de cada pendiente con lo ya elegido, actualizado en cada paso (O(n²) en total)

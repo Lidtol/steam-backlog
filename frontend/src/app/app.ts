@@ -1,17 +1,26 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Game } from './api';
-import { Backlog, STATUSES, Status } from './backlog';
+import { Auth } from './auth';
+import { Backlog, STATUSES, Status, ago } from './backlog';
 import { Picker } from './picker/picker';
 import { Review } from './review/review';
 import { Similar } from './similar/similar';
+import { Stats } from './stats/stats';
+
+/** Mensajes para cuando Steam devuelve a la app sin haber iniciado sesión (?login=...). */
+const LOGIN_ERRORS: Record<string, string> = {
+  fallido: 'Steam no ha confirmado el inicio de sesión. Vuelve a intentarlo.',
+  caducado: 'El inicio de sesión ha caducado. Vuelve a intentarlo.',
+};
 
 @Component({
   selector: 'app-root',
-  imports: [Picker, Similar, Review],
+  imports: [Picker, Similar, Review, Stats],
   templateUrl: './app.html',
 })
 export class App {
   protected readonly backlog = inject(Backlog);
+  protected readonly auth = inject(Auth);
   protected readonly statuses = STATUSES;
 
   protected readonly msg = signal('');
@@ -34,6 +43,36 @@ export class App {
     this.backlog.version();
     return this.backlog.toReview().length;
   });
+
+  /** Hay sesión pero la biblioteca cargada es de otra persona. */
+  protected readonly othersLibrary = computed(
+    () => !!this.auth.steamid() && this.loaded() && !this.backlog.editable(),
+  );
+
+  constructor() {
+    const login = new URLSearchParams(location.search).get('login');
+    if (login) {
+      this.msg.set(LOGIN_ERRORS[login] ?? '');
+      history.replaceState(null, '', location.pathname);
+    }
+    void this.start();
+  }
+
+  /** Al entrar con sesión y sin biblioteca cargada, se carga la tuya. */
+  private async start() {
+    await this.auth.ready;
+    const me = this.auth.steamid();
+    if (me && !this.loaded()) await this.load(me);
+    else if (this.loaded()) void this.backlog.loadDurations();
+  }
+
+  protected async logout() {
+    try {
+      await this.auth.logout();
+    } catch (err) {
+      this.msg.set((err as Error).message);
+    }
+  }
 
   protected readonly summary = computed(() => {
     const counts = this.backlog.counts();
@@ -72,6 +111,9 @@ export class App {
           ach: this.backlog.saved.ach[g.appid],
           status: this.backlog.statusOf(g),
           suggestion: !this.backlog.saved.status[g.appid] && hint?.endless ? hint : null,
+          stale: this.backlog.isStale(g),
+          lastPlayed: ago(g.lastPlayed),
+          duration: this.backlog.durations()[g.appid] ?? null,
         };
       });
   });
@@ -81,6 +123,7 @@ export class App {
     this.msg.set('');
     try {
       await this.backlog.load(q);
+      void this.backlog.loadDurations();
     } catch (err) {
       this.msg.set((err as Error).message);
     } finally {
@@ -111,6 +154,12 @@ export class App {
 
   protected hours(g: Game) {
     return (g.minutes / 60).toFixed(1);
+  }
+
+  protected durationTitle(d: { hours: number; samples: number; source: string }) {
+    return d.source === 'pasados'
+      ? `Mediana de ${d.samples} perfiles que se lo han pasado`
+      : `Aproximación: mediana de las horas de ${d.samples} perfiles que lo han jugado`;
   }
 
   protected hideImage(e: Event) {

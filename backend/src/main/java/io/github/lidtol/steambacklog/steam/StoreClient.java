@@ -1,4 +1,6 @@
-package io.github.lidtol.steambacklog;
+package io.github.lidtol.steambacklog.steam;
+
+import io.github.lidtol.steambacklog.exception.ApiException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Map;

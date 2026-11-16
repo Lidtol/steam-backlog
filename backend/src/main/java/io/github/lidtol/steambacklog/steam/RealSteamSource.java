@@ -1,4 +1,6 @@
-package io.github.lidtol.steambacklog;
+package io.github.lidtol.steambacklog.steam;
+
+import io.github.lidtol.steambacklog.exception.ApiException;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -17,7 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 /** Steam de verdad: Web API (con clave) y tienda (con ritmo controlado y caché en disco). */
 @Component
 @Profile("!offline")
-class RealSteamSource implements SteamSource {
+public class RealSteamSource implements SteamSource {
 
     private static final Pattern NO_STATS = Pattern.compile("no stats", Pattern.CASE_INSENSITIVE);
     private static final Pattern TAG_MODAL = Pattern.compile("InitAppTagModal\\(\\s*\\d+,\\s*(\\[[^\\]]*\\])");
@@ -49,6 +51,18 @@ class RealSteamSource implements SteamSource {
     }
 
     @Override
+    public Optional<String> personaName(String steamid) {
+        try {
+            JsonNode players = steam.get("ISteamUser/GetPlayerSummaries/v2", Map.of("steamids", steamid))
+                    .path("response").path("players");
+            String name = players.path(0).path("personaname").asString("");
+            return name.isBlank() ? Optional.empty() : Optional.of(name);
+        } catch (SteamApi.SteamError | ApiException e) {
+            return Optional.empty(); // solo es para saludar: no merece un error
+        }
+    }
+
+    @Override
     public Optional<List<Game>> ownedGames(String steamid) {
         try {
             JsonNode games = steam.get("IPlayerService/GetOwnedGames/v1", Map.of(
@@ -58,7 +72,8 @@ class RealSteamSource implements SteamSource {
             if (!games.isArray()) return Optional.empty();
             List<Game> out = new ArrayList<>();
             for (JsonNode g : games) {
-                out.add(new Game(g.path("appid").asLong(), g.path("name").asString(), g.path("playtime_forever").asLong()));
+                out.add(new Game(g.path("appid").asLong(), g.path("name").asString(), g.path("playtime_forever").asLong(),
+                        g.path("rtime_last_played").asLong()));
             }
             return Optional.of(out);
         } catch (SteamApi.SteamError e) {

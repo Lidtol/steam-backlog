@@ -1,0 +1,181 @@
+<dialog #dialog id="stats" aria-labelledby="st-title">
+  <div class="pk-head">
+    <h2 id="st-title">Estadísticas</h2>
+    <button type="button" class="ghost" aria-label="Cerrar" (click)="close()">✕</button>
+  </div>
+
+  @if (loading() && !data()) {
+    <p class="sim-status" role="status">
+      <span class="spinner" aria-hidden="true"></span>Calculando…
+    </p>
+  } @else if (error()) {
+    <p class="sim-status error" role="alert">{{ error() }}</p>
+    <button type="button" (click)="refresh()">Reintentar</button>
+  } @else if (data(); as d) {
+    <div class="st-tiles">
+      <div>
+        <strong>{{ d.totals.games.toLocaleString('es-ES') }}</strong><span>juegos</span>
+      </div>
+      <div>
+        <strong>{{ d.totals.played.toLocaleString('es-ES') }}</strong><span>con horas</span>
+      </div>
+      <div>
+        <strong>{{ hours(d.totals.hours) }}</strong><span>horas jugadas</span>
+      </div>
+    </div>
+
+    <section class="st-block">
+      <h3>Cómo evoluciona tu backlog</h3>
+      <ul class="st-legend">
+        @for (s of series(); track s.key) {
+          <li><i [class]="'st-key st-' + s.key"></i>{{ s.label }}</li>
+        }
+      </ul>
+      <div class="st-chart" #chart>
+        <svg
+          [attr.width]="W()"
+          [attr.height]="H"
+          [attr.viewBox]="'0 0 ' + W() + ' ' + H"
+          role="img"
+          aria-label="Juegos por jugar y pasados, día a día"
+          (pointermove)="onMove($event)"
+          (pointerleave)="hover.set(null)"
+        >
+          @for (t of yTicks(); track t) {
+            <line
+              class="st-grid"
+              [attr.x1]="PAD.left"
+              [attr.x2]="W() - PAD.right"
+              [attr.y1]="y(t)"
+              [attr.y2]="y(t)"
+            />
+            <text class="st-axis" [attr.x]="PAD.left - 8" [attr.y]="y(t) + 4" text-anchor="end">
+              {{ t }}
+            </text>
+          }
+          @for (l of xLabels(); track l.i) {
+            <text class="st-axis" [attr.x]="x(l.i)" [attr.y]="H - 8" text-anchor="middle">
+              {{ l.text }}
+            </text>
+          }
+          @if (hover() !== null) {
+            <line
+              class="st-cross"
+              [attr.x1]="x(hover()!)"
+              [attr.x2]="x(hover()!)"
+              [attr.y1]="PAD.top"
+              [attr.y2]="H - PAD.bottom"
+            />
+          }
+          @for (s of series(); track s.key) {
+            @if (s.values.length > 1) {
+              <path [class]="'st-line st-' + s.key" [attr.d]="path(s.values)" />
+            }
+            @for (v of s.values; track $index) {
+              @if (s.values.length === 1 || $index === hover() || $last) {
+                <circle
+                  [class]="'st-dot st-' + s.key"
+                  [attr.cx]="x($index)"
+                  [attr.cy]="y(v)"
+                  r="4.5"
+                />
+              }
+            }
+            @if (s.values.length && hover() === null) {
+              <text
+                class="st-end"
+                [attr.x]="x(s.values.length - 1) + 10"
+                [attr.y]="y(s.values.at(-1)!) + 4"
+              >
+                {{ s.label }} {{ s.values.at(-1) }}
+              </text>
+            }
+          }
+        </svg>
+        @if (hover() !== null) {
+          <div class="st-tip" [style]="tipStyle(hover()!)">
+            <strong>{{ day(d.history[hover()!].date) }}</strong>
+            @for (s of series(); track s.key) {
+              <span
+                ><i [class]="'st-key st-' + s.key"></i>{{ s.label }}: {{ s.values[hover()!] }}</span
+              >
+            }
+            <span>{{ hours(d.history[hover()!].hours) }} h jugadas</span>
+          </div>
+        }
+      </div>
+      @if (d.history.length < 2) {
+        <p class="st-note">
+          Se guarda una foto de tu backlog cada día que usas la app. Vuelve otro día para ver la
+          evolución.
+        </p>
+      }
+      <details class="st-table">
+        <summary>Ver como tabla</summary>
+        <table>
+          <thead>
+            <tr>
+              <th>Día</th>
+              <th class="num">Por jugar</th>
+              <th class="num">Pasados</th>
+              <th class="num">Horas</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of d.history; track row.date; let i = $index) {
+              <tr>
+                <td>{{ day(row.date) }}</td>
+                <td class="num">{{ series()[0].values[i] }}</td>
+                <td class="num">{{ series()[1].values[i] }}</td>
+                <td class="num">{{ hours(row.hours) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </details>
+    </section>
+
+    <section class="st-block">
+      <h3>Horas por etiqueta</h3>
+      @if (d.hoursByTag.length) {
+        <ul class="st-bars">
+          @for (t of d.hoursByTag; track t.tag) {
+            <li [title]="t.tag + ': ' + hours(t.hours) + ' h en ' + t.games + ' juegos'">
+              <span class="st-label">{{ t.tag }}</span>
+              <span class="st-track"
+                ><span class="st-bar" [style.width.%]="(t.hours / maxTagHours()) * 100"></span
+              ></span>
+              <span class="st-value">{{ hours(t.hours) }} h</span>
+            </li>
+          }
+        </ul>
+        <p class="st-note">Un juego cuenta en todas sus etiquetas.</p>
+      } @else {
+        <p class="st-note">
+          Aún no hay etiquetas: cárgalas desde «¿Qué juego me apetece pasarme ahora?».
+        </p>
+      }
+    </section>
+
+    <section class="st-block">
+      <h3>Última partida, por año</h3>
+      @if (d.lastPlayedByYear.length) {
+        <div class="st-cols" role="list">
+          @for (y of d.lastPlayedByYear; track y.year) {
+            <div role="listitem" [title]="y.games + ' juegos jugados por última vez en ' + y.year">
+              <span class="st-value">{{ y.games }}</span>
+              <span class="st-col"
+                ><span class="st-bar" [style.height.%]="(y.games / maxYear()) * 100"></span
+              ></span>
+              <span class="st-label">{{ y.year }}</span>
+            </div>
+          }
+        </div>
+      } @else {
+        <p class="st-note">
+          Steam no ha dicho cuándo jugaste a tus juegos. Vuelve a cargar la biblioteca.
+        </p>
+      }
+    </section>
+  }
+</dialog>

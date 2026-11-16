@@ -20,6 +20,15 @@
         }
       </p>
       @if (candidates().length) {
+        <label class="pk-short">
+          <input
+            type="checkbox"
+            [checked]="preferShort()"
+            (change)="preferShort.set($any($event.target).checked)"
+          />
+          Prioriza los que te quedan poco por acabar
+          <small>(según cuánto tardan otros perfiles en pasarlos)</small>
+        </label>
         <div id="pk-chips">
           <button type="button" (click)="startRun('')">Libre ({{ candidates().length }})</button>
           @for (t of topTags(); track t[0]) {
@@ -58,6 +67,9 @@
             />
             <strong>{{ g.name }}</strong>
             <span>{{ hours(g) }} h{{ cardTags(g) ? ' · ' + cardTags(g) : '' }}</span>
+            @if (cardDuration(g); as dur) {
+              <span class="pk-dur">{{ dur }}</span>
+            }
             @if (cardReasons(g); as why) {
               <span class="pk-why">Te encaja por: {{ why }}</span>
             }

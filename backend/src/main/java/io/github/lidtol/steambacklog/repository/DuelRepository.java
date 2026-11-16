@@ -1,10 +1,11 @@
-package io.github.lidtol.steambacklog;
+package io.github.lidtol.steambacklog.repository;
 
+import io.github.lidtol.steambacklog.model.Duel;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-interface DuelRepo extends JpaRepository<Duel, Long> {
+public interface DuelRepository extends JpaRepository<Duel, Long> {
 
     List<Duel> findBySteamid(String steamid);
 
