@@ -47,16 +47,23 @@ public class LibraryService {
         this.tx = tx;
     }
 
-    /** Descarga la biblioteca de Steam y la guarda (también si es privada, para no volver a pedirla enseguida). */
+    /**
+     * Descarga la biblioteca de Steam y la guarda. Si Steam no da juegos (perfil privado, o un fallo puntual de
+     * Steam, que a veces responde vacío), se anota igualmente el intento para no volver a pedirla enseguida, pero
+     * se conserva la biblioteca que ya hubiera: no se distingue un caso del otro y no se pueden perder los datos
+     * por un fallo de Steam.
+     */
     public Optional<List<Game>> download(String steamid) {
         Optional<List<Game>> games = steam.ownedGames(steamid);
         tx.executeWithoutResult(s -> {
             // primero el perfil: los juegos apuntan a él (clave foránea) y se insertan en cuanto se guardan
             profiles.saveAndFlush(new Profile(steamid, Instant.now()));
-            owned.deleteAllOf(steamid);
-            games.ifPresent(list -> owned.saveAll(list.stream()
-                    .map(g -> new OwnedGame(steamid, g.appid(), g.name(), g.minutes(), g.lastPlayed()))
-                    .toList()));
+            games.ifPresent(list -> {
+                owned.deleteAllOf(steamid);
+                owned.saveAll(list.stream()
+                        .map(g -> new OwnedGame(steamid, g.appid(), g.name(), g.minutes(), g.lastPlayed()))
+                        .toList());
+            });
         });
         return games;
     }

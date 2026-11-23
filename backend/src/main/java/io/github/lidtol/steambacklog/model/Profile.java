@@ -13,7 +13,10 @@ public class Profile {
     @Column(length = 17)
     private String steamid;
 
-    /** Cuándo se descargó su biblioteca de Steam por última vez. Si era privada, se guarda igual (sin juegos). */
+    /**
+     * Cuándo se pidió su biblioteca a Steam por última vez. Si Steam no dio juegos (privada), se anota igual y se
+     * conservan los que ya hubiera guardados.
+     */
     private Instant libraryAt;
 
     protected Profile() {}
