@@ -6,22 +6,28 @@ import io.github.lidtol.steambacklog.model.Duel;
 import io.github.lidtol.steambacklog.model.GameStatus;
 import io.github.lidtol.steambacklog.repository.DuelRepository;
 import io.github.lidtol.steambacklog.repository.GameStatusRepository;
+import io.github.lidtol.steambacklog.repository.ProfileRepository;
 import java.util.HashMap;
 import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Estados elegidos a mano y respuestas a los duelos de un usuario. */
+/**
+ * Estados elegidos a mano y respuestas a los duelos de un usuario. Antes de guardar nada se asegura de que exista
+ * su perfil, porque estados y duelos le pertenecen (clave foránea).
+ */
 @Service
 public class StateService {
 
     private final GameStatusRepository statuses;
     private final DuelRepository duels;
+    private final ProfileRepository profiles;
 
-    StateService(GameStatusRepository statuses, DuelRepository duels) {
+    StateService(GameStatusRepository statuses, DuelRepository duels, ProfileRepository profiles) {
         this.statuses = statuses;
         this.duels = duels;
+        this.profiles = profiles;
     }
 
     @Transactional(readOnly = true)
@@ -49,6 +55,7 @@ public class StateService {
     @Transactional
     public StateDto merge(String steamid, StateDto local) {
         StateDto current = state(steamid);
+        profiles.ensure(steamid);
         if (local.status() != null) {
             local.status().forEach((appid, status) -> {
                 if (!current.status().containsKey(appid) && GameStatus.VALUES.contains(status)) {
@@ -75,6 +82,7 @@ public class StateService {
             existing.ifPresent(statuses::delete);
         } else {
             if (!GameStatus.VALUES.contains(value)) throw new ApiException(400, "Estado no válido: " + value);
+            profiles.ensure(steamid);
             existing.ifPresentOrElse(s -> s.setStatus(value), () -> statuses.save(new GameStatus(steamid, appid, value)));
         }
         return value;
@@ -84,6 +92,7 @@ public class StateService {
     public void saveDuel(String steamid, long a, long b, long winner) {
         Duel d = parseDuel(steamid, Math.min(a, b) + "|" + Math.max(a, b), winner);
         if (d == null) throw new ApiException(400, "Duelo no válido: el ganador debe ser uno de los dos juegos.");
+        profiles.ensure(steamid); // fuera del try: si fallara, no debe confundirse con un duelo repetido
         try {
             duels.findBySteamidAndAppAAndAppB(steamid, d.getAppA(), d.getAppB())
                     .ifPresentOrElse(old -> {

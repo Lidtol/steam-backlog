@@ -51,11 +51,12 @@ public class LibraryService {
     public Optional<List<Game>> download(String steamid) {
         Optional<List<Game>> games = steam.ownedGames(steamid);
         tx.executeWithoutResult(s -> {
+            // primero el perfil: los juegos apuntan a él (clave foránea) y se insertan en cuanto se guardan
+            profiles.saveAndFlush(new Profile(steamid, Instant.now()));
             owned.deleteAllOf(steamid);
             games.ifPresent(list -> owned.saveAll(list.stream()
                     .map(g -> new OwnedGame(steamid, g.appid(), g.name(), g.minutes(), g.lastPlayed()))
                     .toList()));
-            profiles.save(new Profile(steamid, Instant.now()));
         });
         return games;
     }

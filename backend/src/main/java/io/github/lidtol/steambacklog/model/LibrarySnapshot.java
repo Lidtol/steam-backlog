@@ -2,9 +2,13 @@ package io.github.lidtol.steambacklog.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDate;
@@ -24,6 +28,14 @@ public class LibrarySnapshot {
 
     @Column(length = 17, nullable = false)
     private String steamid;
+
+    /**
+     * Perfil al que pertenece (clave foránea fk_library_snapshot_profile, migración V5). Comparte la columna steamid y es de solo lectura:
+     * se guarda a través de {@link #steamid}, así basta con el SteamID para crear la fila.
+     */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "steamid", insertable = false, updatable = false, foreignKey = @ForeignKey(name = "fk_library_snapshot_profile"))
+    private Profile profile;
 
     @Column(nullable = false)
     private LocalDate takenOn;

@@ -12,6 +12,7 @@ import io.github.lidtol.steambacklog.model.OwnedGame;
 import io.github.lidtol.steambacklog.repository.LibrarySnapshotRepository;
 import io.github.lidtol.steambacklog.repository.LibraryTotals;
 import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
+import io.github.lidtol.steambacklog.repository.ProfileRepository;
 import io.github.lidtol.steambacklog.steam.SteamSource;
 import java.time.Clock;
 import java.time.Instant;
@@ -39,17 +40,21 @@ public class StatsService {
 
     private final LibrarySnapshotRepository snapshots;
     private final OwnedGameRepository owned;
+    private final ProfileRepository profiles;
     private final SteamSource steam;
     private final Clock clock;
 
     @Autowired
-    StatsService(LibrarySnapshotRepository snapshots, OwnedGameRepository owned, SteamSource steam) {
-        this(snapshots, owned, steam, Clock.systemDefaultZone());
+    StatsService(LibrarySnapshotRepository snapshots, OwnedGameRepository owned, ProfileRepository profiles,
+                 SteamSource steam) {
+        this(snapshots, owned, profiles, steam, Clock.systemDefaultZone());
     }
 
-    StatsService(LibrarySnapshotRepository snapshots, OwnedGameRepository owned, SteamSource steam, Clock clock) {
+    StatsService(LibrarySnapshotRepository snapshots, OwnedGameRepository owned, ProfileRepository profiles,
+                 SteamSource steam, Clock clock) {
         this.snapshots = snapshots;
         this.owned = owned;
+        this.profiles = profiles;
         this.steam = steam;
         this.clock = clock;
     }
@@ -72,6 +77,7 @@ public class StatsService {
             throw new ApiException(409, "Hay más juegos en la foto (" + sum + ") que en tu biblioteca guardada ("
                     + totals.games() + "). Vuelve a cargarla.");
         }
+        profiles.ensure(steamid);
         LocalDate today = LocalDate.now(clock);
         LibrarySnapshot snap = snapshots.findBySteamidAndTakenOn(steamid, today)
                 .orElseGet(() -> new LibrarySnapshot(steamid, today));
