@@ -35,7 +35,7 @@ export class Similar {
     this.loading.set(true);
     this.error.set('');
     try {
-      const result = await this.api.get<SimilarResult>('/api/recommendations/similar', { steamid });
+      const result = await this.api.get<SimilarResult>('/api/recommendations/similar');
       if (steamid !== this.backlog.steamid) return;
       this.result.set(result);
       this.resultFor = steamid;

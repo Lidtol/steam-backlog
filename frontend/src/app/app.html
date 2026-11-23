@@ -1,6 +1,25 @@
 <main>
   <header>
-    <h1>Tu backlog de Steam</h1>
+    <div class="topbar">
+      <h1>Tu backlog de Steam</h1>
+      <div class="session">
+        @if (auth.steamid()) {
+          <span
+            >Sesión iniciada como <strong>{{ auth.name() }}</strong></span
+          >
+          @if (othersLibrary()) {
+            <button type="button" class="ghost" (click)="load(auth.steamid()!)">
+              Ver mi biblioteca
+            </button>
+          }
+          <button type="button" class="ghost" (click)="logout()">Cerrar sesión</button>
+        } @else if (auth.me()) {
+          <button type="button" class="primary" (click)="auth.login()">
+            Iniciar sesión con Steam
+          </button>
+        }
+      </div>
+    </div>
     <form id="form" (submit)="$event.preventDefault(); load(q.value)">
       <input
         #q
@@ -42,6 +61,11 @@
           <code>meowtester</code>
         </p>
         <p class="examples">Tu perfil y los detalles de juego tienen que ser públicos en Steam.</p>
+        <p class="examples">
+          Puedes ver cualquier biblioteca pública, pero para guardar estados y pedir recomendaciones
+          tienes que <strong>iniciar sesión con Steam</strong> (no vemos tu contraseña: inicias
+          sesión en la propia web de Steam).
+        </p>
       </section>
     }
   } @else {
@@ -75,15 +99,35 @@
           </li>
         }
       </ul>
-      <div class="ctas">
-        <button type="button" class="primary cta" (click)="picker.open()">
-          ¿Qué juego me apetece pasarme ahora?
-        </button>
-        <button type="button" class="cta" (click)="similar.open()">
-          ¿Qué juegos me recomiendas?
-        </button>
-      </div>
+      @if (backlog.editable()) {
+        <div class="ctas">
+          <button type="button" class="primary cta" (click)="picker.open()">
+            ¿Qué juego me apetece pasarme ahora?
+          </button>
+          <button type="button" class="cta" (click)="similar.open()">
+            ¿Qué juegos me recomiendas?
+          </button>
+        </div>
+      } @else {
+        <p class="readonly" role="note">
+          Solo lectura: esta biblioteca no es la de tu sesión.
+          @if (!auth.steamid()) {
+            <button type="button" class="ghost" (click)="auth.login()">
+              Inicia sesión con Steam
+            </button>
+            para guardar estados y ver recomendaciones.
+          } @else {
+            Para cambiar estados, inicia sesión con esa cuenta.
+          }
+        </p>
+      }
       <div class="actions">
+        @if (backlog.editable()) {
+          <button type="button" (click)="review.open()">
+            Repasar mis juegos{{ toReview() ? ' (' + toReview() + ')' : '' }}
+          </button>
+          <button type="button" (click)="stats.open()">Estadísticas</button>
+        }
         <button type="button" [disabled]="checking()" (click)="checkAchievements()">
           Comprobar logros
         </button>
@@ -126,6 +170,8 @@
           <tr>
             <th>Juego</th>
             <th class="num">Horas</th>
+            <th class="when">Última vez</th>
+            <th class="num">Duración</th>
             <th>Logros</th>
             <th>Estado</th>
           </tr>
@@ -146,6 +192,14 @@
                 />{{ row.game.name }}
               </td>
               <td class="num" data-label="Horas">{{ hours(row.game) }}</td>
+              <td class="when" data-label="Última vez">{{ row.lastPlayed || '—' }}</td>
+              <td class="num" data-label="Duración">
+                @if (row.duration; as d) {
+                  <span [title]="durationTitle(d)"
+                    >{{ d.source === 'pasados' ? '' : '≈ ' }}{{ d.hours }} h</span
+                  >
+                }
+              </td>
               <td data-label="Logros">
                 @if (row.ach) {
                   {{ row.ach.total ? row.ach.achieved + '/' + row.ach.total : '—' }}
@@ -154,13 +208,31 @@
               <td class="status" [style.--status]="'var(--' + row.status + ')'">
                 <select
                   [attr.aria-label]="'Estado de ' + row.game.name"
+                  [disabled]="!backlog.editable()"
                   (change)="setStatus(row.game, $any($event.target).value)"
                 >
                   @for (s of statuses; track s[0]) {
                     <option [value]="s[0]" [selected]="s[0] === row.status">{{ s[1] }}</option>
                   }
                 </select>
-                @if (row.suggestion; as hint) {
+                @if (row.stale && backlog.editable()) {
+                  <div class="sug">
+                    No lo abres desde {{ row.lastPlayed }}. ¿Lo has dejado?
+                    <button type="button" (click)="backlog.setStatus(row.game.appid, 'abandonado')">
+                      Marcar abandonado
+                    </button>
+                    <button
+                      type="button"
+                      class="ghost"
+                      aria-label="Descartar sugerencia"
+                      (click)="backlog.dismissStale(row.game)"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                }
+                @if (row.suggestion && backlog.editable()) {
+                  @let hint = row.suggestion;
                   <div class="sug">
                     Parece un juego sin final{{ hint.reason ? ' (' + hint.reason + ')' : '' }}
                     <button type="button" (click)="backlog.setStatus(row.game.appid, 'sin_final')">
@@ -193,3 +265,5 @@
 
 <app-picker #picker />
 <app-similar #similar />
+<app-review #review />
+<app-stats #stats />

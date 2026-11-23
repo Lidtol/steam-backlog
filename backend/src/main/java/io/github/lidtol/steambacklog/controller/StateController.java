@@ -1,0 +1,64 @@
+package io.github.lidtol.steambacklog.controller;
+
+import io.github.lidtol.steambacklog.config.OpenApiConfig;
+import io.github.lidtol.steambacklog.dto.DuelBody;
+import io.github.lidtol.steambacklog.dto.StateDto;
+import io.github.lidtol.steambacklog.dto.StatusBody;
+import io.github.lidtol.steambacklog.service.StateService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Lo que el usuario decide sobre su biblioteca: estados elegidos a mano y respuestas a los duelos. Siempre es la del
+ * usuario con sesión iniciada: el SteamID sale de la sesión, no de la petición, así que nadie puede tocar la de otro.
+ */
+@RestController
+@RequestMapping("/api")
+@Tag(name = "Mi biblioteca", description = "Estados y duelos del usuario con sesión iniciada.")
+@SecurityRequirement(name = OpenApiConfig.SESSION)
+public class StateController {
+
+    private final StateService state;
+
+    StateController(StateService state) {
+        this.state = state;
+    }
+
+    @GetMapping("/state")
+    @Operation(summary = "Estados y duelos guardados")
+    public StateDto state(@Parameter(hidden = true) @AuthenticationPrincipal String steamid) {
+        return state.state(steamid);
+    }
+
+    @PostMapping("/state")
+    @Operation(summary = "Mezcla lo guardado en el navegador",
+            description = "Sube los estados y duelos que el servidor no tenga. Si ya hay algo guardado para un juego "
+                    + "o duelo, gana el servidor. Devuelve el estado completo tras mezclar.")
+    public StateDto merge(@Parameter(hidden = true) @AuthenticationPrincipal String steamid, @RequestBody StateDto local) {
+        return state.merge(steamid, local);
+    }
+
+    @PutMapping("/status")
+    @Operation(summary = "Cambia el estado de un juego", description = "Un estado vacío lo borra: vuelve a deducirse por horas y logros.")
+    public StatusBody setStatus(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
+                                @RequestParam(defaultValue = "") String appid, @RequestBody StatusBody body) {
+        return new StatusBody(state.setStatus(steamid, Long.parseLong(Checks.appId(appid)), body.status()));
+    }
+
+    @PostMapping("/duels")
+    @Operation(summary = "Guarda la respuesta a un duelo", description = "Si ya estaba respondido, se actualiza.")
+    public StatusBody saveDuel(@Parameter(hidden = true) @AuthenticationPrincipal String steamid, @RequestBody DuelBody body) {
+        state.saveDuel(steamid, body.a(), body.b(), body.winner());
+        return new StatusBody("ok");
+    }
+}
