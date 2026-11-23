@@ -14,6 +14,10 @@ import org.springframework.web.client.RestClientException;
  * Peticiones a la tienda de Steam (store.steampowered.com) con ritmo controlado.
  * El límite de la tienda ronda las 200 peticiones cada 5 minutos, así que todas pasan por una cola con
  * 1,6 s entre peticiones y, si Steam responde 429, se pausa todo (5 min por defecto) en lugar de insistir.
+ * <p>
+ * La cola se mantiene ocupada mientras dura cada petición, así que una que no acabara nunca bloquearía todas las
+ * demás. Por eso el cliente HTTP tiene límites de tiempo (spring.http.clients.* en application.properties): si la
+ * tienda no responde a tiempo, la petición falla con un 502 y la cola sigue.
  */
 @Component
 @Profile("!offline") // en modo offline se usa FakeSteamSource
