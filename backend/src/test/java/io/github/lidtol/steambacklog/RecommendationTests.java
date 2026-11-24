@@ -13,6 +13,7 @@ import io.github.lidtol.steambacklog.exception.ApiException;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer.Scored;
 import io.github.lidtol.steambacklog.recommend.SimilarScorer;
 import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
+import io.github.lidtol.steambacklog.service.EnrichmentService;
 import io.github.lidtol.steambacklog.steam.SteamSource;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +45,9 @@ class RecommendationTests {
 
     @Autowired
     SteamController api;
+
+    @Autowired
+    EnrichmentService enrichment;
 
     @Test
     void guardaEstadosYDuelos() {
@@ -78,6 +82,8 @@ class RecommendationTests {
 
     @Test
     void ordenaElBacklogPorAfinidad() {
+        api.games(MEOW);
+        EnrichmentWait.untilDone(enrichment, MEOW); // las etiquetas llegan en segundo plano
         List<Scored> out = recommendations.backlog(MEOW, 0, false);
         List<Long> ids = out.stream().map(Scored::appid).toList();
         // Hades II se parece a Hades (120 h) y Monster Train a Slay the Spire y Balatro; Portal 2 no se parece a nada

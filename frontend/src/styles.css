@@ -410,6 +410,38 @@ button:disabled {
   margin: 0;
 }
 
+/* Enriquecimiento en segundo plano: discreta, sin robar protagonismo a la biblioteca. */
+.enrichment {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.enrichment progress {
+  flex: 0 0 9rem;
+  height: 0.4rem;
+  border: none;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--line);
+  accent-color: var(--accent);
+}
+
+.enrichment progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+.enrichment progress::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.enrichment progress::-moz-progress-bar {
+  background: var(--accent);
+}
+
 .filters {
   position: sticky;
   top: 0;

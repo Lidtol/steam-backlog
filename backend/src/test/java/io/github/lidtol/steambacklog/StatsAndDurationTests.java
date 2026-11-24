@@ -12,6 +12,7 @@ import io.github.lidtol.steambacklog.dto.DurationDto;
 import io.github.lidtol.steambacklog.dto.StatsResponse;
 import io.github.lidtol.steambacklog.dto.StatusBody;
 import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.service.EnrichmentService;
 import java.time.LocalDate;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -42,9 +43,13 @@ class StatsAndDurationTests {
     @Autowired
     DurationController durations;
 
+    @Autowired
+    EnrichmentService enrichment;
+
     @Test
     void guardaUnaFotoAlDiaYCalculaEstadisticas() {
         api.games(MEOW); // 18 juegos
+        EnrichmentWait.untilDone(enrichment, MEOW); // las horas por etiqueta necesitan las etiquetas
         stats.saveToday(MEOW, new CountsBody(Map.of("pasado", 3, "pendiente", 10, "sin_tocar", 5)));
         stats.saveToday(MEOW, new CountsBody(Map.of("pasado", 4, "pendiente", 9, "sin_tocar", 5))); // la sustituye
 

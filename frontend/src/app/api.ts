@@ -36,6 +36,19 @@ export interface StoreInfo {
   reason?: string;
 }
 
+/** Lo que el servidor sabe de la tienda de un juego de tu biblioteca. */
+export interface Known {
+  tags: string[];
+  store?: StoreInfo;
+}
+
+/** Juegos de tu biblioteca pendientes de datos de la tienda, ya completados y fallidos. */
+export interface Enrichment {
+  pending: number;
+  done: number;
+  failed: number;
+}
+
 /** Juego del backlog puntuado por el servidor; `reasons` son las etiquetas que más pesan a su favor. */
 export interface Scored {
   appid: number;
@@ -71,8 +84,6 @@ export class ApiError extends Error {
 
 type Params = Record<string, string | number>;
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 /** Peticiones al backend, con mensajes entendibles si está caído o no responde con JSON. */
 @Injectable({ providedIn: 'root' })
 export class Api {
@@ -101,25 +112,6 @@ export class Api {
       throw toApiError(e);
     }
   }
-
-  // <storeapi>
-  // Pide a la tienda a través del servidor. Si Steam limita (429), espera lo que indique el servidor y reintenta.
-  async store<T>(url: string, params: Params, setMsg: (msg: string) => void): Promise<T> {
-    for (;;) {
-      try {
-        return await this.get<T>(url, params);
-      } catch (e) {
-        if (!(e instanceof ApiError) || e.status !== 429) throw e;
-        for (let s = e.retryAfter || 300; s > 0; s--) {
-          setMsg(
-            `Steam ha limitado las peticiones. Reanudo en ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`,
-          );
-          await sleep(1000);
-        }
-      }
-    }
-  }
-  // </storeapi>
 }
 
 function toApiError(e: unknown): ApiError {

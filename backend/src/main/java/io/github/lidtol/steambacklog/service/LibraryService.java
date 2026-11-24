@@ -39,12 +39,15 @@ public class LibraryService {
     private final ProfileRepository profiles;
     private final OwnedGameRepository owned;
     private final TransactionTemplate tx;
+    private final EnrichmentService enrichment;
 
-    LibraryService(SteamSource steam, ProfileRepository profiles, OwnedGameRepository owned, TransactionTemplate tx) {
+    LibraryService(SteamSource steam, ProfileRepository profiles, OwnedGameRepository owned, TransactionTemplate tx,
+                   EnrichmentService enrichment) {
         this.steam = steam;
         this.profiles = profiles;
         this.owned = owned;
         this.tx = tx;
+        this.enrichment = enrichment;
     }
 
     /**
@@ -52,8 +55,18 @@ public class LibraryService {
      * Steam, que a veces responde vacío), se anota igualmente el intento para no volver a pedirla enseguida, pero
      * se conserva la biblioteca que ya hubiera: no se distingue un caso del otro y no se pueden perder los datos
      * por un fallo de Steam.
+     * <p>
+     * Al acabar, los juegos que no tienen datos de la tienda (o los tienen antiguos) se ponen en la cola del
+     * enriquecimiento en segundo plano.
      */
     public Optional<List<Game>> download(String steamid) {
+        Optional<List<Game>> games = save(steamid);
+        if (games.isPresent()) enrichment.enqueue(owned.findBySteamid(steamid));
+        return games;
+    }
+
+    /** Descarga y guarda la biblioteca, sin encolar nada. */
+    private Optional<List<Game>> save(String steamid) {
         Optional<List<Game>> games = steam.ownedGames(steamid);
         tx.executeWithoutResult(s -> {
             // primero el perfil: los juegos apuntan a él (clave foránea) y se insertan en cuanto se guardan
@@ -109,7 +122,9 @@ public class LibraryService {
                 pool.submit(() -> {
                     slots.acquireUninterruptibly();
                     try {
-                        download(friend);
+                        // Sin enriquecer: con hasta 60 amigos la cola se multiplicaría. De sus juegos las etiquetas
+                        // solo sirven para variar la lista del colaborativo (MMR), que funciona igual sin ellas.
+                        save(friend);
                     } catch (RuntimeException e) {
                         // un amigo que falla no impide recomendar con el resto
                     } finally {

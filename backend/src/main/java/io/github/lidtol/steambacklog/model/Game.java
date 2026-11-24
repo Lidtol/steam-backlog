@@ -11,11 +11,15 @@ import jakarta.persistence.OrderColumn;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.DynamicUpdate;
 
 /**
  * Un juego del catálogo de Steam con lo que se sabe de la tienda (migración V6). Es independiente de las bibliotecas:
  * se guarda una vez aunque lo tengan muchos perfiles, y puede existir sin que nadie lo tenga.
  */
+// Solo se escriben las columnas que cambian: el proceso de enriquecimiento y las peticiones de los usuarios tocan la
+// misma fila a la vez (unos la cola, otros las etiquetas) y así no se pisan los cambios de los demás.
+@DynamicUpdate
 @Entity
 public class Game {
 
@@ -23,6 +27,13 @@ public class Game {
     public static final String STORE_FOUND = "found";
     /** La tienda respondió que no lo conoce (retirado, de prueba...). */
     public static final String STORE_MISSING = "missing";
+
+    /** En la cola de enriquecimiento. */
+    public static final String ENRICH_PENDING = "pending";
+    /** Ficha, etiquetas y reseñas pedidas a la tienda. */
+    public static final String ENRICH_DONE = "done";
+    /** Ha fallado demasiadas veces seguidas: se deja de intentar hasta más tarde. */
+    public static final String ENRICH_FAILED = "failed";
 
     @Id
     private Long appid;
@@ -63,6 +74,25 @@ public class Game {
 
     @Column(nullable = false)
     private Instant updatedAt;
+
+    /** Estado en la cola de enriquecimiento (V7): null si nunca se ha encolado, o una de las constantes ENRICH_*. */
+    @Column(length = 10)
+    private String enrichState;
+
+    /** 0 se procesa antes que 1, y 1 antes que 2 (ver EnrichmentService). */
+    private int enrichPriority = 2;
+
+    private int enrichAttempts;
+
+    /** No se coge de la cola antes de esta hora (reintento, 429 de Steam o reserva de quien lo está procesando). */
+    private Instant enrichNextAt;
+
+    /** Último error al enriquecerlo, para poder saber por qué ha fallado. */
+    @Column(length = 255)
+    private String enrichError;
+
+    /** Cuándo se completó por última vez. */
+    private Instant enrichedAt;
 
     protected Game() {}
 
@@ -109,6 +139,64 @@ public class Game {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public String getEnrichState() {
+        return enrichState;
+    }
+
+    public int getEnrichPriority() {
+        return enrichPriority;
+    }
+
+    public int getEnrichAttempts() {
+        return enrichAttempts;
+    }
+
+    public Instant getEnrichNextAt() {
+        return enrichNextAt;
+    }
+
+    public String getEnrichError() {
+        return enrichError;
+    }
+
+    public Instant getEnrichedAt() {
+        return enrichedAt;
+    }
+
+    /** Lo pone en la cola (o le sube la prioridad si ya estaba) para que se pida a la tienda en cuanto se pueda. */
+    public void enqueue(int priority) {
+        if (!ENRICH_PENDING.equals(enrichState)) {
+            enrichState = ENRICH_PENDING;
+            enrichAttempts = 0;
+            enrichNextAt = null;
+            enrichPriority = priority;
+        } else {
+            enrichPriority = Math.min(enrichPriority, priority);
+        }
+    }
+
+    /** Ya se tiene todo lo de la tienda. */
+    public void enriched(Instant now) {
+        enrichState = ENRICH_DONE;
+        enrichAttempts = 0;
+        enrichNextAt = null;
+        enrichError = null;
+        enrichedAt = now;
+    }
+
+    /** Un intento fallido: se reintenta en {@code retryAt} o, si ya van demasiados, se marca como fallido. */
+    public void enrichFailed(String error, Instant retryAt, boolean giveUp) {
+        enrichAttempts++;
+        enrichError = error == null ? null : error.substring(0, Math.min(255, error.length()));
+        enrichNextAt = retryAt;
+        if (giveUp) enrichState = ENRICH_FAILED;
+    }
+
+    /** Se vuelve a intentar más tarde sin contarlo como fallo (Steam ha limitado las peticiones). */
+    public void enrichPostponed(Instant retryAt) {
+        enrichNextAt = retryAt;
     }
 
     /** Datos de la ficha de la tienda. Los null no borran lo que ya hubiera. */

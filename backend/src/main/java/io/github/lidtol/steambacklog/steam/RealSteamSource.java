@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -22,10 +21,6 @@ import tools.jackson.databind.json.JsonMapper;
 public class RealSteamSource implements SteamSource {
 
     private static final Pattern NO_STATS = Pattern.compile("no stats", Pattern.CASE_INSENSITIVE);
-    private static final Pattern TAG_MODAL = Pattern.compile("InitAppTagModal\\(\\s*\\d+,\\s*(\\[[^\\]]*\\])");
-    private static final Pattern TAG_LINK = Pattern.compile("class=\"app_tag\"[^>]*>\\s*([^<]+?)\\s*<");
-    /** Resumen de reseñas de la página del juego: "96% of the 1,234 user reviews ... are positive". */
-    private static final Pattern REVIEWS = Pattern.compile("(\\d{1,3})% of the ([\\d,]+) user reviews");
 
     private final SteamApi steam;
     private final StoreClient storeClient;
@@ -104,15 +99,35 @@ public class RealSteamSource implements SteamSource {
         }
     }
 
+    /** Lo guardado en el catálogo o, si nunca se ha preguntado, lo que diga la tienda. */
+    @Override
+    public StoreInfo storeInfo(String appid) {
+        return catalog.storeInfo(Long.parseLong(appid)).orElseGet(() -> fetchStoreInfo(appid));
+    }
+
+    /** Lo guardado en el catálogo o, si nunca se han leído, la página del juego. */
+    @Override
+    public List<String> tags(String appid) {
+        return catalog.tags(Long.parseLong(appid)).orElseGet(() -> fetchTags(appid));
+    }
+
     /**
-     * Se deduce de las categorías de la tienda (no requiere clave).
+     * Tres peticiones a la tienda (ficha, página y reseñas), todas por la cola de {@link StoreClient}. Si la tienda
+     * no conoce el juego no se piden las otras dos: no tendrían nada.
+     */
+    @Override
+    public void enrich(String appid) {
+        if (!fetchStoreInfo(appid).known()) return;
+        fetchTags(appid);
+        fetchReviews(appid).ifPresent(r -> catalog.saveReviews(Long.parseLong(appid), r));
+    }
+
+    /**
+     * Si tiene final se deduce de las categorías de la tienda (no requiere clave).
      * IDs de Steam: categoría 20 = MMO, 1 = multijugador, 2 = un jugador, 36 = PvP online, 49 = PvP;
      * género 29 = multijugador masivo.
      */
-    @Override
-    public StoreInfo storeInfo(String appid) {
-        Optional<StoreInfo> saved = catalog.storeInfo(Long.parseLong(appid));
-        if (saved.isPresent()) return saved.get();
+    private StoreInfo fetchStoreInfo(String appid) {
         var r = storeClient.get("https://store.steampowered.com/api/appdetails?appids=" + appid + "&l=english", Map.of());
         JsonNode entry;
         try {
@@ -134,50 +149,36 @@ public class RealSteamSource implements SteamSource {
         return out;
     }
 
-    /**
-     * No encontré una API oficial documentada para las etiquetas, así que se leen de la página del juego:
-     * si Steam cambia esa página, hay que ajustar este bloque.
-     */
-    @Override
-    public List<String> tags(String appid) {
-        Optional<List<String>> saved = catalog.tags(Long.parseLong(appid));
-        if (saved.isPresent()) return saved.get();
+    /** Las etiquetas se leen de la página del juego: ver {@link StoreTagScraper}. */
+    private List<String> fetchTags(String appid) {
         String html = storeClient.get("https://store.steampowered.com/app/" + appid + "/?l=english",
                 Map.of("Cookie", "birthtime=631152001; lastagecheckage=1-0-1990; wants_mature_content=1")).body();
-        List<String> tags = new ArrayList<>();
-        Matcher modal = TAG_MODAL.matcher(html);
-        if (modal.find()) {
-            try {
-                for (JsonNode t : json.readTree(modal.group(1))) tags.add(t.path("name").asString());
-            } catch (JacksonException e) {
-                // se prueba el otro método
-            }
-        }
-        if (tags.isEmpty()) {
-            Matcher link = TAG_LINK.matcher(html);
-            while (link.find()) {
-                String t = decode(link.group(1));
-                if (!t.equals("+")) tags.add(t);
-            }
-        }
-        tags = List.copyOf(tags.subList(0, Math.min(10, tags.size())));
-        if (!tags.isEmpty()) { // una lista vacía no se guarda: puede ser un fallo de lectura y así se podrá reintentar
-            catalog.saveTags(Long.parseLong(appid), tags);
-            reviews(html).ifPresent(r -> catalog.saveReviews(Long.parseLong(appid), r)); // aprovecha la misma página
-        }
+        List<String> tags = StoreTagScraper.tags(html, json);
+        // una lista vacía no se guarda: puede ser un fallo de lectura y así se podrá reintentar
+        if (!tags.isEmpty()) catalog.saveTags(Long.parseLong(appid), tags);
         return tags;
     }
 
-    /** La página trae el resumen reciente y el total: se queda con el de más reseñas (el total). */
-    private static Optional<Reviews> reviews(String html) {
-        Reviews best = null;
-        Matcher m = REVIEWS.matcher(html);
-        while (m.find()) {
-            long total = Long.parseLong(m.group(2).replace(",", ""));
-            long positive = Math.round(total * Integer.parseInt(m.group(1)) / 100.0);
-            if (best == null || total > best.positive() + best.negative()) best = new Reviews(positive, total - positive);
+    /**
+     * Reseñas del endpoint JSON de la tienda, sin pedir ninguna (num_per_page=0): solo el resumen. language=all y
+     * purchase_type=all para contar todas, no solo las escritas en inglés o las de quien lo compró en Steam.
+     */
+    private Optional<Reviews> fetchReviews(String appid) {
+        var r = storeClient.get("https://store.steampowered.com/appreviews/" + appid
+                + "?json=1&num_per_page=0&language=all&purchase_type=all", Map.of());
+        return reviews(r.body(), json);
+    }
+
+    /** Lee {@code query_summary.total_positive} y {@code total_negative}; vacío si la respuesta no es buena. */
+    static Optional<Reviews> reviews(String body, JsonMapper json) {
+        try {
+            JsonNode root = json.readTree(body);
+            JsonNode summary = root.path("query_summary");
+            if (root.path("success").asInt() != 1 || !summary.has("total_positive")) return Optional.empty();
+            return Optional.of(new Reviews(summary.path("total_positive").asLong(), summary.path("total_negative").asLong()));
+        } catch (JacksonException e) {
+            return Optional.empty();
         }
-        return Optional.ofNullable(best);
     }
 
     /** Si la lista de amigos es privada, Steam responde 401: se trata como "sin amigos". */
@@ -214,9 +215,5 @@ public class RealSteamSource implements SteamSource {
     private static String text(JsonNode node, String field) {
         String s = node.path(field).asString("");
         return s.isBlank() ? null : s;
-    }
-
-    private static String decode(String s) {
-        return s.replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">");
     }
 }

@@ -23,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Quién puede hacer qué.
  * <ul>
  *   <li>Lo público de Steam (bibliotecas, logros, etiquetas, duraciones) se puede consultar sin sesión.</li>
- *   <li>Guardar estados y duelos, las recomendaciones y las estadísticas exigen haber iniciado sesión con Steam,
+ *   <li>Guardar estados y duelos, las recomendaciones, las estadísticas y los datos de tu biblioteca exigen haber iniciado sesión con Steam,
  *       y siempre trabajan con el SteamID de la sesión.</li>
  *   <li>La sesión va en una cookie, así que las peticiones que cambian algo (POST, PUT, DELETE) llevan además un
  *       token CSRF: el servidor lo manda en la cookie XSRF-TOKEN y Angular lo devuelve en la cabecera X-XSRF-TOKEN.
@@ -37,7 +37,8 @@ public class SecurityConfig {
     SecurityFilterChain filterChain(HttpSecurity http, JsonMapper json) throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/state", "/api/status", "/api/duels", "/api/recommendations/**", "/api/stats/**")
+                        .requestMatchers("/api/state", "/api/status", "/api/duels", "/api/recommendations/**", "/api/stats/**",
+                                "/api/library/**")
                         .authenticated()
                         .anyRequest().permitAll())
                 .csrf(csrf -> csrf.spa())

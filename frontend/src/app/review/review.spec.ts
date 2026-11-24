@@ -25,6 +25,11 @@ describe('Review', () => {
     http.expectOne('/api/auth/me').flush({ steamid: '123', name: 'Yo' });
     await new Promise((r) => setTimeout(r));
     http.expectOne('/api/state').flush({ status: { 2: 'pasado' }, duels: {} });
+    await new Promise((r) => setTimeout(r));
+    // tras sincronizar consulta el enriquecimiento: ya está todo hecho, así que no vuelve a preguntar
+    http.expectOne('/api/library/enrichment').flush({ pending: 0, done: 4, failed: 0 });
+    await new Promise((r) => setTimeout(r));
+    http.expectOne('/api/library/catalog').flush({});
   });
 
   afterEach(() => localStorage.clear());

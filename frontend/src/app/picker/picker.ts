@@ -24,7 +24,6 @@ export class Picker {
 
   protected readonly view = signal<'setup' | 'duel'>('setup');
   protected readonly progress = signal('');
-  protected readonly loadingTags = signal(false);
   /** Favorecer los juegos a los que les queda poco para acabar (según la duración estimada). */
   protected readonly preferShort = signal(false);
   protected readonly duel = signal<{ a: Game; b: Game; n: number } | null>(null);
@@ -40,10 +39,8 @@ export class Picker {
     return this.backlog.candidates();
   });
 
-  protected readonly missingTags = computed(() => {
-    this.backlog.version();
-    return this.backlog.tagTargets().filter((g) => !this.backlog.saved.tags[g.appid]).length;
-  });
+  /** Juegos de tu biblioteca que aún esperan etiquetas del servidor (0 si ya no queda ninguno). */
+  protected readonly pendingTags = computed(() => this.backlog.enrichment()?.pending ?? 0);
 
   protected readonly topTags = computed(() => {
     this.backlog.version();
@@ -80,12 +77,6 @@ export class Picker {
 
   protected pick(g: Game) {
     this.choose?.(g);
-  }
-
-  protected async loadTags() {
-    this.loadingTags.set(true);
-    await this.backlog.loadTags((m) => this.progress.set(m));
-    this.loadingTags.set(false);
   }
 
   protected async startRun(tag: string) {

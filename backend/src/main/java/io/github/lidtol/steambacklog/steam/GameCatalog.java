@@ -1,12 +1,18 @@
 package io.github.lidtol.steambacklog.steam;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.lidtol.steambacklog.model.Game;
 import io.github.lidtol.steambacklog.model.Tag;
+import io.github.lidtol.steambacklog.repository.AppTag;
 import io.github.lidtol.steambacklog.repository.GameRepository;
 import io.github.lidtol.steambacklog.repository.TagRepository;
 import io.github.lidtol.steambacklog.steam.SteamSource.Reviews;
 import io.github.lidtol.steambacklog.steam.SteamSource.StoreInfo;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -16,8 +22,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Lo que se sabe de la tienda de Steam, guardado en la base de datos (tablas game, tag y game_tag de V6). Lo usan
- * las dos implementaciones de {@link SteamSource}: la real guarda aquí lo que lee de la tienda y la falsa vuelca
- * aquí su catálogo al arrancar. Sustituye a cache.json: sobrevive a los reinicios y lo comparten todas las
+ * las dos implementaciones de {@link SteamSource}: la real guarda aquí lo que lee de la tienda y la falsa guarda
+ * aquí lo de su catálogo de mentira. Sustituye a cache.json: sobrevive a los reinicios y lo comparten todas las
  * instancias del servidor.
  */
 @Service
@@ -47,15 +53,31 @@ public class GameCatalog {
 
     /** Vacío si aún no se ha preguntado a la tienda por este juego. */
     public Optional<StoreInfo> storeInfo(long appid) {
-        return games.findById(appid).filter(g -> g.getStoreState() != null).map(g -> {
-            if (g.getStoreState().equals(Game.STORE_MISSING)) return new StoreInfo(false, null, null);
-            String reason = g.getEndlessReason() == null ? "" : g.getEndlessReason();
-            return new StoreInfo(true, !reason.isEmpty(), reason);
-        });
+        return games.findById(appid).flatMap(GameCatalog::storeInfo);
     }
 
-    public boolean contains(long appid) {
-        return games.existsById(appid);
+    private static Optional<StoreInfo> storeInfo(Game g) {
+        if (g.getStoreState() == null) return Optional.empty();
+        if (g.getStoreState().equals(Game.STORE_MISSING)) return Optional.of(new StoreInfo(false, null, null));
+        String reason = g.getEndlessReason() == null ? "" : g.getEndlessReason();
+        return Optional.of(new StoreInfo(true, !reason.isEmpty(), reason));
+    }
+
+    /** Lo que se sabe de un juego: etiquetas (vacía si no se conocen) y si tiene final (null si no se sabe). */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Known(List<String> tags, StoreInfo store) {}
+
+    /** Lo que se sabe de varios juegos, en dos consultas (para devolver una biblioteca entera de una vez). */
+    public Map<Long, Known> known(Collection<Long> appids) {
+        Map<Long, List<String>> tagsOf = new HashMap<>();
+        for (AppTag t : games.tagNamesOf(appids)) tagsOf.computeIfAbsent(t.appid(), k -> new ArrayList<>()).add(t.tag());
+        Map<Long, Known> out = new HashMap<>();
+        for (Game g : games.findAllById(appids)) {
+            StoreInfo store = storeInfo(g).orElse(null);
+            List<String> tags = tagsOf.getOrDefault(g.getAppid(), List.of());
+            if (store != null || !tags.isEmpty()) out.put(g.getAppid(), new Known(List.copyOf(tags), store));
+        }
+        return out;
     }
 
     /** Guarda la ficha de la tienda: si tiene final y, si se conocen, nombre, imagen y tipo. */
