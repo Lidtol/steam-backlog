@@ -49,11 +49,11 @@ export class Review {
   });
 
   private achievementHint(g: Game) {
-    const a = this.backlog.saved.ach[g.appid];
+    const a = this.backlog.achievements(g.appid);
     const store = this.backlog.endless(g.appid);
     if (store) return `Parece un juego sin final${store.reason ? ` (${store.reason})` : ''}.`;
-    if (a && a.total > 0 && a.achieved === a.total) return 'Tienes todos los logros.';
-    if (a && a.total > 0) return `Logros: ${a.achieved}/${a.total}.`;
+    if (a && a.total > 0 && a.unlocked === a.total) return 'Tienes todos los logros.';
+    if (a && a.total > 0) return `Logros: ${a.unlocked}/${a.total}.`;
     return '';
   }
 

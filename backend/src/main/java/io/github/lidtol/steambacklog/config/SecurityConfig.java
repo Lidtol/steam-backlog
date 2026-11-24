@@ -37,7 +37,7 @@ public class SecurityConfig {
     SecurityFilterChain filterChain(HttpSecurity http, JsonMapper json) throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/state", "/api/status", "/api/duels", "/api/recommendations/**", "/api/stats/**",
+                        .requestMatchers("/api/state", "/api/status", "/api/dismissed", "/api/duels", "/api/recommendations/**", "/api/stats/**",
                                 "/api/library/**")
                         .authenticated()
                         .anyRequest().permitAll())

@@ -26,35 +26,36 @@ public class RecommendationService {
     static final int SIMILAR_LIMIT = 20;
 
     private final LibraryService libraries;
-    private final StateService state;
+    private final StatusService statuses;
     private final DurationService durations;
     private final SteamSource steam;
     private final DuelRepository duels;
 
-    RecommendationService(LibraryService libraries, StateService state, DurationService durations, SteamSource steam,
+    RecommendationService(LibraryService libraries, StatusService statuses, DurationService durations, SteamSource steam,
                           DuelRepository duels) {
         this.libraries = libraries;
-        this.state = state;
+        this.statuses = statuses;
         this.durations = durations;
         this.steam = steam;
         this.duels = duels;
     }
 
     /**
-     * Juegos de tu backlog ordenados por lo que más te puede apetecer. El estado es el elegido a mano o, si no
-     * hay, el deducido por horas (el frontend afina con los logros, que solo conoce él).
+     * Juegos de tu backlog ordenados por lo que más te puede apetecer. El estado de cada juego lo decide
+     * {@link io.github.lidtol.steambacklog.recommend.StatusResolver}: el elegido a mano o el deducido por horas y
+     * logros (los pasados por logros ya no salen como candidatos).
      *
      * @param preferShort favorecer los juegos a los que les queda poco para acabar
      */
     public List<Scored> backlog(String steamid, double explore, boolean preferShort) {
-        Map<Long, String> manual = state.manualStatuses(steamid);
         List<OwnedGame> library = libraries.library(steamid);
+        Map<Long, String> status = statuses.statuses(steamid, library);
         Map<Long, DurationDto> duration = durations.estimate(library.stream().map(OwnedGame::getAppid).toList());
         List<Item> items = library.stream()
                 .map(g -> new Item(
                         g.getAppid(),
                         g.getMinutes(),
-                        manual.getOrDefault(g.getAppid(), g.getMinutes() == 0 ? "sin_tocar" : "pendiente"),
+                        status.get(g.getAppid()),
                         steam.knownTags(String.valueOf(g.getAppid())).orElse(null),
                         steam.knownReviews(String.valueOf(g.getAppid())).orElse(null),
                         g.getLastPlayed(),
@@ -68,8 +69,9 @@ public class RecommendationService {
 
     /** Juegos que no tienes y que han jugado (muchas horas) los perfiles más parecidos al tuyo. */
     public SimilarScorer.Result similar(String steamid) {
-        List<Played> mine = libraries.library(steamid).stream().map(RecommendationService::played).toList();
-        Set<Long> abandoned = state.manualStatuses(steamid).entrySet().stream()
+        List<OwnedGame> library = libraries.library(steamid);
+        List<Played> mine = library.stream().map(RecommendationService::played).toList();
+        Set<Long> abandoned = statuses.statuses(steamid, library).entrySet().stream()
                 .filter(e -> e.getValue().equals("abandonado"))
                 .map(Map.Entry::getKey)
                 .collect(Collectors.toSet());

@@ -144,8 +144,11 @@ public class RealSteamSource implements SteamSource {
             boolean onlineOnly = !cats.contains(2) && (cats.contains(1) || cats.contains(36) || cats.contains(49));
             out = new StoreInfo(true, mmo || onlineOnly, mmo ? "MMO" : onlineOnly ? "solo multijugador" : "");
         }
-        // La misma respuesta trae el nombre, la imagen de cabecera y el tipo: se guardan sin pedir nada más.
-        catalog.saveStore(Long.parseLong(appid), out, text(data, "name"), text(data, "header_image"), text(data, "type"));
+        // La misma respuesta trae el nombre, la imagen de cabecera, el tipo y los logros: se guardan sin pedir nada más.
+        // achievements.total no viene si el juego no tiene logros: entonces son 0 (si la tienda lo conoce)
+        Integer achievements = out.known() ? data.path("achievements").path("total").asInt(0) : null;
+        catalog.saveStore(Long.parseLong(appid), out, text(data, "name"), text(data, "header_image"), text(data, "type"),
+                achievements);
         return out;
     }
 

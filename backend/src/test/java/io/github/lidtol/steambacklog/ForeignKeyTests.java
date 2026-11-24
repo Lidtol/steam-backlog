@@ -54,13 +54,17 @@ class ForeignKeyTests {
 
     @Test
     void alBorrarUnPerfilSeBorranSusDatos() {
-        library.download(MEOW);
+        library.download(MEOW, true);
         state.setStatus(MEOW, 620, "jugando");
+        state.dismissEndless(MEOW, 620);
         assertThat(count("owned_game", MEOW)).isPositive();
+        assertThat(count("achievement_progress", MEOW)).isPositive();
 
         jdbc.update("delete from profile where steamid = ?", MEOW);
 
         assertThat(count("owned_game", MEOW)).isZero();
         assertThat(count("game_status", MEOW)).isZero();
+        assertThat(count("achievement_progress", MEOW)).isZero();
+        assertThat(count("endless_dismissed", MEOW)).isZero();
     }
 }

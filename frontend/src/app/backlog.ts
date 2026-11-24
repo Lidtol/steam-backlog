@@ -1,5 +1,15 @@
 import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
-import { Api, ApiError, Duration, Enrichment, Game, Known, StoreInfo } from './api';
+import {
+  Api,
+  ApiError,
+  Duration,
+  Enrichment,
+  Game,
+  GameState,
+  Known,
+  LibraryStatus,
+  StoreInfo,
+} from './api';
 import { Auth } from './auth';
 
 export const STATUS = {
@@ -15,12 +25,6 @@ export const STATUSES = Object.entries(STATUS) as [Status, string][];
 
 /** Los juegos que tiene sentido proponer para pasarse ahora. */
 export const CANDIDATE: Status[] = ['sin_tocar', 'pendiente', 'jugando'];
-
-export interface Achievements {
-  total: number;
-  achieved: number;
-  minutes: number; // minutos jugados cuando se consultaron, para saber si hay que volver a consultar
-}
 
 /** Cada cuánto se pregunta al servidor cómo va el enriquecimiento mientras queden juegos pendientes. */
 export const ENRICHMENT_POLL_MS = 5000;
@@ -42,13 +46,14 @@ export function ago(lastPlayed: number | undefined, now = Date.now()): string {
 }
 
 /**
- * Lo que se guarda en localStorage para cada usuario de Steam. `status` y `duels` viven en el servidor (MySQL), y
- * `store` y `tags` los rellena el servidor en segundo plano: aquí son una copia para arrancar al instante y no perder
- * nada si el servidor no responde.
+ * Lo que se guarda en localStorage para cada usuario de Steam. `status`, `duels` y `dismissed` viven en el servidor
+ * (MySQL), y `store`, `tags` y `states` los rellena el servidor en segundo plano: aquí son una copia para arrancar al
+ * instante y no perder nada si el servidor no responde.
  */
 export interface Saved {
   status: Record<number, Status>;
-  ach: Record<number, Achievements>;
+  /** Estado que deduce el servidor por horas y logros (sin el manual) y los logros de cada juego. */
+  states: Record<number, GameState>;
   store: Record<number, StoreInfo>;
   tags: Record<number, string[]>;
   /** Sugerencias de "juego sin final" descartadas: lo que diga el servidor ya no las vuelve a sacar. */
@@ -69,15 +74,16 @@ interface LastLoad {
 }
 const LAST = 'sb:last';
 
-/** Estados y duelos tal como los guarda el servidor. */
+/** Estados, duelos y sugerencias de "sin final" descartadas, tal como los guarda el servidor. */
 interface ServerState {
   status: Record<number, Status>;
   duels: Record<string, number>;
+  dismissed?: number[];
 }
 
 const empty = (): Saved => ({
   status: {},
-  ach: {},
+  states: {},
   store: {},
   tags: {},
   dismissed: {},
@@ -116,6 +122,7 @@ export class Backlog implements OnDestroy {
    */
   readonly enrichment = signal<Enrichment | null>(null);
   private enrichmentTimer: ReturnType<typeof setTimeout> | undefined;
+  private statesTimer: ReturnType<typeof setTimeout> | undefined;
 
   // `saved` puede ser grande (duelos, logros de cientos de juegos), así que se modifica en el sitio en vez de
   // copiarlo. Cada cambio se anuncia subiendo `version`, y todo lo que depende de `saved` la lee.
@@ -143,6 +150,7 @@ export class Backlog implements OnDestroy {
   ngOnDestroy() {
     clearTimeout(this.snapshotTimer);
     clearTimeout(this.enrichmentTimer);
+    clearTimeout(this.statesTimer);
   }
 
   async load(q: string) {
@@ -169,14 +177,20 @@ export class Backlog implements OnDestroy {
 
   private apply({ q, steamid, games, at }: LastLoad) {
     clearTimeout(this.enrichmentTimer);
+    clearTimeout(this.statesTimer);
     this.enrichment.set(null);
     this.id.set(steamid);
     this.durations.set({});
     this.lastQuery = q;
-    this.saved = { ...empty(), ...JSON.parse(localStorage.getItem(`sb:${steamid}`) || '{}') };
+    const { ach: _oldAchievements, ...cache } = JSON.parse(
+      localStorage.getItem(`sb:${steamid}`) || '{}',
+    );
+    // `ach` eran los logros que consultaba antes el navegador: ahora los consulta el servidor y no se suben
+    this.saved = { ...empty(), ...cache };
     this.games.set([...games].sort((a, b) => b.minutes - a.minutes));
     this.loadedAt.set(at);
     this.version.update((v) => v + 1);
+    void this.loadStates();
     void this.syncWhenReady();
   }
 
@@ -210,6 +224,8 @@ export class Backlog implements OnDestroy {
       this.enrichment.set(progress);
       if (!before || before.done !== progress.done || before.failed !== progress.failed) {
         await this.loadCatalog();
+        // con la ficha de la tienda el servidor sabe qué juegos no tienen final: puede cambiar algún estado
+        if (before) void this.loadStates();
       }
     }
     if (!progress || progress.pending > 0) {
@@ -235,6 +251,32 @@ export class Backlog implements OnDestroy {
     }
   }
 
+  /**
+   * Estado de cada juego según el servidor (horas y logros, que consulta él en segundo plano) y sus logros. Vale para
+   * cualquier biblioteca, también la de un amigo. Mientras queden logros por consultar, vuelve a preguntar cada
+   * {@link ENRICHMENT_POLL_MS} ms.
+   */
+  async loadStates() {
+    clearTimeout(this.statesTimer);
+    const steamid = this.steamid;
+    if (!steamid) return;
+    let pending = 1;
+    try {
+      const res = await this.api.get<LibraryStatus>('/api/games/status', { steamid });
+      if (steamid !== this.steamid) return; // mientras tanto se cargó otro perfil
+      pending = res.pending;
+      if (JSON.stringify(res.games) !== JSON.stringify(this.saved.states)) {
+        this.saved.states = res.games;
+        this.persist();
+        this.scheduleSnapshot(); // los logros pueden haber cambiado cuántos llevas pasados
+      }
+    } catch {
+      // se queda con lo que tenía en caché y lo vuelve a intentar
+    }
+    if (pending > 0)
+      this.statesTimer = setTimeout(() => void this.loadStates(), ENRICHMENT_POLL_MS);
+  }
+
   /** Duraciones estimadas por el servidor (datos públicos: valen para cualquier biblioteca). */
   async loadDurations() {
     const steamid = this.steamid;
@@ -257,10 +299,14 @@ export class Backlog implements OnDestroy {
       const server = await this.api.post<ServerState>('/api/state', {
         status: this.saved.status,
         duels: this.saved.duels,
+        dismissed: Object.keys(this.saved.dismissed).map(Number),
       });
       if (steamid !== this.steamid) return; // mientras tanto se cargó otro perfil
       this.saved.status = server.status;
       this.saved.duels = server.duels;
+      if (server.dismissed) {
+        this.saved.dismissed = Object.fromEntries(server.dismissed.map((appid) => [appid, true]));
+      }
       this.syncError.set('');
       this.persist();
       this.scheduleSnapshot();
@@ -269,7 +315,10 @@ export class Backlog implements OnDestroy {
     }
   }
 
-  /** Guarda la foto de hoy (juegos por estado) para el historial, agrupando cambios seguidos. */
+  /**
+   * Pide al servidor que guarde la foto de hoy (juegos por estado) para el historial, agrupando cambios seguidos. Los
+   * números los cuenta el servidor con los mismos estados que se ven aquí.
+   */
   scheduleSnapshot(delay = 2000) {
     clearTimeout(this.snapshotTimer);
     this.snapshotTimer = setTimeout(() => void this.saveSnapshot(), delay);
@@ -278,7 +327,7 @@ export class Backlog implements OnDestroy {
   async saveSnapshot() {
     if (!this.editable() || !this.games().length) return;
     try {
-      await this.api.put('/api/stats/today', { counts: this.counts() });
+      await this.api.put('/api/stats/today', null);
     } catch {
       // el historial no es crítico: ya se guardará con el próximo cambio
     }
@@ -299,13 +348,24 @@ export class Backlog implements OnDestroy {
     this.version.update((v) => v + 1);
   }
 
-  /** Estado manual si existe; si no, se deduce de horas y logros. */
+  /**
+   * El estado elegido a mano, que siempre gana y se ve al instante al cambiarlo; si no hay, el que decide el servidor
+   * (StatusResolver) por horas y logros. Solo mientras el servidor no ha respondido nunca se deduce por horas.
+   */
   statusOf(g: Game): Status {
     const manual = this.saved.status[g.appid];
     if (manual) return manual;
-    const a = this.saved.ach[g.appid];
-    if (a && a.total > 0 && a.achieved === a.total && !this.endless(g.appid)) return 'pasado';
+    const server = this.saved.states[g.appid]?.status;
+    if (server && server in STATUS) return server as Status;
     return g.minutes === 0 ? 'sin_tocar' : 'pendiente';
+  }
+
+  /** Logros conseguidos y totales del juego, si el servidor ya los ha consultado y tiene alguno. */
+  achievements(appid: number): { unlocked: number; total: number } | null {
+    const s = this.saved.states[appid];
+    return s?.total !== undefined && s.unlocked !== undefined
+      ? { unlocked: s.unlocked, total: s.total }
+      : null;
   }
 
   candidates() {
@@ -361,44 +421,11 @@ export class Backlog implements OnDestroy {
     return store?.endless && !this.saved.dismissed[appid] ? store : null;
   }
 
+  /** "Sí que tiene final": se guarda en el servidor porque cambia el estado (con todos los logros, cuenta como pasado). */
   dismissSuggestion(appid: number) {
     this.saved.dismissed[appid] = true;
     this.persist();
-  }
-
-  /**
-   * Consulta logros de los juegos con horas, 4 peticiones a la vez. Se vuelven a consultar los que
-   * se han jugado desde la última consulta (se guardan los minutos de ese momento).
-   */
-  async checkAchievements(progress: (msg: string) => void) {
-    const todo = this.games().filter(
-      (g) => g.minutes > 0 && this.saved.ach[g.appid]?.minutes !== g.minutes,
-    );
-    const total = todo.length;
-    let done = 0;
-    let error: Error | null = null;
-    const worker = async () => {
-      while (todo.length && !error) {
-        const g = todo.pop()!;
-        try {
-          const a = await this.api.get<{ total: number; achieved: number }>('/api/achievements', {
-            steamid: this.steamid,
-            appid: g.appid,
-          });
-          this.saved.ach[g.appid] = { total: a.total, achieved: a.achieved, minutes: g.minutes };
-          this.persist();
-          progress(`Logros: ${++done}/${total}`);
-        } catch (err) {
-          error ??= err as Error; // los demás terminan su petición en curso y paran
-        }
-      }
-    };
-    await Promise.all([worker(), worker(), worker(), worker()]);
-    if (done) this.scheduleSnapshot(0); // los logros pueden haber cambiado cuántos llevas pasados
-    progress(
-      error
-        ? `Detenido en ${done}/${total}: ${(error as Error).message}. Lo ya consultado se ha guardado.`
-        : `Listo: logros de ${done} juegos consultados.`,
-    );
+    if (!this.editable()) return;
+    void this.save(this.api.put('/api/dismissed', null, { appid })).then(() => this.loadStates());
   }
 }

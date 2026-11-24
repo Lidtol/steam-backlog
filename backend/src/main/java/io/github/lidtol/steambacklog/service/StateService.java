@@ -2,12 +2,16 @@ package io.github.lidtol.steambacklog.service;
 
 import io.github.lidtol.steambacklog.dto.StateDto;
 import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.model.AchievementProgress;
 import io.github.lidtol.steambacklog.model.Duel;
+import io.github.lidtol.steambacklog.model.EndlessDismissed;
 import io.github.lidtol.steambacklog.model.GameStatus;
 import io.github.lidtol.steambacklog.repository.DuelRepository;
+import io.github.lidtol.steambacklog.repository.EndlessDismissedRepository;
 import io.github.lidtol.steambacklog.repository.GameStatusRepository;
 import io.github.lidtol.steambacklog.repository.ProfileRepository;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -23,11 +27,14 @@ public class StateService {
     private final GameStatusRepository statuses;
     private final DuelRepository duels;
     private final ProfileRepository profiles;
+    private final EndlessDismissedRepository dismissed;
 
-    StateService(GameStatusRepository statuses, DuelRepository duels, ProfileRepository profiles) {
+    StateService(GameStatusRepository statuses, DuelRepository duels, ProfileRepository profiles,
+                 EndlessDismissedRepository dismissed) {
         this.statuses = statuses;
         this.duels = duels;
         this.profiles = profiles;
+        this.dismissed = dismissed;
     }
 
     @Transactional(readOnly = true)
@@ -36,7 +43,8 @@ public class StateService {
         statuses.findBySteamid(steamid).forEach(s -> status.put(s.getAppid(), s.getStatus()));
         Map<String, Long> duelMap = new HashMap<>();
         duels.findBySteamid(steamid).forEach(d -> duelMap.put(d.key(), d.getWinner()));
-        return new StateDto(status, duelMap);
+        List<Long> gone = dismissed.findBySteamid(steamid).stream().map(EndlessDismissed::getAppid).sorted().toList();
+        return new StateDto(status, duelMap, gone);
     }
 
     /** Estados elegidos a mano (appid → estado). */
@@ -63,6 +71,10 @@ public class StateService {
                 }
             });
         }
+        if (local.dismissed() != null) {
+            local.dismissed().stream().filter(appid -> !current.dismissed().contains(appid)).distinct()
+                    .forEach(appid -> dismissed.save(new EndlessDismissed(steamid, appid)));
+        }
         if (local.duels() != null) {
             local.duels().forEach((key, winner) -> {
                 if (current.duels().containsKey(key)) return;
@@ -86,6 +98,18 @@ public class StateService {
             existing.ifPresentOrElse(s -> s.setStatus(value), () -> statuses.save(new GameStatus(steamid, appid, value)));
         }
         return value;
+    }
+
+    /**
+     * Descarta la sugerencia de "juego sin final" (el usuario dice que sí tiene final). Si ya estaba descartada, no
+     * cambia nada.
+     */
+    @Transactional
+    public void dismissEndless(String steamid, long appid) {
+        profiles.ensure(steamid);
+        if (!dismissed.existsById(new AchievementProgress.Key(steamid, appid))) {
+            dismissed.save(new EndlessDismissed(steamid, appid));
+        }
     }
 
     /** Guarda la respuesta a un duelo. Si ya estaba respondido, se actualiza. */

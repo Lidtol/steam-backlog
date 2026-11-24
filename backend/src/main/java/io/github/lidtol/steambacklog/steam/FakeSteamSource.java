@@ -70,10 +70,10 @@ public class FakeSteamSource implements SteamSource {
         long id = Long.parseLong(appid);
         JsonNode game = store.path(appid);
         if (game.isMissingNode()) {
-            catalog.saveStore(id, new StoreInfo(false, null, null), null, null, null);
+            catalog.saveStore(id, new StoreInfo(false, null, null), null, null, null, null);
             return;
         }
-        catalog.saveStore(id, storeInfo(game), game.path("name").asString(null), null, "game");
+        catalog.saveStore(id, storeInfo(game), game.path("name").asString(null), null, "game", achievementsTotal(id));
         List<String> tags = tags(game);
         if (!tags.isEmpty()) catalog.saveTags(id, tags);
         catalog.saveReviews(id, new Reviews(game.path("positive").asLong(), game.path("negative").asLong()));
@@ -132,9 +132,14 @@ public class FakeSteamSource implements SteamSource {
         for (JsonNode g : ownedGames.path(steamid).path("response").path("games")) {
             if (g.path("appid").asString().equals(appid)) minutes = g.path("playtime_forever").asLong();
         }
-        int total = 10 + (int) (Long.parseLong(appid) % 41);
+        int total = achievementsTotal(Long.parseLong(appid));
         int achieved = (int) Math.round(total * Math.min(1, minutes / FULL_ACHIEVEMENTS_MINUTES));
         return new Achievements(total, achieved);
+    }
+
+    /** Todos los juegos de la tienda falsa tienen logros: entre 10 y 50, según el appid. */
+    static int achievementsTotal(long appid) {
+        return 10 + (int) (appid % 41);
     }
 
     /** Lo guardado o, si nunca se ha preguntado, lo que diga la "tienda" (y se guarda, como en la versión real). */

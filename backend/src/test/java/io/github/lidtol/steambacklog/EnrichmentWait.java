@@ -10,10 +10,13 @@ final class EnrichmentWait {
 
     private EnrichmentWait() {}
 
-    /** Espera (consultando cada poco, sin un tiempo fijo) a que no quede nada pendiente en la biblioteca. */
+    /** Espera (consultando cada poco, sin un tiempo fijo) a que no quede nada pendiente en la biblioteca: ni datos de la tienda ni logros. */
     static void untilDone(EnrichmentService enrichment, String steamid) {
         await().atMost(Duration.ofSeconds(30))
                 .pollInterval(Duration.ofMillis(100))
-                .until(() -> enrichment.progress(steamid).pending() == 0);
+                .until(() -> {
+                    var progress = enrichment.progress(steamid);
+                    return progress.pending() == 0 && progress.achievements() == 0;
+                });
     }
 }

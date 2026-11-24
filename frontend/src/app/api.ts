@@ -42,11 +42,31 @@ export interface Known {
   store?: StoreInfo;
 }
 
-/** Juegos de tu biblioteca pendientes de datos de la tienda, ya completados y fallidos. */
+/**
+ * Juegos de tu biblioteca pendientes de datos de la tienda, ya completados y fallidos, y cuántos esperan a que se
+ * consulten tus logros (falta en servidores antiguos).
+ */
 export interface Enrichment {
   pending: number;
   done: number;
   failed: number;
+  achievements?: number;
+}
+
+/**
+ * Lo que el servidor deduce de un juego por horas y logros, sin contar el estado elegido a mano. `unlocked` y `total`
+ * faltan si aún no se han consultado los logros.
+ */
+export interface GameState {
+  status: string;
+  unlocked?: number;
+  total?: number;
+}
+
+/** Estado deducido de cada juego de una biblioteca y cuántos logros quedan por consultar. */
+export interface LibraryStatus {
+  games: Record<number, GameState>;
+  pending: number;
 }
 
 /** Juego del backlog puntuado por el servidor; `reasons` son las etiquetas que más pesan a su favor. */

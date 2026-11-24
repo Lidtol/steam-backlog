@@ -44,7 +44,7 @@ class LibraryDownloadTests {
         jdbc.update("insert into owned_game (steamid, appid, name, minutes, last_played) values (?, 620, 'Portal 2', 600, 0)",
                 SIN_RESPUESTA);
 
-        assertThat(library.download(SIN_RESPUESTA)).isEmpty();
+        assertThat(library.download(SIN_RESPUESTA, true)).isEmpty();
 
         assertThat(owned.findBySteamid(SIN_RESPUESTA)).extracting(OwnedGame::getAppid).containsExactly(620L);
         // el intento se anota, para no volver a pedírsela a Steam enseguida
@@ -55,13 +55,13 @@ class LibraryDownloadTests {
 
     @Test
     void siSteamDaJuegosSeSustituyeLaBibliotecaGuardada() {
-        library.download(MEOW);
+        library.download(MEOW, true);
         int juegos = owned.findBySteamid(MEOW).size();
         // un juego que ya no está en su biblioteca de Steam
         jdbc.update("insert into owned_game (steamid, appid, name, minutes, last_played) values (?, 999999, 'Viejo', 1, 0)",
                 MEOW);
 
-        library.download(MEOW);
+        library.download(MEOW, true);
 
         assertThat(owned.findBySteamid(MEOW)).hasSize(juegos)
                 .extracting(OwnedGame::getAppid).doesNotContain(999999L);

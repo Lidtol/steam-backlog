@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -42,7 +43,7 @@ public class StateController {
 
     @PostMapping("/state")
     @Operation(summary = "Mezcla lo guardado en el navegador",
-            description = "Sube los estados y duelos que el servidor no tenga. Si ya hay algo guardado para un juego "
+            description = "Sube los estados, duelos y sugerencias descartadas que el servidor no tenga. Si ya hay algo guardado para un juego "
                     + "o duelo, gana el servidor. Devuelve el estado completo tras mezclar.")
     public StateDto merge(@Parameter(hidden = true) @AuthenticationPrincipal String steamid, @RequestBody StateDto local) {
         return state.merge(steamid, local);
@@ -53,6 +54,15 @@ public class StateController {
     public StatusBody setStatus(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
                                 @RequestParam(defaultValue = "") String appid, @RequestBody StatusBody body) {
         return new StatusBody(state.setStatus(steamid, Long.parseLong(Checks.appId(appid)), body.status()));
+    }
+
+    @PutMapping("/dismissed")
+    @Operation(summary = "Descarta la sugerencia de juego sin final",
+            description = "Dices que el juego sí tiene final: si tienes todos sus logros, cuenta como pasado.")
+    public ResponseEntity<Void> dismissEndless(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
+                                               @RequestParam(defaultValue = "") String appid) {
+        state.dismissEndless(steamid, Long.parseLong(Checks.appId(appid)));
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/duels")

@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.lidtol.steambacklog.dto.EnrichmentDto;
 import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.model.AchievementProgress;
 import io.github.lidtol.steambacklog.model.Game;
 import io.github.lidtol.steambacklog.model.OwnedGame;
 import io.github.lidtol.steambacklog.model.Profile;
+import io.github.lidtol.steambacklog.repository.AchievementProgressRepository;
 import io.github.lidtol.steambacklog.repository.GameRepository;
 import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
 import io.github.lidtol.steambacklog.repository.ProfileRepository;
@@ -58,10 +60,16 @@ class EnrichmentQueueTests {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    AchievementProgressRepository progress;
+
     /** Tienda de mentira: apunta qué juegos le piden y, para cada uno, puede fallar como se le diga. */
     static class Store implements SteamSource {
         final List<Long> asked = new CopyOnWriteArrayList<>();
         final Map<Long, RuntimeException> errors = new HashMap<>();
+        /** Logros: a quién y de qué juego se han pedido, y qué responder (todos conseguidos de 10 si no se dice). */
+        final List<String> achievementsAsked = new CopyOnWriteArrayList<>();
+        final Map<Long, RuntimeException> achievementErrors = new HashMap<>();
 
         @Override
         public void enrich(String appid) {
@@ -74,7 +82,14 @@ class EnrichmentQueueTests {
         @Override public Optional<String> resolveVanity(String vanity) { return Optional.empty(); }
         @Override public Optional<String> personaName(String steamid) { return Optional.empty(); }
         @Override public Optional<List<Game>> ownedGames(String steamid) { return Optional.empty(); }
-        @Override public Achievements achievements(String steamid, String appid) { return new Achievements(0, 0); }
+        @Override
+        public Achievements achievements(String steamid, String appid) {
+            achievementsAsked.add(steamid + "/" + appid);
+            RuntimeException e = achievementErrors.get(Long.parseLong(appid));
+            if (e != null) throw e;
+            return new Achievements(10, 10);
+        }
+
         @Override public StoreInfo storeInfo(String appid) { return new StoreInfo(false, null, null); }
         @Override public List<String> tags(String appid) { return List.of(); }
         @Override public List<String> friends(String steamid) { return List.of(); }
@@ -84,23 +99,43 @@ class EnrichmentQueueTests {
 
     private Store store;
     private EnrichmentService enrichment;
+    private AchievementService achievements;
 
     @BeforeEach
     void cleanDatabase() {
+        jdbc.update("delete from achievement_progress");
         jdbc.update("delete from owned_game");
         jdbc.update("delete from game");
         store = new Store();
-        enrichment = new EnrichmentService(store, games, owned, tx);
+        achievements = new AchievementService(progress, games, store, tx);
+        enrichment = new EnrichmentService(store, games, owned, tx, achievements);
     }
 
     /** Guarda una biblioteca (appid → minutos) como lo haría LibraryService y la devuelve. */
     private List<OwnedGame> library(long... appidAndMinutes) {
-        profiles.saveAndFlush(new Profile(USER, Instant.now()));
+        return library(USER, appidAndMinutes);
+    }
+
+    private List<OwnedGame> library(String steamid, long... appidAndMinutes) {
+        profiles.saveAndFlush(new Profile(steamid, Instant.now()));
+        jdbc.update("delete from owned_game where steamid = ?", steamid);
         List<OwnedGame> list = new ArrayList<>();
         for (int i = 0; i < appidAndMinutes.length; i += 2) {
-            list.add(new OwnedGame(USER, appidAndMinutes[i], "Juego " + appidAndMinutes[i], appidAndMinutes[i + 1], 0));
+            list.add(new OwnedGame(steamid, appidAndMinutes[i], "Juego " + appidAndMinutes[i], appidAndMinutes[i + 1], 0));
         }
         return owned.saveAll(list);
+    }
+
+    /** Pasa la biblioteca por la cola de la tienda y deja el número de logros de cada juego (appid → logros). */
+    private void withStore(List<OwnedGame> library, Map<Long, Integer> achievementsTotal) {
+        enrichment.enqueue(library);
+        enrichment.work();
+        achievementsTotal.forEach((appid, total) -> change(appid, g -> g.setAchievementsTotal(total)));
+        store.asked.clear();
+    }
+
+    private AchievementProgress achievementsOf(String steamid, long appid) {
+        return progress.findById(new AchievementProgress.Key(steamid, appid)).orElseThrow();
     }
 
     private Game game(long appid) {
@@ -134,7 +169,7 @@ class EnrichmentQueueTests {
         assertThat(store.asked.subList(0, 30)).allMatch(id -> id <= 30); // los 30 más jugados
         assertThat(store.asked.subList(30, 32)).containsExactly(100L, 101L); // el backlog sin tocar
         assertThat(store.asked.get(32)).isEqualTo(31L); // jugado, pero fuera de los 30 primeros
-        assertThat(enrichment.progress(USER)).isEqualTo(new EnrichmentDto(0, 33, 0));
+        assertThat(enrichment.progress(USER)).isEqualTo(new EnrichmentDto(0, 33, 0, 0));
         assertThat(game(100).getName()).isEqualTo("Juego 100"); // se crea con el nombre de la biblioteca
     }
 
@@ -170,7 +205,7 @@ class EnrichmentQueueTests {
         assertThat(g.getEnrichState()).isEqualTo(Game.ENRICH_FAILED);
         assertThat(g.getEnrichError()).isEqualTo("La tienda respondió 500");
         assertThat(store.asked.stream().filter(id -> id == 1)).hasSize(EnrichmentService.MAX_ATTEMPTS);
-        assertThat(enrichment.progress(USER)).isEqualTo(new EnrichmentDto(0, 1, 1));
+        assertThat(enrichment.progress(USER)).isEqualTo(new EnrichmentDto(0, 1, 1, 0));
 
         // Al volver a cargar la biblioteca no se reintenta hasta que pase un día...
         enrichment.enqueue(owned.findBySteamid(USER));
@@ -188,7 +223,7 @@ class EnrichmentQueueTests {
         jdbc.update("update game set enrich_next_at = ? where appid = 2",
                 Timestamp.from(Instant.now().minusSeconds(1)));
 
-        EnrichmentService afterRestart = new EnrichmentService(store, games, owned, tx); // nada en memoria
+        EnrichmentService afterRestart = new EnrichmentService(store, games, owned, tx, achievements); // nada en memoria
         afterRestart.work();
 
         assertThat(store.asked).containsExactlyInAnyOrder(1L, 2L);
@@ -226,5 +261,81 @@ class EnrichmentQueueTests {
         assertThat(enrichment.progress(USER).pending()).isEqualTo(2);
         enrichment.work();
         assertThat(enrichment.progress(USER).done()).isEqualTo(2);
+    }
+
+    @Test
+    void soloSePreguntanLosLogrosDeJuegosConHorasYConLogros() {
+        // 1: jugado y con logros · 2: sin jugar · 3: jugado, pero sin logros en la tienda
+        List<OwnedGame> lib = library(1, 60, 2, 0, 3, 30);
+        withStore(lib, Map.of(1L, 10, 2L, 10, 3L, 0));
+
+        achievements.enqueue(USER, lib, AchievementProgress.PRIORITY_OWN);
+        assertThat(enrichment.progress(USER).achievements()).isEqualTo(2);
+        enrichment.work();
+
+        assertThat(store.achievementsAsked).containsExactly(USER + "/1");
+        assertThat(achievementsOf(USER, 1).getUnlocked()).isEqualTo(10);
+        assertThat(achievementsOf(USER, 3).getTotal()).isZero(); // resuelto sin preguntar
+        assertThat(progress.findById(new AchievementProgress.Key(USER, 2))).isEmpty();
+        assertThat(enrichment.progress(USER).achievements()).isZero();
+    }
+
+    @Test
+    void losLogrosSoloSeVuelvenAPedirSiHasJugadoMas() {
+        List<OwnedGame> lib = library(1, 60);
+        withStore(lib, Map.of(1L, 10));
+        achievements.enqueue(USER, lib, AchievementProgress.PRIORITY_OWN);
+        enrichment.work();
+
+        achievements.enqueue(USER, owned.findBySteamid(USER), AchievementProgress.PRIORITY_OWN); // mismos minutos
+        enrichment.work();
+        assertThat(store.achievementsAsked).hasSize(1);
+
+        achievements.enqueue(USER, library(1, 90), AchievementProgress.PRIORITY_OWN); // has jugado media hora más
+        enrichment.work();
+        assertThat(store.achievementsAsked).hasSize(2);
+    }
+
+    @Test
+    void esperaALaFichaDeLaTiendaAntesDePreguntar() {
+        List<OwnedGame> lib = library(1, 60);
+        enrichment.enqueue(lib); // en la cola de la tienda: aún no se sabe si tiene logros
+        achievements.enqueue(USER, lib, AchievementProgress.PRIORITY_OWN);
+        store.errors.put(1L, new ApiException(429, "Demasiadas peticiones", 60)); // la tienda no responde todavía
+
+        enrichment.work();
+
+        assertThat(store.achievementsAsked).isEmpty();
+        assertThat(enrichment.progress(USER).achievements()).isEqualTo(1);
+    }
+
+    @Test
+    void conUnPerfilPrivadoSeDejaDePreguntarPorTodosSusJuegos() {
+        List<OwnedGame> lib = library(1, 60, 2, 30);
+        withStore(lib, Map.of(1L, 10, 2L, 10));
+        store.achievementErrors.put(1L, new ApiException(403, "No puedo ver tus logros."));
+        store.achievementErrors.put(2L, new ApiException(403, "No puedo ver tus logros."));
+
+        achievements.enqueue(USER, lib, AchievementProgress.PRIORITY_OWN);
+        enrichment.work();
+
+        assertThat(store.achievementsAsked).hasSize(1);
+        assertThat(achievementsOf(USER, 1).getState()).isEqualTo(AchievementProgress.FAILED);
+        assertThat(achievementsOf(USER, 2).getState()).isEqualTo(AchievementProgress.FAILED);
+    }
+
+    @Test
+    void tusLogrosVanAntesQueLosDeTusAmigos() {
+        String friend = "76561198000000078";
+        List<OwnedGame> theirs = library(friend, 1, 60);
+        List<OwnedGame> mine = library(2, 60);
+        withStore(theirs, Map.of(1L, 10));
+        withStore(mine, Map.of(2L, 10));
+
+        achievements.enqueue(friend, theirs, AchievementProgress.PRIORITY_OTHER); // el amigo se encola antes...
+        achievements.enqueue(USER, mine, AchievementProgress.PRIORITY_OWN);
+        enrichment.work();
+
+        assertThat(store.achievementsAsked).containsExactly(USER + "/2", friend + "/1"); // ...pero tú vas primero
     }
 }

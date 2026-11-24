@@ -1,6 +1,7 @@
 package io.github.lidtol.steambacklog.service;
 
 import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.model.AchievementProgress;
 import io.github.lidtol.steambacklog.model.OwnedGame;
 import io.github.lidtol.steambacklog.model.Profile;
 import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
@@ -40,14 +41,16 @@ public class LibraryService {
     private final OwnedGameRepository owned;
     private final TransactionTemplate tx;
     private final EnrichmentService enrichment;
+    private final AchievementService achievements;
 
     LibraryService(SteamSource steam, ProfileRepository profiles, OwnedGameRepository owned, TransactionTemplate tx,
-                   EnrichmentService enrichment) {
+                   EnrichmentService enrichment, AchievementService achievements) {
         this.steam = steam;
         this.profiles = profiles;
         this.owned = owned;
         this.tx = tx;
         this.enrichment = enrichment;
+        this.achievements = achievements;
     }
 
     /**
@@ -57,11 +60,18 @@ public class LibraryService {
      * por un fallo de Steam.
      * <p>
      * Al acabar, los juegos que no tienen datos de la tienda (o los tienen antiguos) se ponen en la cola del
-     * enriquecimiento en segundo plano.
+     * enriquecimiento en segundo plano, y los jugados, en la de logros.
+     *
+     * @param own es la biblioteca del usuario con sesión: sus logros van antes que los de los perfiles que mira
      */
-    public Optional<List<Game>> download(String steamid) {
+    public Optional<List<Game>> download(String steamid, boolean own) {
         Optional<List<Game>> games = save(steamid);
-        if (games.isPresent()) enrichment.enqueue(owned.findBySteamid(steamid));
+        if (games.isPresent()) {
+            List<OwnedGame> library = owned.findBySteamid(steamid);
+            enrichment.enqueue(library);
+            achievements.enqueue(steamid, library,
+                    own ? AchievementProgress.PRIORITY_OWN : AchievementProgress.PRIORITY_OTHER);
+        }
         return games;
     }
 
@@ -88,7 +98,7 @@ public class LibraryService {
     public List<OwnedGame> library(String steamid) {
         List<OwnedGame> games = owned.findBySteamid(steamid);
         if (!games.isEmpty()) return games;
-        download(steamid).filter(list -> !list.isEmpty())
+        download(steamid, true).filter(list -> !list.isEmpty())
                 .orElseThrow(() -> new ApiException(403, "Biblioteca vacía o privada. " + SteamSource.PRIVATE));
         return owned.findBySteamid(steamid);
     }

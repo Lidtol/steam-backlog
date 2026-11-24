@@ -76,13 +76,13 @@ class RecommendationTests {
 
     @Test
     void cargarUnaBibliotecaLaGuardaEnLaBaseDeDatos() {
-        api.games(NUEVO);
+        api.games(NUEVO, NUEVO);
         assertThat(owned.findBySteamid(NUEVO)).hasSize(2);
     }
 
     @Test
     void ordenaElBacklogPorAfinidad() {
-        api.games(MEOW);
+        api.games(MEOW, MEOW);
         EnrichmentWait.untilDone(enrichment, MEOW); // las etiquetas llegan en segundo plano
         List<Scored> out = recommendations.backlog(MEOW, 0, false);
         List<Long> ids = out.stream().map(Scored::appid).toList();
@@ -97,7 +97,7 @@ class RecommendationTests {
         var result = recommendations.similar(MEOW);
         assertThat(result.neighbors()).isPositive();
         List<Long> ids = result.games().stream().map(SimilarScorer.Suggestion::appid).toList();
-        List<Long> mine = api.games(MEOW).stream().map(SteamSource.Game::appid).toList();
+        List<Long> mine = api.games(MEOW, MEOW).stream().map(SteamSource.Game::appid).toList();
         assertThat(ids).isNotEmpty().doesNotContainAnyElementsOf(mine);
         // PixelRogue (el más parecido) le ha echado 300 h a Isaac
         assertThat(ids.subList(0, 5)).contains(250900L);

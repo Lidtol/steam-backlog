@@ -1,9 +1,11 @@
 package io.github.lidtol.steambacklog.controller;
 
+import io.github.lidtol.steambacklog.dto.LibraryStatusDto;
 import io.github.lidtol.steambacklog.dto.SteamIdResponse;
 import io.github.lidtol.steambacklog.dto.TagsResponse;
 import io.github.lidtol.steambacklog.exception.ApiException;
 import io.github.lidtol.steambacklog.service.LibraryService;
+import io.github.lidtol.steambacklog.service.StatusService;
 import io.github.lidtol.steambacklog.steam.SteamSource;
 import io.github.lidtol.steambacklog.steam.SteamSource.Achievements;
 import io.github.lidtol.steambacklog.steam.SteamSource.Game;
@@ -14,6 +16,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -33,10 +36,12 @@ public class SteamController {
 
     private final SteamSource steam;
     private final LibraryService libraries;
+    private final StatusService statuses;
 
-    SteamController(SteamSource steam, LibraryService libraries) {
+    SteamController(SteamSource steam, LibraryService libraries, StatusService statuses) {
         this.steam = steam;
         this.libraries = libraries;
+        this.statuses = statuses;
     }
 
     @GetMapping("/resolve")
@@ -58,10 +63,21 @@ public class SteamController {
     @Operation(summary = "Biblioteca de un perfil",
             description = "Minutos jugados y última partida de cada juego. Además de devolverla, la guarda en la base "
                     + "de datos para los recomendadores, las duraciones y las estadísticas.")
-    public List<Game> games(@Parameter(example = "76561198000000001") @RequestParam(defaultValue = "") String steamid) {
+    public List<Game> games(@Parameter(example = "76561198000000001") @RequestParam(defaultValue = "") String steamid,
+                            @Parameter(hidden = true) @AuthenticationPrincipal String me) {
         Checks.steamId(steamid);
-        return libraries.download(steamid)
+        return libraries.download(steamid, steamid.equals(me))
                 .orElseThrow(() -> new ApiException(403, "Biblioteca vacía o privada. " + SteamSource.PRIVATE));
+    }
+
+    @GetMapping("/games/status")
+    @Operation(summary = "Estado y logros de cada juego de una biblioteca",
+            description = "El estado que deduce el servidor por horas y logros, sin el elegido a mano (es privado), y "
+                    + "los logros ya consultados. Los logros se piden a Steam en segundo plano al cargar la biblioteca: "
+                    + "pending dice cuántos faltan.")
+    public LibraryStatusDto status(@Parameter(example = "76561198000000001") @RequestParam(defaultValue = "") String steamid) {
+        Checks.steamId(steamid);
+        return statuses.library(steamid);
     }
 
     @GetMapping("/achievements")
