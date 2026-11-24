@@ -7,7 +7,7 @@
   <p class="sim-info">
     Juegos que no tienes y que juegan los perfiles más parecidos al tuyo (tus amigos de Steam y
     otros perfiles cargados aquí). Pesan más los que se parecen mucho a ti y los juegos a los que
-    les han echado más horas.
+    les han echado más horas, y menos los que tiene todo el mundo.
   </p>
 
   @if (loading()) {
@@ -53,6 +53,9 @@
               />
               <span>
                 <strong>{{ s.name }}</strong>
+                @if (because(s); as why) {
+                  <small class="sim-because">{{ why }}</small>
+                }
                 <small>Lo ha jugado {{ players(s) }} · media de {{ hours(s) }} h</small>
               </span>
             </a>

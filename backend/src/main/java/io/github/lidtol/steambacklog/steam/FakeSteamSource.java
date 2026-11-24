@@ -73,7 +73,9 @@ public class FakeSteamSource implements SteamSource {
             catalog.saveStore(id, new StoreInfo(false, null, null), null, null, null, null);
             return;
         }
-        catalog.saveStore(id, storeInfo(game), game.path("name").asString(null), null, "game", achievementsTotal(id));
+        // "type" como en appdetails; los del catálogo falso que no lo traen son juegos
+        catalog.saveStore(id, storeInfo(game), game.path("name").asString(null), null, game.path("type").asString("game"),
+                achievementsTotal(id));
         List<String> tags = tags(game);
         if (!tags.isEmpty()) catalog.saveTags(id, tags);
         catalog.saveReviews(id, new Reviews(game.path("positive").asLong(), game.path("negative").asLong()));

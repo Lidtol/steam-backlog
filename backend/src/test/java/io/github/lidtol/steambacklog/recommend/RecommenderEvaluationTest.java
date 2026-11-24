@@ -6,6 +6,7 @@ import io.github.lidtol.steambacklog.recommend.FakeSteamData.CatalogGame;
 import io.github.lidtol.steambacklog.recommend.RecommenderEvaluator.Metrics;
 import io.github.lidtol.steambacklog.recommend.RecommenderEvaluator.Recommender;
 import io.github.lidtol.steambacklog.recommend.SimilarScorer.Played;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,12 +29,28 @@ class RecommenderEvaluationTest {
     static final Map<Long, CatalogGame> CATALOG = FakeSteamData.catalog();
 
     /**
-     * SimilarScorer tal como lo llama RecommendationService: sin juegos abandonados (el evaluador solo ve horas) y con
-     * las etiquetas del catálogo para el MMR. Cuando cambie la firma (P1-4, P1-5), solo cambia este adaptador.
+     * SimilarScorer tal como lo llama RecommendationService: el IDF contado sobre todos los perfiles, pero solo los
+     * que comparten al menos {@link SimilarScorer#MIN_COMMON_GAMES} juegos jugados como posibles vecinos (lo que en
+     * el servidor hace la consulta de OwnedGameRepository), y las etiquetas del catálogo para el MMR. No hay juegos
+     * abandonados ni estados de los vecinos (el evaluador solo ve horas) y en el catálogo falso todo es un juego.
      */
-    static final Recommender SIMILAR = (mine, others, k) -> SimilarScorer.recommend(mine, Set.of(), others,
-                    appid -> CATALOG.containsKey(appid) ? CATALOG.get(appid).tags() : Map.of(), k)
-            .games().stream().map(SimilarScorer.Suggestion::appid).toList();
+    static final Recommender SIMILAR = (mine, others, k) -> similar(SimilarScorer.MIN_COMMON_GAMES).recommend(mine, others, k);
+
+    static Recommender similar(int minCommon) {
+        return (mine, others, k) -> {
+            Set<Long> played = new HashSet<>();
+            mine.stream().filter(p -> p.minutes() > 0).forEach(p -> played.add(p.appid()));
+            Map<String, List<Played>> sharing = new LinkedHashMap<>();
+            others.forEach((id, games) -> {
+                if (games.stream().filter(p -> p.minutes() > 0 && played.contains(p.appid())).count() >= minCommon) {
+                    sharing.put(id, games);
+                }
+            });
+            return SimilarScorer.recommend(mine, Set.of(), sharing, SimilarScorer.Popularity.of(mine, others),
+                            appid -> true, appid -> CATALOG.containsKey(appid) ? CATALOG.get(appid).tags() : List.of(), k)
+                    .games().stream().map(SimilarScorer.Suggestion::appid).toList();
+        };
+    }
 
     static Map<String, List<Played>> fakeSteamPlusGenerated() {
         Map<String, List<Played>> all = new LinkedHashMap<>(FakeSteamData.profiles());

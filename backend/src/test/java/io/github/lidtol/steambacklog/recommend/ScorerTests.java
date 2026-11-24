@@ -11,6 +11,7 @@ import io.github.lidtol.steambacklog.steam.SteamSource.Reviews;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -161,7 +162,7 @@ class ScorerTests {
                 "parecido", List.of(p(1, 80), p(2, 40), p(3, 10), p(100, 120), p(101, 1)),
                 "distinto", List.of(p(50, 300), p(51, 200), p(1, 1), p(200, 500)),
                 "tieneLoMio", List.of(p(4, 30), p(1, 10)));
-        var result = SimilarScorer.recommend(me, Set.of(), others, id -> Map.of(), 10);
+        var result = SimilarScorer.recommend(me, Set.of(), others, id -> List.of(), 10);
         List<Long> ids = result.games().stream().map(SimilarScorer.Suggestion::appid).toList();
         assertThat(ids.getFirst()).isEqualTo(100L); // muchas horas en un perfil muy parecido
         assertThat(ids.indexOf(100L)).isLessThan(ids.indexOf(101L)); // más horas, más arriba
@@ -182,7 +183,7 @@ class ScorerTests {
 
     @Test
     void sinPerfilesParecidosNoRecomiendaNada() {
-        var result = SimilarScorer.recommend(List.of(p(1, 10)), Set.of(), Map.of("x", List.of(p(2, 10))), id -> Map.of(), 10);
+        var result = SimilarScorer.recommend(List.of(p(1, 10)), Set.of(), Map.of("x", List.of(p(2, 10))), id -> List.of(), 10);
         assertThat(result.neighbors()).isZero();
         assertThat(result.games()).isEmpty();
     }
@@ -190,9 +191,100 @@ class ScorerTests {
     @Test
     void loAbandonadoNoSirveParaBuscarParecidos() {
         List<Played> me = List.of(p(1, 50), p(2, 10));
-        Map<String, List<Played>> others = Map.of("fanDel1", List.of(p(1, 100), p(100, 50)));
-        assertThat(SimilarScorer.recommend(me, Set.of(), others, id -> Map.of(), 10).games()).isNotEmpty();
-        assertThat(SimilarScorer.recommend(me, Set.of(1L), others, id -> Map.of(), 10).games()).isEmpty();
+        // "otro" está para que el juego 1 no lo tenga todo el mundo (si no, su IDF sería 0 y no diría nada)
+        Map<String, List<Played>> others = Map.of("fanDel1", List.of(p(1, 100), p(100, 50)), "otro", List.of(p(300, 5)));
+        assertThat(SimilarScorer.recommend(me, Set.of(), others, id -> List.of(), 10).games()).isNotEmpty();
+        assertThat(SimilarScorer.recommend(me, Set.of(1L), others, id -> List.of(), 10).games()).isEmpty();
+    }
+
+    private static Played p(long appid, double hours, String status) {
+        return new Played(appid, "Juego " + appid, Math.round(hours * 60), status);
+    }
+
+    private static List<Long> ids(SimilarScorer.Result result) {
+        return result.games().stream().map(SimilarScorer.Suggestion::appid).toList();
+    }
+
+    /**
+     * El sesgo de popularidad: el 900 lo tienen todos los perfiles, y con muchas horas (como Counter-Strike o
+     * Wallpaper Engine). Sin IDF saldría primero (log(1 + 500) aplasta a log(1 + 20)); con IDF gana el 100, que solo
+     * tienen los dos perfiles que se parecen mucho a mí.
+     */
+    @Test
+    void unJuegoQueTieneTodoElMundoNoQuedaPrimero() {
+        List<Played> me = List.of(p(1, 40), p(2, 30), p(3, 20));
+        Map<String, List<Played>> others = new HashMap<>();
+        others.put("gemelo1", List.of(p(1, 40), p(2, 30), p(3, 20), p(100, 20), p(900, 500)));
+        others.put("gemelo2", List.of(p(1, 35), p(2, 25), p(3, 25), p(100, 15), p(900, 400)));
+        for (int i = 0; i < 6; i++) others.put("otro" + i, List.of(p(900, 800), p(500 + i, 30)));
+        List<Long> ids = ids(SimilarScorer.recommend(me, Set.of(), others, id -> List.of(), 10));
+        assertThat(ids.getFirst()).isEqualTo(100L);
+        assertThat(ids.indexOf(900L)).isGreaterThan(0);
+    }
+
+    @Test
+    void compartirLoQueTieneTodoElMundoNoHaceParecidos() {
+        List<Played> me = List.of(p(7, 100), p(2, 10));
+        Map<String, List<Played>> others = Map.of("a", List.of(p(7, 100), p(100, 10)), "b", List.of(p(7, 90), p(200, 10)));
+        assertThat(SimilarScorer.idf(SimilarScorer.Popularity.of(me, others), 7)).isZero();
+        assertThat(SimilarScorer.recommend(me, Set.of(), others, id -> List.of(), 10).neighbors()).isZero();
+    }
+
+    @Test
+    void losAbandonosDeLosVecinosNoCuentanYLoPasadoSuma() {
+        List<Played> me = List.of(p(1, 30), p(2, 30));
+        Map<String, List<Played>> others = Map.of(
+                "vecino", List.of(p(1, 30), p(2, 30), p(100, 50, "abandonado"), p(101, 10, "pasado"), p(102, 10)),
+                "otro", List.of(p(300, 5)));
+        var result = SimilarScorer.recommend(me, Set.of(), others, id -> List.of(), 10);
+        // 50 h y abandonado: no le gustó, aunque le echara horas
+        assertThat(ids(result)).doesNotContain(100L).startsWith(101L, 102L);
+        assertThat(SimilarScorer.rating(p(101, 10, "pasado")))
+                .isCloseTo(SimilarScorer.FINISHED_BONUS * SimilarScorer.rating(p(102, 10)), within(1e-9));
+    }
+
+    @Test
+    void unAbandonoDelVecinoNoLoHaceParecido() {
+        Map<Long, Double> me = SimilarScorer.vector(List.of(p(1, 10), p(2, 10)));
+        assertThat(SimilarScorer.similarity(me, SimilarScorer.vector(List.of(p(1, 10, "abandonado"), p(2, 10, "abandonado")))))
+                .isZero();
+    }
+
+    @Test
+    void loQueNoEsUnJuegoNoSeRecomienda() {
+        List<Played> me = List.of(p(1, 30), p(2, 30));
+        Map<String, List<Played>> others = Map.of(
+                "vecino", List.of(p(1, 30), p(2, 30), p(100, 500), p(101, 10)), "otro", List.of(p(300, 5)));
+        var result = SimilarScorer.recommend(me, Set.of(), others, SimilarScorer.Popularity.of(me, others),
+                id -> id != 100L, id -> List.of(), 10);
+        assertThat(ids(result)).containsExactly(101L);
+    }
+
+    @Test
+    void explicaLaRecomendacionConLosJuegosQueMasSeParecen() {
+        Map<Long, List<String>> tags = Map.of(
+                1L, List.of("Roguelike", "Action", "Mythology"),
+                2L, List.of("Roguelike", "Action", "Metroidvania"),
+                3L, List.of("Farming Sim", "Cozy"),
+                4L, List.of("Roguelike", "Deckbuilding"),
+                100L, List.of("Roguelike", "Action", "Pixel Graphics"));
+        List<Played> me = List.of(
+                new Played(1, "Hades", 6000), new Played(2, "Dead Cells", 3000),
+                new Played(3, "Stardew Valley", 9000), new Played(4, "Slay the Spire", 60));
+        Map<String, List<Played>> others = Map.of(
+                "vecino", List.of(p(1, 50), p(2, 30), p(3, 10), p(100, 40)), "otro", List.of(p(300, 5)));
+        var top = SimilarScorer.recommend(me, Set.of(), others, id -> tags.getOrDefault(id, List.of()), 10)
+                .games().getFirst();
+        assertThat(top.appid()).isEqualTo(100L);
+        // Stardew tiene más horas pero no se parece; Slay the Spire se parece algo, pero con 1 h pesa menos
+        assertThat(top.because()).containsExactly("Hades", "Dead Cells");
+    }
+
+    @Test
+    void sinEtiquetasNoHayExplicacion() {
+        List<Played> me = List.of(p(1, 30), p(2, 30));
+        Map<String, List<Played>> others = Map.of("vecino", List.of(p(1, 30), p(2, 30), p(100, 10)), "otro", List.of(p(300, 5)));
+        assertThat(SimilarScorer.recommend(me, Set.of(), others, id -> List.of(), 10).games().getFirst().because()).isEmpty();
     }
 
     /**

@@ -4,6 +4,7 @@ import io.github.lidtol.steambacklog.model.Game;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -23,6 +24,13 @@ public interface GameRepository extends JpaRepository<Game, Long> {
             select new io.github.lidtol.steambacklog.repository.AppTag(g.appid, t.name)
             from Game g join g.tags t where g.appid in :appids order by g.appid, index(t)""")
     List<AppTag> tagNamesOf(Collection<Long> appids);
+
+    /**
+     * De estos, los que la tienda dice que no son un juego (demo, dlc, music, tool...). Los que aún no se han pedido
+     * a la tienda (tipo null) no salen: no se sabe y se dan por juegos.
+     */
+    @Query("select g.appid from Game g where g.appid in :appids and g.appType is not null and g.appType <> 'game'")
+    Set<Long> notGames(Collection<Long> appids);
 
     /** Siguientes juegos de la cola de enriquecimiento que ya se pueden coger, por prioridad. */
     @Query("""

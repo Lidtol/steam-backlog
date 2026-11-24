@@ -6,7 +6,6 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,8 +15,8 @@ import tools.jackson.databind.json.JsonMapper;
 /** Los datos del Steam falso (src/main/resources/fake-steam) tal como los ve un recomendador, sin Spring ni BD. */
 final class FakeSteamData {
 
-    /** {@code tags}: el mismo vector que usa RecommendationService para el MMR (1/√posición, por votos). */
-    record CatalogGame(long appid, String name, long positive, Map<String, Double> tags) {}
+    /** {@code tags}: las 10 más votadas, de más a menos, como las guarda el catálogo. */
+    record CatalogGame(long appid, String name, long positive, List<String> tags) {}
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -45,10 +44,8 @@ final class FakeSteamData {
                     .limit(10)
                     .map(Map.Entry::getKey)
                     .toList();
-            Map<String, Double> vector = new HashMap<>();
-            for (int i = 0; i < tags.size(); i++) vector.putIfAbsent(tags.get(i), 1 / Math.sqrt(i + 1));
             long appid = g.path("appid").asLong();
-            out.put(appid, new CatalogGame(appid, g.path("name").asString(), g.path("positive").asLong(), vector));
+            out.put(appid, new CatalogGame(appid, g.path("name").asString(), g.path("positive").asLong(), tags));
         }
         return out;
     }

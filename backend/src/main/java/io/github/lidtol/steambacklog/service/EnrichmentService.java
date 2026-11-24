@@ -96,6 +96,24 @@ public class EnrichmentService {
                         priority.size() < PROFILE_GAMES && g.getMinutes() > 0 ? 0 : g.getMinutes() == 0 ? 1 : 2));
         Map<Long, String> names = library.stream()
                 .collect(Collectors.toMap(OwnedGame::getAppid, OwnedGame::getName, (a, b) -> a));
+        enqueue(priority, names);
+    }
+
+    /**
+     * Pone en la cola, con prioridad 1, los juegos que el colaborativo acaba de recomendar. Suelen venir de
+     * bibliotecas de amigos, que se guardan sin enriquecer: sin esto no tendrían etiquetas para explicar la
+     * recomendación («Porque se parece a...») ni se sabría si son un juego de verdad.
+     *
+     * @param names appid → nombre
+     */
+    public void enqueueSuggested(Map<Long, String> names) {
+        if (names.isEmpty()) return;
+        Map<Long, Integer> priority = new HashMap<>();
+        names.keySet().forEach(id -> priority.put(id, 1));
+        enqueue(priority, names);
+    }
+
+    private void enqueue(Map<Long, Integer> priority, Map<Long, String> names) {
         Runnable once = () -> tx.executeWithoutResult(s -> {
             Instant now = Instant.now();
             Map<Long, Game> known = games.findAllById(priority.keySet()).stream()

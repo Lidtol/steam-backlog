@@ -137,26 +137,11 @@ public final class BacklogScorer {
         return 1 / (1 + left / SHORT_HOURS);
     }
 
-    /**
-     * TF: las etiquetas vienen de más a menos votada, la i-ésima pesa 1/√(i+1).
-     * IDF: ln((N+1)/(df+1)), que vale 0 para una etiqueta presente en todos los juegos.
-     * Los vectores salen normalizados (longitud 1).
-     */
+    /** Vectores TF-IDF de las etiquetas de la biblioteca (ver {@link TfIdf}); los juegos sin etiquetas no tienen. */
     static Map<Long, Map<String, Double>> tfidf(List<Item> items) {
-        List<Item> docs = items.stream().filter(it -> it.tags() != null && !it.tags().isEmpty()).toList();
-        Map<String, Integer> df = new HashMap<>();
-        for (Item it : docs) Set.copyOf(it.tags()).forEach(t -> df.merge(t, 1, Integer::sum));
-        Map<Long, Map<String, Double>> out = new HashMap<>();
-        for (Item it : docs) {
-            Map<String, Double> v = new HashMap<>();
-            for (int i = 0; i < it.tags().size(); i++) {
-                String tag = it.tags().get(i);
-                double idf = Math.log((docs.size() + 1.0) / (df.get(tag) + 1.0));
-                if (idf > 0) v.putIfAbsent(tag, idf / Math.sqrt(i + 1));
-            }
-            out.put(it.appid(), Sparse.normalized(v));
-        }
-        return out;
+        Map<Long, List<String>> tags = new HashMap<>();
+        for (Item it : items) tags.put(it.appid(), it.tags());
+        return TfIdf.vectors(tags);
     }
 
     /**

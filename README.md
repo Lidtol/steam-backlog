@@ -27,8 +27,11 @@ Recomendación por contenido sobre tu propio backlog (`GET /api/recommendations/
 ### «¿Qué juegos me recomiendas?»
 Filtrado colaborativo basado en usuarios (`GET /api/recommendations/similar`):
 
-1. Se compara tu biblioteca con la de tus **amigos de Steam** y la de los demás perfiles cargados en la app (vector de `log(1 + horas)` por juego, coseno con penalización si hay pocos juegos en común).
-2. Con los 20 perfiles más parecidos se puntúan los juegos que **no tienes**: pesan más los vecinos muy parecidos y los juegos a los que les han echado más horas.
+1. Se compara tu biblioteca con la de tus **amigos de Steam** y la de los demás perfiles cargados en la app que han jugado **al menos 2 de tus juegos** (`app.similar.min-common-games`). Ese filtro lo hace la base de datos con un índice, así que no se cargan todas las bibliotecas en cada consulta.
+2. Cada perfil es un vector de `log(1 + horas) × IDF` por juego, con IDF = `ln(perfiles / perfiles que lo tienen)`: compartir Counter-Strike no dice nada de dos personas; compartir Hollow Knight, sí. El parecido es el coseno, con penalización si hay pocos juegos en común.
+3. Si un vecino usa la app y ha marcado un juego, **abandonado** cuenta como no jugado y **pasado** vale ×1,5.
+4. Con los 20 perfiles más parecidos se puntúan los juegos que **no tienes**: pesan más los vecinos muy parecidos y los juegos a los que les han echado más horas, y menos (otra vez el IDF) los que tiene todo el mundo. Fuera lo que la tienda dice que no es un juego (demos, DLC, bandas sonoras...).
+5. Cada recomendación dice a qué juegos tuyos se parece («Porque se parece a Hades y Dead Cells»): los dos con más `log(1 + horas) × parecido de etiquetas` (el mismo TF-IDF que el backlog).
 
 ### Duración estimada
 Steam no dice cuánto dura un juego y HowLongToBeat no tiene API pública, así que se estima con los perfiles guardados (`GET /api/durations`):
@@ -41,7 +44,7 @@ Steam no dice cuánto dura un juego y HowLongToBeat no tiene API pública, así 
 «¿Qué juegos me recomiendas?» se mide con una evaluación offline *hold-out* (`RecommenderEvaluationTest`):
 
 1. A cada perfil con al menos 5 juegos jugados se le **quitan de la biblioteca** sus juegos más jugados: el 20 %, entre 1 y 5. Son lo que sabemos seguro que le gusta. (Si solo se quitaran de los resultados, el recomendador los descartaría por «ya lo tienes» y siempre saldría 0).
-2. Se le piden 10 recomendaciones comparándolo con todos los demás perfiles.
+2. Se le piden 10 recomendaciones comparándolo con los demás perfiles (con el mismo filtro de 2 juegos en común que el servidor).
 3. **Hit@10**: ¿sale al menos uno de los ocultos? **Recall@10**: ¿qué parte de los ocultos sale? Se hace la media de todos los perfiles.
 4. Se compara con un baseline **«más populares»**: los juegos que tienen más perfiles, quitando los tuyos. Si el recomendador no le gana, no aporta nada.
 
@@ -49,25 +52,38 @@ Todo es determinista: el recomendador no usa azar y los perfiles generados salen
 
 | Conjunto | Perfiles evaluados | Recomendador | Hit@10 | Recall@10 |
 |---|---:|---|---:|---:|
-| Steam falso (perfiles a mano) | 6 | SimilarScorer | 0,667 | 0,417 |
+| Steam falso (perfiles a mano) | 6 | SimilarScorer | 0,667 | **0,500** |
 | | | Más populares | 0,667 | 0,472 |
-| Perfiles a mano, con 60 generados como vecinos | 6 | SimilarScorer | **1,000** | **0,778** |
+| Perfiles a mano, con 60 generados como vecinos | 6 | SimilarScorer | **1,000** | **0,833** |
 | | | Más populares | 0,667 | 0,389 |
-| Perfiles a mano + 60 generados | 59 | SimilarScorer | **0,915** | **0,879** |
+| Perfiles a mano + 60 generados | 59 | SimilarScorer | **0,932** | **0,893** |
 | | | Más populares | 0,441 | 0,291 |
 
 Cómo leerlo:
 
-- Con solo los 6 perfiles a mano, cada perfil tiene 5 vecinos: **empata** con el baseline en Hit y pierde un poco en Recall. Con tan pocos, cada perfil mueve la cifra un 17 %, así que no demuestra nada ni a favor ni en contra.
+- Con solo los 6 perfiles a mano, cada perfil tiene 5 vecinos: **empata** con el baseline en Hit y gana por poco en Recall. Con tan pocos, cada perfil mueve la cifra un 17 %, así que no demuestra nada ni a favor ni en contra.
 - Los **perfiles generados** (`TasteProfiles`) parten de 6 grupos de gustos (roguelikes, souls, cozy, coop, metroidvania y RPG). Cada perfil juega muchas horas a la mayoría de los juegos de su grupo y además tiene ruido: a veces un segundo gusto, tres superventas que tiene casi todo el mundo (más probables cuantas más reseñas tienen) y un par de juegos comprados sin abrir. Unos 7 perfiles generados juegan menos de 5 juegos y no se evalúan.
 - La fila del medio es la más honesta: los juegos ocultos los eligió una persona, no el generador, y los generados solo sirven de vecinos.
 
 Limitaciones:
 
 - **El dataset es pequeño y sintético.** 57 juegos en el catálogo y 66 perfiles: en Steam de verdad hay decenas de miles de juegos y una cola larga que aquí no existe.
-- **Los perfiles generados favorecen al recomendador.** Dan por hecho que la gente se agrupa por gustos, que es justo lo que aprovecha el filtrado colaborativo. El ruido lo suaviza, pero la diferencia de la última fila (0,88 frente a 0,29) es más un techo que una promesa.
+- **Los perfiles generados favorecen al recomendador.** Dan por hecho que la gente se agrupa por gustos, que es justo lo que aprovecha el filtrado colaborativo. El ruido lo suaviza, pero la diferencia de la última fila (0,89 frente a 0,29) es más un techo que una promesa.
 - Ocultar los más jugados mide si el recomendador encuentra **lo que más te gusta**, no si descubre algo nuevo o variado (el MMR, que varía la lista, aquí puede restar).
 - No se evalúan los juegos abandonados ni las etiquetas: el evaluador solo ve horas.
+
+Qué aportó cada cambio del colaborativo (P1-4), medido así (Hit@10 / Recall@10):
+
+| Cambio | A mano | A mano con vecinos generados | Todos |
+|---|---:|---:|---:|
+| Antes | 0,667 / 0,417 | 1,000 / 0,778 | 0,915 / 0,879 |
+| IDF solo en la puntuación | 0,667 / 0,417 | 1,000 / 0,833 | 0,915 / 0,867 |
+| IDF solo en el parecido | 0,667 / 0,500 | 1,000 / 0,833 | 0,915 / 0,884 |
+| **IDF en los dos** (el elegido) | 0,667 / 0,500 | 1,000 / 0,833 | 0,932 / 0,884 |
+| + solo juegos (`type=game`) y estados de los vecinos | igual | igual | igual |
+| + filtro de 2 juegos en común | 0,667 / 0,500 | 1,000 / 0,833 | 0,932 / **0,893** |
+
+Los dos cambios que quedan «igual» no se pueden medir aquí (el catálogo falso solo tiene juegos y el evaluador no ve estados); se prueban en `ScorerTests` y `RecommendationTests`. Con un filtro de 3 juegos en común baja a 0,881 / 0,828 y con 4, a 0,712 / 0,638: deja fuera vecinos buenos.
 
 ## API y seguridad
 
