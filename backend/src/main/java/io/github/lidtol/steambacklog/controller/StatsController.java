@@ -1,7 +1,6 @@
 package io.github.lidtol.steambacklog.controller;
 
 import io.github.lidtol.steambacklog.config.OpenApiConfig;
-import io.github.lidtol.steambacklog.dto.CountsBody;
 import io.github.lidtol.steambacklog.dto.StatsResponse;
 import io.github.lidtol.steambacklog.service.StatsService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -12,7 +11,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -36,10 +34,10 @@ public class StatsController {
     }
 
     @PutMapping("/today")
-    @Operation(summary = "Guarda la foto de hoy", description = "Juegos en cada estado. Si ya había una de hoy, se sustituye.")
-    public ResponseEntity<Void> saveToday(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
-                                          @RequestBody CountsBody body) {
-        stats.saveToday(steamid, body.counts());
+    @Operation(summary = "Guarda la foto de hoy",
+            description = "Cuenta los juegos de tu biblioteca guardada en cada estado. Si ya había una de hoy, se sustituye.")
+    public ResponseEntity<Void> saveToday(@Parameter(hidden = true) @AuthenticationPrincipal String steamid) {
+        stats.saveToday(steamid);
         return ResponseEntity.noContent().build();
     }
 }

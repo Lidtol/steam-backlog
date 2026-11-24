@@ -194,8 +194,7 @@ button:disabled {
 
 /* ─── MENSAJES ─── */
 
-#msg,
-#progress {
+#msg {
   color: var(--muted);
   margin: 0.6rem 0 0;
   font-size: 0.9rem;
@@ -404,10 +403,6 @@ button:disabled {
 .actions button {
   font-size: 0.9rem;
   padding: 0.5rem 0.9rem;
-}
-
-.actions #progress {
-  margin: 0;
 }
 
 /* Enriquecimiento en segundo plano: discreta, sin robar protagonismo a la biblioteca. */

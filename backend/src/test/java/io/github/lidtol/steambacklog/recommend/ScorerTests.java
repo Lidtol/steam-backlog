@@ -8,6 +8,7 @@ import io.github.lidtol.steambacklog.recommend.BacklogScorer.Item;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer.Scored;
 import io.github.lidtol.steambacklog.recommend.SimilarScorer.Played;
 import io.github.lidtol.steambacklog.steam.SteamSource.Reviews;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -15,6 +16,8 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Los algoritmos de recomendación, sin base de datos ni Steam. */
 class ScorerTests {
@@ -190,5 +193,28 @@ class ScorerTests {
         Map<String, List<Played>> others = Map.of("fanDel1", List.of(p(1, 100), p(100, 50)));
         assertThat(SimilarScorer.recommend(me, Set.of(), others, id -> Map.of(), 10).games()).isNotEmpty();
         assertThat(SimilarScorer.recommend(me, Set.of(1L), others, id -> Map.of(), 10).games()).isEmpty();
+    }
+
+    /**
+     * Los casos de test-data/status-cases.json, los mismos que prueba backlog.spec.ts en el frontend: así el estado que
+     * decide el servidor y el que se ve en la pantalla no pueden separarse sin que falle uno de los dos.
+     */
+    @Test
+    void elEstadoSaleIgualQueEnElFrontend() {
+        JsonNode cases = JsonMapper.builder().build()
+                .readTree(Path.of("../test-data/status-cases.json").toFile()).path("cases");
+        assertThat(cases.size()).isGreaterThan(5);
+        for (JsonNode c : cases) {
+            String manual = c.path("manual").isNull() ? null : c.path("manual").asString();
+            long minutes = c.path("minutes").asLong();
+            Integer unlocked = c.path("unlocked").isNull() ? null : c.path("unlocked").asInt();
+            Integer total = c.path("total").isNull() ? null : c.path("total").asInt();
+            boolean endless = c.path("endless").asBoolean(), dismissed = c.path("dismissed").asBoolean();
+            String name = c.path("name").asString();
+            assertThat(StatusResolver.resolve(null, minutes, unlocked, total, endless, dismissed))
+                    .as(name + " (sin estado manual)").isEqualTo(c.path("auto").asString());
+            assertThat(StatusResolver.resolve(manual, minutes, unlocked, total, endless, dismissed))
+                    .as(name).isEqualTo(c.path("expected").asString());
+        }
     }
 }

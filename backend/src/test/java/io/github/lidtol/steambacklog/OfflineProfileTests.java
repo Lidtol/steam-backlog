@@ -34,12 +34,12 @@ class OfflineProfileTests {
 
     @Test
     void devuelveLaBibliotecaYRechazaPerfilesPrivados() {
-        List<Game> games = api.games(MEOW);
+        List<Game> games = api.games(MEOW, MEOW);
         assertThat(games).hasSize(18).anyMatch(g -> g.name().equals("Hades") && g.minutes() == 7200);
         // última partida inventada: los jugados tienen fecha (como mucho de hace dos años) y los no jugados, 0
         long twoYearsAgo = java.time.Instant.now().minus(java.time.Duration.ofDays(731)).getEpochSecond();
         assertThat(games).allMatch(g -> g.minutes() == 0 ? g.lastPlayed() == 0 : g.lastPlayed() > twoYearsAgo);
-        assertThatThrownBy(() -> api.games("76561198000000004"))
+        assertThatThrownBy(() -> api.games("76561198000000004", "76561198000000004"))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(403));
     }
 
@@ -56,7 +56,7 @@ class OfflineProfileTests {
         assertThat(api.storeInfo("730").endless()).isTrue(); // Counter-Strike 2
         assertThat(api.storeInfo("413150").endless()).isFalse(); // Stardew Valley, aunque sea multijugador
         assertThat(api.storeInfo("1").known()).isFalse();
-        assertThat(api.games(COOP)).anyMatch(g -> g.appid() == 730);
+        assertThat(api.games(COOP, COOP)).anyMatch(g -> g.appid() == 730);
     }
 
     @Test

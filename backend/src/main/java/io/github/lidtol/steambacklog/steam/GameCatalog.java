@@ -80,10 +80,12 @@ public class GameCatalog {
         return out;
     }
 
-    /** Guarda la ficha de la tienda: si tiene final y, si se conocen, nombre, imagen y tipo. */
-    public void saveStore(long appid, StoreInfo info, String name, String headerImage, String appType) {
+    /** Guarda la ficha de la tienda: si tiene final y, si se conocen, nombre, imagen, tipo y número de logros. */
+    public void saveStore(long appid, StoreInfo info, String name, String headerImage, String appType,
+                          Integer achievements) {
         update(appid, g -> {
             g.describe(name, headerImage, appType);
+            g.setAchievementsTotal(achievements);
             if (info.known()) g.setStore(Game.STORE_FOUND, info.reason() == null ? "" : info.reason());
             else g.setStore(Game.STORE_MISSING, null);
         });

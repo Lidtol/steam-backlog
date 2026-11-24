@@ -39,6 +39,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li>Si Steam limita (429), el proceso se detiene lo que diga Steam y el juego vuelve a la cola sin contarlo como
  *       fallo. Cualquier otro error cuenta como intento; a los {@value #MAX_ATTEMPTS} se marca como fallido y se
  *       vuelve a probar al cabo de un día, la próxima vez que se cargue la biblioteca.</li>
+ *   <li>Después de los juegos, en la misma pasada, los logros de cada usuario ({@link AchievementService}). Van por la
+ *       Web API de Steam y no por la tienda, así que no esperan a la pausa por 429 de la tienda.</li>
  * </ul>
  */
 @Service
@@ -67,14 +69,17 @@ public class EnrichmentService {
     private final GameRepository games;
     private final OwnedGameRepository owned;
     private final TransactionTemplate tx;
+    private final AchievementService achievements;
     /** Hasta cuándo no se pide nada a la tienda porque Steam ha respondido 429. */
     private volatile Instant pausedUntil = Instant.MIN;
 
-    EnrichmentService(SteamSource steam, GameRepository games, OwnedGameRepository owned, TransactionTemplate tx) {
+    EnrichmentService(SteamSource steam, GameRepository games, OwnedGameRepository owned, TransactionTemplate tx,
+                      AchievementService achievements) {
         this.steam = steam;
         this.games = games;
         this.owned = owned;
         this.tx = tx;
+        this.achievements = achievements;
     }
 
     /**
@@ -136,7 +141,8 @@ public class EnrichmentService {
         return new EnrichmentDto(
                 by.getOrDefault(Game.ENRICH_PENDING, 0L) + by.getOrDefault(null, 0L),
                 by.getOrDefault(Game.ENRICH_DONE, 0L),
-                by.getOrDefault(Game.ENRICH_FAILED, 0L));
+                by.getOrDefault(Game.ENRICH_FAILED, 0L),
+                achievements.pending(steamid));
     }
 
     private Map<String, Long> count(String steamid) {
@@ -147,15 +153,18 @@ public class EnrichmentService {
 
     /**
      * Una pasada del proceso: coge juegos de la cola de uno en uno hasta que no quedan, se llega a {@value #BATCH} o
-     * Steam pide que paremos. Spring no la vuelve a lanzar hasta que acaba (fixedDelay cuenta desde el final).
+     * Steam pide que paremos; después, hasta {@value #BATCH} consultas de logros. Spring no la vuelve a lanzar hasta que acaba (fixedDelay cuenta desde el final).
      */
     @Scheduled(initialDelayString = "${app.enrichment.initial-delay-ms:2000}",
             fixedDelayString = "${app.enrichment.delay-ms:2000}")
     public void work() {
         for (int i = 0; i < BATCH && Instant.now().isAfter(pausedUntil); i++) {
             Optional<Long> next = reserveNext();
-            if (next.isEmpty()) return;
+            if (next.isEmpty()) break;
             process(next.get());
+        }
+        for (int i = 0; i < BATCH; i++) {
+            if (!achievements.checkNext()) return;
         }
     }
 

@@ -60,6 +60,9 @@ public class Game {
 
     private Long reviewsNegative;
 
+    /** Logros que tiene el juego según la tienda (V8); null si aún no se sabe. */
+    private Integer achievementsTotal;
+
     /**
      * Etiquetas de más a menos votada. La posición se guarda en game_tag.sort_order (@OrderColumn), así el orden
      * de la tienda sobrevive a la base de datos.
@@ -131,6 +134,10 @@ public class Game {
 
     public Long getReviewsNegative() {
         return reviewsNegative;
+    }
+
+    public Integer getAchievementsTotal() {
+        return achievementsTotal;
     }
 
     public List<Tag> getTags() {
@@ -210,6 +217,12 @@ public class Game {
     public void setStore(String storeState, String endlessReason) {
         this.storeState = storeState;
         this.endlessReason = endlessReason;
+        touch();
+    }
+
+    /** Los null no borran lo que ya se supiera. */
+    public void setAchievementsTotal(Integer total) {
+        if (total != null) achievementsTotal = total;
         touch();
     }
 

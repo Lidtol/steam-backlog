@@ -67,6 +67,7 @@ describe('Review', () => {
     expect(req.request.body).toEqual({ status: '' });
     req.flush({});
     expect(review.current().appid).toBe(3);
+    http.match((r) => r.url === '/api/games/status'); // el estado que deduce el servidor no hace falta aquí
     http.verify();
   });
 });

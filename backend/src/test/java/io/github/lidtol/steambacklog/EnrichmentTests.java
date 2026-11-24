@@ -63,7 +63,7 @@ class EnrichmentTests {
         jdbc.update("delete from game where appid in (:ids)", Map.of("ids", appids));
         assertThat(appids).allMatch(id -> steam.knownTags(String.valueOf(id)).isEmpty());
 
-        api.games(SOULS); // solo cargar la biblioteca, como hace el navegador
+        api.games(SOULS, SOULS); // solo cargar la biblioteca, como hace el navegador
 
         EnrichmentWait.untilDone(enrichment, SOULS);
         assertThat(enrichment.progress(SOULS).done()).isEqualTo(appids.size());
@@ -75,7 +75,7 @@ class EnrichmentTests {
 
     @Test
     void elProgresoYLasEtiquetasSonDeLaBibliotecaDeLaSesion() throws Exception {
-        api.games(COOP);
+        api.games(COOP, COOP);
         EnrichmentWait.untilDone(enrichment, COOP);
 
         mvc.perform(get("/api/library/enrichment").with(authentication(as(COOP))))

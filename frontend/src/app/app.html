@@ -128,10 +128,6 @@
           </button>
           <button type="button" (click)="stats.open()">Estadísticas</button>
         }
-        <button type="button" [disabled]="checking()" (click)="checkAchievements()">
-          Comprobar logros
-        </button>
-        <span id="progress" role="status">{{ progress() }}</span>
       </div>
       @if (enriching(); as e) {
         <div class="enrichment" role="status">
@@ -205,7 +201,7 @@
               </td>
               <td data-label="Logros">
                 @if (row.ach) {
-                  {{ row.ach.total ? row.ach.achieved + '/' + row.ach.total : '—' }}
+                  {{ row.ach.total ? row.ach.unlocked + '/' + row.ach.total : '—' }}
                 }
               </td>
               <td class="status" [style.--status]="'var(--' + row.status + ')'">

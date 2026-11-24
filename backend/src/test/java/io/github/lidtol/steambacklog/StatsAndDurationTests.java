@@ -7,7 +7,6 @@ import io.github.lidtol.steambacklog.controller.DurationController;
 import io.github.lidtol.steambacklog.controller.StateController;
 import io.github.lidtol.steambacklog.controller.StatsController;
 import io.github.lidtol.steambacklog.controller.SteamController;
-import io.github.lidtol.steambacklog.dto.CountsBody;
 import io.github.lidtol.steambacklog.dto.DurationDto;
 import io.github.lidtol.steambacklog.dto.StatsResponse;
 import io.github.lidtol.steambacklog.dto.StatusBody;
@@ -48,10 +47,11 @@ class StatsAndDurationTests {
 
     @Test
     void guardaUnaFotoAlDiaYCalculaEstadisticas() {
-        api.games(MEOW); // 18 juegos
+        api.games(MEOW, MEOW); // 18 juegos
         EnrichmentWait.untilDone(enrichment, MEOW); // las horas por etiqueta necesitan las etiquetas
-        stats.saveToday(MEOW, new CountsBody(Map.of("pasado", 3, "pendiente", 10, "sin_tocar", 5)));
-        stats.saveToday(MEOW, new CountsBody(Map.of("pasado", 4, "pendiente", 9, "sin_tocar", 5))); // la sustituye
+        stats.saveToday(MEOW);
+        state.setStatus(MEOW, String.valueOf(UNPACKING), new StatusBody("abandonado"));
+        stats.saveToday(MEOW); // la sustituye
 
         StatsResponse s = stats.stats(MEOW);
         assertThat(s.totals().games()).isEqualTo(18);
@@ -59,7 +59,10 @@ class StatsAndDurationTests {
         assertThat(s.history()).hasSize(1);
         StatsResponse.Day today = s.history().getFirst();
         assertThat(today.date()).isEqualTo(LocalDate.now());
-        assertThat(today.counts()).containsEntry("pasado", 4).containsEntry("jugando", 0);
+        // los números los cuenta el servidor con la biblioteca guardada
+        assertThat(today.counts().values().stream().mapToInt(Integer::intValue).sum()).isEqualTo(18);
+        assertThat(today.counts().get("abandonado")).isPositive();
+        assertThat(today.counts().get("pasado")).isPositive(); // Hades y Stardew, por logros
         assertThat(today.hours()).isEqualTo(s.totals().hours());
 
         assertThat(s.hoursByTag()).isNotEmpty().noneMatch(t -> t.tag().equals("Indie"));
@@ -69,19 +72,14 @@ class StatsAndDurationTests {
     }
 
     @Test
-    void rechazaFotosQueNoCuadran() {
-        api.games(MEOW);
-        assertThatThrownBy(() -> stats.saveToday(MEOW, new CountsBody(Map.of("pasado", 500))))
+    void sinBibliotecaGuardadaNoHayFoto() {
+        assertThatThrownBy(() -> stats.saveToday("76561198000000098"))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(409));
-        assertThatThrownBy(() -> stats.saveToday(MEOW, new CountsBody(Map.of("regular", 1))))
-                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(400));
-        assertThatThrownBy(() -> stats.saveToday(MEOW, new CountsBody(Map.of("pasado", -1))))
-                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(400));
     }
 
     @Test
     void estimaLaDuracionConLosDemasPerfiles() {
-        for (String id : new String[] {MEOW, PIXEL, COZY, METROID}) api.games(id);
+        for (String id : new String[] {MEOW, PIXEL, COZY, METROID}) api.games(id, id);
 
         Map<Long, DurationDto> before = durations.durations(MEOW);
         // Hades: nadie lo ha marcado como pasado → mediana de quien lo ha jugado (120, 140 y 20 h)

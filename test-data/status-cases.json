@@ -1,0 +1,148 @@
+{
+  "_comment": "Casos del estado de un juego. Los leen StatusResolverTests (JUnit) y backlog.spec.ts (Vitest), así los dos lados se prueban contra la misma tabla. auto: lo que decide el servidor sin estado manual (lo que devuelve /api/games/status). expected: lo que se ve con el estado manual del usuario. unlocked/total a null: logros aún no consultados.",
+  "cases": [
+    {
+      "name": "0 h y sin logros consultados",
+      "manual": null,
+      "minutes": 0,
+      "unlocked": null,
+      "total": null,
+      "endless": false,
+      "dismissed": false,
+      "auto": "sin_tocar",
+      "expected": "sin_tocar"
+    },
+    {
+      "name": "con horas y sin logros consultados",
+      "manual": null,
+      "minutes": 300,
+      "unlocked": null,
+      "total": null,
+      "endless": false,
+      "dismissed": false,
+      "auto": "pendiente",
+      "expected": "pendiente"
+    },
+    {
+      "name": "100 % de logros",
+      "manual": null,
+      "minutes": 7200,
+      "unlocked": 35,
+      "total": 35,
+      "endless": false,
+      "dismissed": false,
+      "auto": "pasado",
+      "expected": "pasado"
+    },
+    {
+      "name": "100 % de logros con 0 h",
+      "manual": null,
+      "minutes": 0,
+      "unlocked": 5,
+      "total": 5,
+      "endless": false,
+      "dismissed": false,
+      "auto": "pasado",
+      "expected": "pasado"
+    },
+    {
+      "name": "logros a medias",
+      "manual": null,
+      "minutes": 3600,
+      "unlocked": 14,
+      "total": 23,
+      "endless": false,
+      "dismissed": false,
+      "auto": "pendiente",
+      "expected": "pendiente"
+    },
+    {
+      "name": "juego sin logros (0/0)",
+      "manual": null,
+      "minutes": 600,
+      "unlocked": 0,
+      "total": 0,
+      "endless": false,
+      "dismissed": false,
+      "auto": "pendiente",
+      "expected": "pendiente"
+    },
+    {
+      "name": "100 % de logros pero sin final",
+      "manual": null,
+      "minutes": 9000,
+      "unlocked": 20,
+      "total": 20,
+      "endless": true,
+      "dismissed": false,
+      "auto": "pendiente",
+      "expected": "pendiente"
+    },
+    {
+      "name": "100 % de logros, sin final descartado",
+      "manual": null,
+      "minutes": 9000,
+      "unlocked": 20,
+      "total": 20,
+      "endless": true,
+      "dismissed": true,
+      "auto": "pasado",
+      "expected": "pasado"
+    },
+    {
+      "name": "sin final y sin horas",
+      "manual": null,
+      "minutes": 0,
+      "unlocked": null,
+      "total": null,
+      "endless": true,
+      "dismissed": false,
+      "auto": "sin_tocar",
+      "expected": "sin_tocar"
+    },
+    {
+      "name": "pasado manual con 0 h",
+      "manual": "pasado",
+      "minutes": 0,
+      "unlocked": null,
+      "total": null,
+      "endless": false,
+      "dismissed": false,
+      "auto": "sin_tocar",
+      "expected": "pasado"
+    },
+    {
+      "name": "abandonado manual con 100 % de logros",
+      "manual": "abandonado",
+      "minutes": 7200,
+      "unlocked": 35,
+      "total": 35,
+      "endless": false,
+      "dismissed": false,
+      "auto": "pasado",
+      "expected": "abandonado"
+    },
+    {
+      "name": "sin final manual",
+      "manual": "sin_final",
+      "minutes": 5000,
+      "unlocked": 3,
+      "total": 40,
+      "endless": true,
+      "dismissed": false,
+      "auto": "pendiente",
+      "expected": "sin_final"
+    },
+    {
+      "name": "jugando manual",
+      "manual": "jugando",
+      "minutes": 120,
+      "unlocked": 1,
+      "total": 30,
+      "endless": false,
+      "dismissed": false,
+      "auto": "pendiente",
+      "expected": "jugando"
+    }
+  ]
+}

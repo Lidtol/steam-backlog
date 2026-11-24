@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import io.github.lidtol.steambacklog.service.EnrichmentService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -44,6 +45,9 @@ class MySqlIntegrationTests {
     private static final String METROID = "76561198000000008";
 
     @Autowired
+    EnrichmentService enrichment;
+
+    @Autowired
     MockMvc mvc;
 
     @Autowired
@@ -57,15 +61,16 @@ class MySqlIntegrationTests {
     void lasMigracionesSeAplicanEnMySql() {
         List<String> versions = jdbc.queryForList(
                 "select version from flyway_schema_history where success = 1 order by installed_rank", String.class);
-        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8");
         assertThat(jdbc.queryForObject("select database()", String.class)).isEqualTo(MYSQL.getDatabaseName());
 
-        // V5: las cuatro tablas con datos de un perfil apuntan a profile y se borran con él
+        // V5 y V8: las tablas con datos de un perfil apuntan a profile y se borran con él
         List<String> fks = jdbc.queryForList("""
                 select table_name from information_schema.referential_constraints
                 where constraint_schema = database() and referenced_table_name = 'profile' and delete_rule = 'CASCADE'
                 order by table_name""", String.class);
-        assertThat(fks).containsExactly("duel", "game_status", "library_snapshot", "owned_game");
+        assertThat(fks).containsExactly("achievement_progress", "duel", "endless_dismissed", "game_status",
+                "library_snapshot", "owned_game");
 
         // V7: la cola del enriquecimiento vive en la tabla game
         List<String> columns = jdbc.queryForList("""
@@ -101,8 +106,9 @@ class MySqlIntegrationTests {
         }
         assertThat(jdbc.queryForObject("select count(*) from duel where steamid = ?", Integer.class, MEOW)).isEqualTo(1);
 
-        mvc.perform(put("/api/stats/today").with(authentication(as(MEOW))).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"counts\":{\"pasado\":2,\"pendiente\":16}}"))
+        // la foto la cuenta el servidor: Hades y Stardew Valley salen pasados por sus logros (V8)
+        EnrichmentWait.untilDone(enrichment, MEOW);
+        mvc.perform(put("/api/stats/today").with(authentication(as(MEOW))).with(csrf()))
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/stats").with(authentication(as(MEOW))))
                 .andExpect(status().isOk())

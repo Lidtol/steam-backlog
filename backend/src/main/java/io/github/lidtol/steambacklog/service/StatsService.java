@@ -6,7 +6,6 @@ import io.github.lidtol.steambacklog.dto.StatsResponse.TagHours;
 import io.github.lidtol.steambacklog.dto.StatsResponse.Totals;
 import io.github.lidtol.steambacklog.dto.StatsResponse.YearCount;
 import io.github.lidtol.steambacklog.exception.ApiException;
-import io.github.lidtol.steambacklog.model.GameStatus;
 import io.github.lidtol.steambacklog.model.LibrarySnapshot;
 import io.github.lidtol.steambacklog.model.OwnedGame;
 import io.github.lidtol.steambacklog.repository.LibrarySnapshotRepository;
@@ -42,41 +41,37 @@ public class StatsService {
     private final OwnedGameRepository owned;
     private final ProfileRepository profiles;
     private final SteamSource steam;
+    private final StatusService statuses;
     private final Clock clock;
 
     @Autowired
     StatsService(LibrarySnapshotRepository snapshots, OwnedGameRepository owned, ProfileRepository profiles,
-                 SteamSource steam) {
-        this(snapshots, owned, profiles, steam, Clock.systemDefaultZone());
+                 SteamSource steam, StatusService statuses) {
+        this(snapshots, owned, profiles, steam, statuses, Clock.systemDefaultZone());
     }
 
     StatsService(LibrarySnapshotRepository snapshots, OwnedGameRepository owned, ProfileRepository profiles,
-                 SteamSource steam, Clock clock) {
+                 SteamSource steam, StatusService statuses, Clock clock) {
         this.snapshots = snapshots;
         this.owned = owned;
         this.profiles = profiles;
         this.steam = steam;
+        this.statuses = statuses;
         this.clock = clock;
     }
 
     /**
-     * Guarda la foto de hoy. Los números por estado los manda el frontend, que es quien deduce "pasado" a partir
-     * de los logros; las horas se calculan aquí con la biblioteca guardada.
+     * Guarda la foto de hoy: juegos por estado y horas, todo calculado aquí con la biblioteca guardada. Antes los
+     * números los mandaba el frontend, que era quien sabía de logros; ahora el estado lo decide el servidor y la foto
+     * no depende de lo que diga el navegador.
      */
     @Transactional
-    public void saveToday(String steamid, Map<String, Integer> counts) {
-        if (counts == null || counts.isEmpty()) throw new ApiException(400, "Faltan los juegos por estado.");
+    public void saveToday(String steamid) {
+        List<OwnedGame> library = owned.findBySteamid(steamid);
+        if (library.isEmpty()) throw new ApiException(409, "No hay ninguna biblioteca guardada. Vuelve a cargarla.");
+        Map<String, Integer> counts = new HashMap<>();
+        statuses.statuses(steamid, library).values().forEach(s -> counts.merge(s, 1, Integer::sum));
         LibraryTotals totals = owned.totals(steamid);
-        long sum = 0;
-        for (var e : counts.entrySet()) {
-            if (!GameStatus.VALUES.contains(e.getKey())) throw new ApiException(400, "Estado no válido: " + e.getKey());
-            if (e.getValue() == null || e.getValue() < 0) throw new ApiException(400, "Número de juegos no válido.");
-            sum += e.getValue();
-        }
-        if (sum > totals.games()) {
-            throw new ApiException(409, "Hay más juegos en la foto (" + sum + ") que en tu biblioteca guardada ("
-                    + totals.games() + "). Vuelve a cargarla.");
-        }
         profiles.ensure(steamid);
         LocalDate today = LocalDate.now(clock);
         LibrarySnapshot snap = snapshots.findBySteamidAndTakenOn(steamid, today)

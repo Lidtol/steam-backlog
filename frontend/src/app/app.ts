@@ -34,8 +34,6 @@ export class App {
   });
   protected readonly search = signal('');
   protected readonly filter = signal<Status | ''>('');
-  protected readonly progress = signal('');
-  protected readonly checking = signal(false);
 
   /** Progreso del enriquecimiento para la barra: solo mientras quedan juegos pendientes. */
   protected readonly enriching = computed(() => {
@@ -115,7 +113,7 @@ export class App {
         const hint = this.backlog.endless(g.appid);
         return {
           game: g,
-          ach: this.backlog.saved.ach[g.appid],
+          ach: this.backlog.achievements(g.appid),
           status: this.backlog.statusOf(g),
           suggestion: !this.backlog.saved.status[g.appid] ? hint : null,
           stale: this.backlog.isStale(g),
@@ -140,12 +138,6 @@ export class App {
 
   protected setStatus(g: Game, status: string) {
     this.backlog.setStatus(g.appid, status as Status);
-  }
-
-  protected async checkAchievements() {
-    this.checking.set(true);
-    await this.backlog.checkAchievements((m) => this.progress.set(m));
-    this.checking.set(false);
   }
 
   protected clearFilters() {

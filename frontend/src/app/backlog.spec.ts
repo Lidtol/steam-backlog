@@ -1,7 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Backlog, ago } from './backlog';
+import statusCases from '../../../test-data/status-cases.json';
+import { Backlog, STATUSES, Status, ago } from './backlog';
 
 const flush = () => new Promise((r) => setTimeout(r));
 
@@ -17,8 +18,9 @@ describe('Backlog', () => {
   });
 
   afterEach(() => {
-    // Con tu biblioteca cargada se consulta el enriquecimiento: los tests que no van de eso lo dejan sin responder
-    http.match((r) => r.url.startsWith('/api/library/'));
+    // Con una biblioteca cargada se consultan su estado y el enriquecimiento: los tests que no van de eso lo dejan
+    // sin responder
+    http.match((r) => r.url.startsWith('/api/library/') || r.url === '/api/games/status');
     http.verify();
     localStorage.clear();
   });
@@ -62,7 +64,11 @@ describe('Backlog', () => {
     expect(backlog.editable()).toBe(true);
     const req = http.expectOne('/api/state');
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ status: { 1: 'pasado' }, duels: { '1|2': 2 } });
+    expect(req.request.body).toEqual({
+      status: { 1: 'pasado' },
+      duels: { '1|2': 2 },
+      dismissed: [],
+    });
     // el servidor ya tenía otro estado para el juego 1 y gana; además trae uno del juego 2
     req.flush({ status: { 1: 'abandonado', 2: 'jugando' }, duels: { '1|2': 2 } });
     await flush();
@@ -109,7 +115,7 @@ describe('Backlog', () => {
     expect(backlog.statusOf(games[1])).toBe('pendiente');
   });
 
-  it('guarda la foto de hoy con los juegos por estado', async () => {
+  it('pide al servidor la foto de hoy: los números los cuenta él', async () => {
     cached({ status: { 2: 'pasado' } });
     const backlog = TestBed.inject(Backlog);
     await session('123');
@@ -118,9 +124,85 @@ describe('Backlog', () => {
     const snapshot = backlog.saveSnapshot();
     const put = http.expectOne('/api/stats/today');
     expect(put.request.method).toBe('PUT');
-    expect(put.request.body.counts).toMatchObject({ pasado: 1, pendiente: 1, sin_tocar: 0 });
+    expect(put.request.body).toBeNull();
     put.flush(null);
     await snapshot;
+  });
+
+  /** Responde al estado que deduce el servidor para la biblioteca 123. */
+  async function states(games: object, pending = 0) {
+    http
+      .expectOne((r) => r.url === '/api/games/status' && r.params.get('steamid') === '123')
+      .flush({ games, pending });
+    await flush();
+  }
+
+  it('los mismos casos dan el mismo estado que en el servidor (test-data/status-cases.json)', async () => {
+    // Un juego por caso: el servidor responde lo que decide StatusResolver sin estado manual ("auto", comprobado en
+    // ScorerTests) y el navegador pone encima el estado manual. Tiene que salir el mismo "expected".
+    const list = statusCases.cases.map((c, i) => ({
+      appid: i + 1,
+      name: c.name,
+      minutes: c.minutes,
+    }));
+    localStorage.setItem(
+      'sb:last',
+      JSON.stringify({ q: 'yo', steamid: '123', games: list, at: 1 }),
+    );
+    const manual = Object.fromEntries(
+      statusCases.cases.flatMap((c, i) => (c.manual ? [[i + 1, c.manual]] : [])),
+    );
+    localStorage.setItem('sb:123', JSON.stringify({ status: manual }));
+    const backlog = TestBed.inject(Backlog);
+    await states(
+      Object.fromEntries(
+        statusCases.cases.map((c, i) => [
+          i + 1,
+          { status: c.auto, ...(c.total === null ? {} : { unlocked: c.unlocked, total: c.total }) },
+        ]),
+      ),
+    );
+    for (const [i, c] of statusCases.cases.entries()) {
+      expect(backlog.statusOf(list[i]), c.name).toBe(c.expected);
+    }
+    await session(null);
+  });
+
+  it('cuenta los pasados igual que el servidor: los suyos y, encima, los elegidos a mano', async () => {
+    cached({ status: { 1: 'pasado' } });
+    const backlog = TestBed.inject(Backlog);
+    expect(backlog.counts().pasado).toBe(1); // sin respuesta del servidor, el 2 se deduce por horas
+    await states({ 1: { status: 'pendiente' }, 2: { status: 'pasado', unlocked: 10, total: 10 } });
+    const expected = Object.fromEntries(STATUSES.map(([k]) => [k, 0])) as Record<Status, number>;
+    expected.pasado = 2;
+    expect(backlog.counts()).toEqual(expected);
+    expect(backlog.achievements(2)).toEqual({ unlocked: 10, total: 10 });
+    expect(JSON.parse(localStorage.getItem('sb:123')!).states[2].status).toBe('pasado'); // para pintar al recargar
+    await session(null);
+  });
+
+  it('sigue preguntando por los logros mientras el servidor los consulta, también en la biblioteca de otro', async () => {
+    vi.useFakeTimers();
+    try {
+      const reply = async (games: object, pending: number) => {
+        http.expectOne((r) => r.url === '/api/games/status').flush({ games, pending });
+        await vi.advanceTimersByTimeAsync(0);
+      };
+      cached({ ach: { 2: { total: 10, achieved: 10, minutes: 500 } } }); // logros de antes: ya no se usan
+      const backlog = TestBed.inject(Backlog);
+      http.expectOne('/api/auth/me').flush({ steamid: '999', name: 'Otra' }); // no es tu biblioteca
+      expect(backlog.statusOf(games[1])).toBe('pendiente');
+      await reply({ 2: { status: 'pendiente' } }, 1);
+      expect(JSON.parse(localStorage.getItem('sb:123')!).ach).toBeUndefined();
+
+      await vi.advanceTimersByTimeAsync(5000);
+      await reply({ 2: { status: 'pasado', unlocked: 10, total: 10 } }, 0);
+      expect(backlog.statusOf(games[1])).toBe('pasado');
+      await vi.advanceTimersByTimeAsync(5000);
+      http.expectNone((r) => r.url === '/api/games/status'); // ya no quedan logros por consultar
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('sugiere abandonar lo que llevas mucho sin abrir', async () => {
@@ -200,24 +282,43 @@ describe('Backlog', () => {
     http.expectNone('/api/library/catalog');
   });
 
-  it('una sugerencia de juego sin final descartada no vuelve aunque el servidor la repita', async () => {
-    cached({ ach: { 2: { total: 10, achieved: 10, minutes: 500 } } });
+  it('una sugerencia de juego sin final descartada se guarda en el servidor y no vuelve', async () => {
+    cached({});
     const backlog = TestBed.inject(Backlog);
+    await states({ 2: { status: 'pendiente', unlocked: 10, total: 10 } }); // todos los logros, pero sin final
     await session('123');
-    http.expectOne('/api/state').flush({ status: {}, duels: {} });
+    http.expectOne('/api/state').flush({ status: {}, duels: {}, dismissed: [] });
     await flush();
     const mmo = { 2: { tags: [], store: { known: true, endless: true, reason: 'MMO' } } };
     await enrichment({ pending: 0, done: 2, failed: 0 }, mmo);
     expect(backlog.endless(2)).not.toBeNull();
-    expect(backlog.statusOf(games[1])).toBe('pendiente'); // todos los logros, pero sin final: no cuenta como pasado
+    expect(backlog.statusOf(games[1])).toBe('pendiente');
 
     backlog.dismissSuggestion(2);
+    const put = http.expectOne('/api/dismissed?appid=2');
+    expect(put.request.method).toBe('PUT');
+    put.flush(null);
+    await flush();
+    await states({ 2: { status: 'pasado', unlocked: 10, total: 10 } }); // el servidor vuelve a decidir
+    expect(backlog.statusOf(games[1])).toBe('pasado');
+
     await Promise.all([
       backlog.watchEnrichment(),
       enrichment({ pending: 0, done: 2, failed: 1 }, mmo),
     ]);
-    expect(backlog.endless(2)).toBeNull();
-    expect(backlog.statusOf(games[1])).toBe('pasado');
+    expect(backlog.endless(2)).toBeNull(); // aunque el catálogo lo repita
+    http.match((r) => r.url === '/api/games/status'); // al cambiar el catálogo vuelve a preguntar: no hace falta responder
+  });
+
+  it('sube las sugerencias descartadas que solo estaban en el navegador', async () => {
+    cached({ dismissed: { 2: true } });
+    const backlog = TestBed.inject(Backlog);
+    await session('123');
+    const req = http.expectOne('/api/state');
+    expect(req.request.body.dismissed).toEqual([2]);
+    req.flush({ status: {}, duels: {}, dismissed: [2, 7] });
+    await flush();
+    expect(backlog.saved.dismissed).toEqual({ 2: true, 7: true });
   });
 
   it('ignora una caché corrupta', async () => {
