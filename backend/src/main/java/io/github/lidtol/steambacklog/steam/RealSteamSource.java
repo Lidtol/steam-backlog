@@ -16,7 +16,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Steam de verdad: Web API (con clave) y tienda (con ritmo controlado y caché en disco). */
+/** Steam de verdad: Web API (con clave) y tienda (con ritmo controlado; lo leído se guarda en {@link GameCatalog}). */
 @Component
 @Profile("!offline")
 public class RealSteamSource implements SteamSource {
@@ -29,13 +29,13 @@ public class RealSteamSource implements SteamSource {
 
     private final SteamApi steam;
     private final StoreClient storeClient;
-    private final StoreCache cache;
+    private final GameCatalog catalog;
     private final JsonMapper json;
 
-    RealSteamSource(SteamApi steam, StoreClient storeClient, StoreCache cache, JsonMapper json) {
+    RealSteamSource(SteamApi steam, StoreClient storeClient, GameCatalog catalog, JsonMapper json) {
         this.steam = steam;
         this.storeClient = storeClient;
-        this.cache = cache;
+        this.catalog = catalog;
         this.json = json;
     }
 
@@ -111,8 +111,8 @@ public class RealSteamSource implements SteamSource {
      */
     @Override
     public StoreInfo storeInfo(String appid) {
-        StoreInfo cached = cache.store.get(appid);
-        if (cached != null) return cached;
+        Optional<StoreInfo> saved = catalog.storeInfo(Long.parseLong(appid));
+        if (saved.isPresent()) return saved.get();
         var r = storeClient.get("https://store.steampowered.com/api/appdetails?appids=" + appid + "&l=english", Map.of());
         JsonNode entry;
         try {
@@ -121,15 +121,16 @@ public class RealSteamSource implements SteamSource {
             throw new ApiException(502, "Respuesta inesperada de la tienda");
         }
         StoreInfo out = new StoreInfo(false, null, null);
+        JsonNode data = entry.path("data");
         if (entry.path("success").asBoolean()) {
-            Set<Integer> cats = ids(entry.path("data").path("categories"));
-            Set<Integer> genres = ids(entry.path("data").path("genres"));
+            Set<Integer> cats = ids(data.path("categories"));
+            Set<Integer> genres = ids(data.path("genres"));
             boolean mmo = cats.contains(20) || genres.contains(29);
             boolean onlineOnly = !cats.contains(2) && (cats.contains(1) || cats.contains(36) || cats.contains(49));
             out = new StoreInfo(true, mmo || onlineOnly, mmo ? "MMO" : onlineOnly ? "solo multijugador" : "");
         }
-        cache.store.put(appid, out);
-        cache.save();
+        // La misma respuesta trae el nombre, la imagen de cabecera y el tipo: se guardan sin pedir nada más.
+        catalog.saveStore(Long.parseLong(appid), out, text(data, "name"), text(data, "header_image"), text(data, "type"));
         return out;
     }
 
@@ -139,8 +140,8 @@ public class RealSteamSource implements SteamSource {
      */
     @Override
     public List<String> tags(String appid) {
-        List<String> cached = cache.tags.get(appid);
-        if (cached != null) return cached;
+        Optional<List<String>> saved = catalog.tags(Long.parseLong(appid));
+        if (saved.isPresent()) return saved.get();
         String html = storeClient.get("https://store.steampowered.com/app/" + appid + "/?l=english",
                 Map.of("Cookie", "birthtime=631152001; lastagecheckage=1-0-1990; wants_mature_content=1")).body();
         List<String> tags = new ArrayList<>();
@@ -161,9 +162,8 @@ public class RealSteamSource implements SteamSource {
         }
         tags = List.copyOf(tags.subList(0, Math.min(10, tags.size())));
         if (!tags.isEmpty()) { // una lista vacía no se guarda: puede ser un fallo de lectura y así se podrá reintentar
-            cache.tags.put(appid, tags);
-            reviews(html).ifPresent(r -> cache.reviews.put(appid, r)); // aprovecha la misma página
-            cache.save();
+            catalog.saveTags(Long.parseLong(appid), tags);
+            reviews(html).ifPresent(r -> catalog.saveReviews(Long.parseLong(appid), r)); // aprovecha la misma página
         }
         return tags;
     }
@@ -196,18 +196,24 @@ public class RealSteamSource implements SteamSource {
 
     @Override
     public Optional<List<String>> knownTags(String appid) {
-        return Optional.ofNullable(cache.tags.get(appid));
+        return catalog.tags(Long.parseLong(appid));
     }
 
     @Override
     public Optional<Reviews> knownReviews(String appid) {
-        return Optional.ofNullable(cache.reviews.get(appid));
+        return catalog.reviews(Long.parseLong(appid));
     }
 
     private static Set<Integer> ids(JsonNode list) {
         Set<Integer> out = new HashSet<>();
         for (JsonNode n : list) out.add(n.path("id").asInt());
         return out;
+    }
+
+    /** Texto de un campo, o null si no viene (para no borrar lo que ya se supiera). */
+    private static String text(JsonNode node, String field) {
+        String s = node.path(field).asString("");
+        return s.isBlank() ? null : s;
     }
 
     private static String decode(String s) {

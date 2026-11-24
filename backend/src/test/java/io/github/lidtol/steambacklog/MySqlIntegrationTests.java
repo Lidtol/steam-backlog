@@ -57,7 +57,7 @@ class MySqlIntegrationTests {
     void lasMigracionesSeAplicanEnMySql() {
         List<String> versions = jdbc.queryForList(
                 "select version from flyway_schema_history where success = 1 order by installed_rank", String.class);
-        assertThat(versions).containsExactly("1", "2", "3", "4", "5");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6");
         assertThat(jdbc.queryForObject("select database()", String.class)).isEqualTo(MYSQL.getDatabaseName());
 
         // V5: las cuatro tablas con datos de un perfil apuntan a profile y se borran con él

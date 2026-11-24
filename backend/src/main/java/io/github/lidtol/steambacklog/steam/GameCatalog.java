@@ -1,0 +1,117 @@
+package io.github.lidtol.steambacklog.steam;
+
+import io.github.lidtol.steambacklog.model.Game;
+import io.github.lidtol.steambacklog.model.Tag;
+import io.github.lidtol.steambacklog.repository.GameRepository;
+import io.github.lidtol.steambacklog.repository.TagRepository;
+import io.github.lidtol.steambacklog.steam.SteamSource.Reviews;
+import io.github.lidtol.steambacklog.steam.SteamSource.StoreInfo;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Lo que se sabe de la tienda de Steam, guardado en la base de datos (tablas game, tag y game_tag de V6). Lo usan
+ * las dos implementaciones de {@link SteamSource}: la real guarda aquí lo que lee de la tienda y la falsa vuelca
+ * aquí su catálogo al arrancar. Sustituye a cache.json: sobrevive a los reinicios y lo comparten todas las
+ * instancias del servidor.
+ */
+@Service
+public class GameCatalog {
+
+    private final GameRepository games;
+    private final TagRepository tags;
+    private final TransactionTemplate tx;
+
+    GameCatalog(GameRepository games, TagRepository tags, PlatformTransactionManager transactions) {
+        this.games = games;
+        this.tags = tags;
+        this.tx = new TransactionTemplate(transactions);
+    }
+
+    /** Etiquetas guardadas, de más a menos votada. Vacío si nunca se han leído (una lista vacía no se guarda). */
+    public Optional<List<String>> tags(long appid) {
+        List<String> names = games.tagNames(appid);
+        return names.isEmpty() ? Optional.empty() : Optional.of(List.copyOf(names));
+    }
+
+    public Optional<Reviews> reviews(long appid) {
+        return games.findById(appid)
+                .filter(g -> g.getReviewsPositive() != null && g.getReviewsNegative() != null)
+                .map(g -> new Reviews(g.getReviewsPositive(), g.getReviewsNegative()));
+    }
+
+    /** Vacío si aún no se ha preguntado a la tienda por este juego. */
+    public Optional<StoreInfo> storeInfo(long appid) {
+        return games.findById(appid).filter(g -> g.getStoreState() != null).map(g -> {
+            if (g.getStoreState().equals(Game.STORE_MISSING)) return new StoreInfo(false, null, null);
+            String reason = g.getEndlessReason() == null ? "" : g.getEndlessReason();
+            return new StoreInfo(true, !reason.isEmpty(), reason);
+        });
+    }
+
+    public boolean contains(long appid) {
+        return games.existsById(appid);
+    }
+
+    /** Guarda la ficha de la tienda: si tiene final y, si se conocen, nombre, imagen y tipo. */
+    public void saveStore(long appid, StoreInfo info, String name, String headerImage, String appType) {
+        update(appid, g -> {
+            g.describe(name, headerImage, appType);
+            if (info.known()) g.setStore(Game.STORE_FOUND, info.reason() == null ? "" : info.reason());
+            else g.setStore(Game.STORE_MISSING, null);
+        });
+    }
+
+    public void saveReviews(long appid, Reviews reviews) {
+        update(appid, g -> g.setReviews(reviews.positive(), reviews.negative()));
+    }
+
+    /** Sustituye las etiquetas del juego por estas, en este orden. */
+    public void saveTags(long appid, List<String> names) {
+        // Las etiquetas nuevas se crean antes, cada una en su propia transacción: si otra petición crea la misma a
+        // la vez, choca con uk_tag_name y basta con leer la suya, sin estropear la transacción del juego.
+        List<Long> ids = names.stream().distinct().map(this::tagId).toList();
+        update(appid, g -> {
+            if (!g.getTags().isEmpty()) {
+                // Primero se borran las de antes: si se reordenaran fila a fila, una etiqueta podría estar dos
+                // veces a la vez en el mismo juego y saltaría la clave primaria (appid, tag_id).
+                g.getTags().clear();
+                games.saveAndFlush(g);
+            }
+            ids.forEach(id -> g.getTags().add(tags.getReferenceById(id)));
+            g.tagsChanged();
+        });
+    }
+
+    private long tagId(String name) {
+        return tags.findByName(name).map(Tag::getId).orElseGet(() -> {
+            try {
+                return tags.saveAndFlush(new Tag(name)).getId();
+            } catch (DataIntegrityViolationException e) {
+                return tags.findByName(name).orElseThrow(() -> e).getId();
+            }
+        });
+    }
+
+    /**
+     * Carga el juego (o lo crea), aplica el cambio y lo guarda en una transacción. Si otra petición ha creado el
+     * mismo juego a la vez, el insert choca con la clave primaria: se repite una vez y ya lo encuentra.
+     */
+    private void update(long appid, Consumer<Game> change) {
+        Runnable once = () -> tx.executeWithoutResult(s -> {
+            Game g = games.findById(appid).orElseGet(() -> new Game(appid));
+            change.accept(g);
+            games.save(g);
+        });
+        try {
+            once.run();
+        } catch (DataIntegrityViolationException e) {
+            once.run();
+        }
+    }
+}

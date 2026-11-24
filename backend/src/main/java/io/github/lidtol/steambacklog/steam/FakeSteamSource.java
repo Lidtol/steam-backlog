@@ -25,7 +25,8 @@ import tools.jackson.databind.json.JsonMapper;
  * <ul>
  *   <li>players.json: cuentas de prueba, su nombre personalizado (vanity) y sus amigos.</li>
  *   <li>owned-games.json: bibliotecas con la forma de GetOwnedGames.</li>
- *   <li>catalog.json: juegos con etiquetas y votos, con la forma de SteamSpy appdetails.</li>
+ *   <li>catalog.json: juegos con etiquetas y votos, con la forma de SteamSpy appdetails. Al arrancar se vuelca a la
+ *   base de datos ({@link GameCatalog}) y desde ahí se lee, igual que lo que la versión real lee de la tienda.</li>
  * </ul>
  * Los appid y nombres son reales, pero horas, votos, precios y fechas de última partida son inventados. Para añadir juegos o
  * cuentas, edita los JSON manteniendo el formato.
@@ -48,12 +49,29 @@ public class FakeSteamSource implements SteamSource {
 
     private final JsonNode players;
     private final JsonNode ownedGames;
-    private final JsonNode catalog;
+    private final GameCatalog catalog;
 
-    FakeSteamSource(JsonMapper json) {
+    FakeSteamSource(JsonMapper json, GameCatalog catalog) {
         this.players = read(json, "fake-steam/players.json");
         this.ownedGames = read(json, "fake-steam/owned-games.json");
-        this.catalog = read(json, "fake-steam/catalog.json");
+        this.catalog = catalog;
+        load(read(json, "fake-steam/catalog.json"));
+    }
+
+    /**
+     * Vuelca el catálogo falso a la base de datos: solo los juegos que aún no estén, para no repetir trabajo si la
+     * base ya los tiene (H2 en memoria se comparte entre los contextos de los tests).
+     */
+    private void load(JsonNode games) {
+        games.properties().forEach(e -> {
+            long appid = Long.parseLong(e.getKey());
+            if (catalog.contains(appid)) return;
+            JsonNode game = e.getValue();
+            catalog.saveStore(appid, storeInfo(game), game.path("name").asString(null), null, "game");
+            catalog.saveReviews(appid, new Reviews(game.path("positive").asLong(), game.path("negative").asLong()));
+            List<String> tags = tags(game);
+            if (!tags.isEmpty()) catalog.saveTags(appid, tags);
+        });
     }
 
     @Override
@@ -114,11 +132,13 @@ public class FakeSteamSource implements SteamSource {
         return new Achievements(total, achieved);
     }
 
-    /** El catálogo falso no trae las categorías de la tienda, así que se deduce de las etiquetas. */
     @Override
     public StoreInfo storeInfo(String appid) {
-        JsonNode game = catalog.get(appid);
-        if (game == null) return new StoreInfo(false, null, null);
+        return catalog.storeInfo(Long.parseLong(appid)).orElse(new StoreInfo(false, null, null));
+    }
+
+    /** El catálogo falso no trae las categorías de la tienda, así que se deduce de las etiquetas. */
+    private static StoreInfo storeInfo(JsonNode game) {
         Collection<String> tags = game.path("tags").propertyNames();
         String reason = ENDLESS_TAGS.entrySet().stream()
                 .filter(e -> tags.contains(e.getKey()))
@@ -138,20 +158,21 @@ public class FakeSteamSource implements SteamSource {
 
     @Override
     public Optional<List<String>> knownTags(String appid) {
-        return catalog.has(appid) ? Optional.of(tags(appid)) : Optional.empty();
+        return catalog.tags(Long.parseLong(appid));
     }
 
     @Override
     public Optional<Reviews> knownReviews(String appid) {
-        JsonNode game = catalog.get(appid);
-        if (game == null) return Optional.empty();
-        return Optional.of(new Reviews(game.path("positive").asLong(), game.path("negative").asLong()));
+        return catalog.reviews(Long.parseLong(appid));
     }
 
     @Override
     public List<String> tags(String appid) {
-        JsonNode game = catalog.get(appid);
-        if (game == null) return List.of();
+        return catalog.tags(Long.parseLong(appid)).orElse(List.of());
+    }
+
+    /** Las 10 etiquetas más votadas del catálogo, como las da la tienda. */
+    private static List<String> tags(JsonNode game) {
         return game.path("tags").properties().stream()
                 .sorted(Comparator.comparingInt((Map.Entry<String, JsonNode> t) -> t.getValue().asInt()).reversed())
                 .limit(10)
