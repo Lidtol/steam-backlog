@@ -3,6 +3,7 @@ package io.github.lidtol.steambacklog.steam;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.lidtol.steambacklog.model.Game;
 import io.github.lidtol.steambacklog.model.Tag;
+import io.github.lidtol.steambacklog.repository.AppName;
 import io.github.lidtol.steambacklog.repository.AppTag;
 import io.github.lidtol.steambacklog.repository.GameRepository;
 import io.github.lidtol.steambacklog.repository.TagRepository;
@@ -17,6 +18,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -70,6 +72,15 @@ public class GameCatalog {
         if (appids.isEmpty()) return out;
         for (AppTag t : games.tagNamesOf(appids)) out.computeIfAbsent(t.appid(), k -> new ArrayList<>()).add(t.tag());
         return out;
+    }
+
+    /**
+     * Juegos del catálogo que se le pueden recomendar por contenido a {@code steamid}: ver
+     * {@link GameRepository#contentCandidates}. Como mucho {@code limit}.
+     */
+    public List<AppName> contentCandidates(String steamid, Collection<String> tags, long minReviews, int limit) {
+        if (tags.isEmpty()) return List.of();
+        return games.contentCandidates(steamid, tags, minReviews, PageRequest.of(0, limit));
     }
 
     /** De estos juegos, los que la tienda dice que no son un juego (demos, DLC, bandas sonoras, herramientas...). */

@@ -3,6 +3,7 @@ package io.github.lidtol.steambacklog.steam;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.lidtol.steambacklog.repository.AppName;
 import io.github.lidtol.steambacklog.steam.SteamSource.Reviews;
 import io.github.lidtol.steambacklog.steam.SteamSource.StoreInfo;
 import java.util.Comparator;
@@ -173,18 +174,39 @@ class CatalogTests {
     }
 
     @Test
-    void elCatalogoFalsoHaceDeTiendaJuegoAJuego() {
-        // Stray: está en catalog.json pero no en ninguna biblioteca, así que el enriquecimiento no lo toca
+    void elCatalogoFalsoSeVuelcaAlArrancarYHaceDeTienda() {
+        // Stray: está en catalog.json pero no en ninguna biblioteca, así que el enriquecimiento no lo toca. Aun así
+        // ya está en la base de datos: el catálogo falso se vuelca entero al arrancar (para el recomendador por
+        // contenido), con las etiquetas por votos y las reseñas tal como están en catalog.json
         FakeSteamSource fake = new FakeSteamSource(json, catalog);
-        assertThat(fake.knownTags("1332010")).isEmpty(); // al arrancar no se vuelca nada
-
-        fake.enrich("1332010");
-        // etiquetas por votos y reseñas tal como están en catalog.json
         assertThat(fake.knownTags("1332010").orElseThrow()).startsWith("Cats", "Adventure", "Atmospheric");
         assertThat(fake.knownReviews("1332010")).contains(new Reviews(85000, 3500));
         fake.enrich("1"); // no está en catalog.json: la "tienda" no lo conoce
         assertThat(fake.storeInfo("1").known()).isFalse();
         assertThat(fake.knownTags("1")).isEmpty();
+    }
+
+    /** Del catálogo solo se recomiendan juegos (type=game) con bastantes reseñas, que no tengas y que compartan etiquetas. */
+    @Test
+    void losCandidatosPorContenidoSonJuegosConocidos() {
+        String tag = "Etiqueta de prueba del contenido";
+        game(990101, "game", 600, tag);  // sí
+        game(990102, "game", 499, tag);  // pocas reseñas
+        game(990103, "music", 5000, tag); // no es un juego
+        game(990104, "game", 5000, "Otra etiqueta"); // no comparte etiquetas
+        game(990105, "game", 5000, tag); // ya lo tiene
+        jdbc.update("insert into profile (steamid) values ('76561198099999101')");
+        jdbc.update("insert into owned_game (steamid, appid, name, minutes, last_played) values ('76561198099999101', 990105, 'x', 0, 0)");
+
+        assertThat(catalog.contentCandidates("76561198099999101", List.of(tag), 500, 10))
+                .extracting(AppName::appid).containsExactly(990101L);
+        assertThat(catalog.contentCandidates("76561198099999101", List.of(), 500, 10)).isEmpty();
+    }
+
+    private void game(long appid, String type, long reviews, String tag) {
+        catalog.saveStore(appid, new StoreInfo(true, false, ""), "Juego " + appid, null, type, null);
+        catalog.saveReviews(appid, new Reviews(reviews, 0));
+        catalog.saveTags(appid, List.of(tag));
     }
 
     @Test

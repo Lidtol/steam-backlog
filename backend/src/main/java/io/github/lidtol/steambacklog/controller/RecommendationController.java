@@ -3,7 +3,7 @@ package io.github.lidtol.steambacklog.controller;
 import io.github.lidtol.steambacklog.config.OpenApiConfig;
 import io.github.lidtol.steambacklog.exception.ApiException;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer.Scored;
-import io.github.lidtol.steambacklog.recommend.SimilarScorer;
+import io.github.lidtol.steambacklog.recommend.HybridScorer;
 import io.github.lidtol.steambacklog.service.RecommendationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -42,8 +42,11 @@ public class RecommendationController {
     }
 
     @GetMapping("/similar")
-    @Operation(summary = "¿Qué juegos me recomiendas?", description = "Juegos que no tienes y que juegan los perfiles más parecidos al tuyo.")
-    public SimilarScorer.Result similar(@Parameter(hidden = true) @AuthenticationPrincipal String steamid) {
+    @Operation(summary = "¿Qué juegos me recomiendas?",
+            description = "Juegos que no tienes: los que juegan los perfiles más parecidos al tuyo y los del catálogo "
+                    + "cuyas etiquetas encajan con lo que juegas. Cada uno dice de dónde sale (source: vecinos o "
+                    + "contenido). Con pocos perfiles parecidos pesa más el contenido.")
+    public HybridScorer.Result similar(@Parameter(hidden = true) @AuthenticationPrincipal String steamid) {
         return recommendations.similar(steamid);
     }
 }

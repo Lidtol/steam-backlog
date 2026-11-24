@@ -150,22 +150,32 @@ public final class SimilarScorer {
      * explicación de todo aunque apenas se pareciera.
      */
     static List<Suggestion> explain(List<Suggestion> chosen, List<Played> liked, Function<Long, List<String>> tags) {
+        Map<Long, List<String>> because = because(chosen.stream().map(Suggestion::appid).toList(), liked, tags);
+        return chosen.stream()
+                .map(s -> new Suggestion(s.appid(), s.name(), s.score(), s.players(), s.hours(), because.get(s.appid())))
+                .toList();
+    }
+
+    /**
+     * Para cada juego de {@code chosen}, los {@value #BECAUSE} juegos de {@code liked} que más se le parecen (lista
+     * vacía si no se conocen sus etiquetas). Lo usa también el híbrido, para explicar igual los dos orígenes.
+     */
+    static Map<Long, List<String>> because(List<Long> chosen, List<Played> liked, Function<Long, List<String>> tags) {
         Map<Long, List<String>> docs = new HashMap<>();
         liked.forEach(p -> docs.put(p.appid(), tags.apply(p.appid())));
-        chosen.forEach(s -> docs.put(s.appid(), tags.apply(s.appid())));
+        chosen.forEach(id -> docs.put(id, tags.apply(id)));
         Map<Long, Map<String, Double>> vectors = TfIdf.vectors(docs);
-        List<Suggestion> out = new ArrayList<>();
-        for (Suggestion s : chosen) {
-            Map<String, Double> v = vectors.get(s.appid());
-            List<String> because = v == null ? List.of() : liked.stream()
+        Map<Long, List<String>> out = new HashMap<>();
+        for (long id : chosen) {
+            Map<String, Double> v = vectors.get(id);
+            out.put(id, v == null ? List.of() : liked.stream()
                     .filter(p -> vectors.containsKey(p.appid()))
                     .map(p -> Map.entry(p.name(), rating(p.minutes()) * Sparse.cosine(vectors.get(p.appid()), v)))
                     .filter(e -> e.getValue() > 0)
                     .sorted(Map.Entry.<String, Double>comparingByValue().reversed())
                     .limit(BECAUSE)
                     .map(Map.Entry::getKey)
-                    .toList();
-            out.add(new Suggestion(s.appid(), s.name(), s.score(), s.players(), s.hours(), because));
+                    .toList());
         }
         return out;
     }

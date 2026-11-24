@@ -309,4 +309,105 @@ class ScorerTests {
                     .as(name).isEqualTo(c.path("expected").asString());
         }
     }
+
+    // --- Perfil común, recomendador por contenido e híbrido (P1-5) ---
+
+    private static TasteProfile.Game g(long appid, long hours, String status) {
+        return new TasteProfile.Game(appid, hours * 60, status, 0);
+    }
+
+    private static ContentScorer.Candidate c(long appid, List<String> tags) {
+        return new ContentScorer.Candidate(appid, "Juego " + appid, tags);
+    }
+
+    private static final Map<Long, List<String>> MY_TAGS = Map.of(1L, ROGUE, 2L, COZY, 3L, SOULS);
+
+    @Test
+    void elPerfilEsElMismoQueElDelBacklog() {
+        Item it = new Item(1, 600, "pasado", ROGUE, null, NOW.getEpochSecond() - 86400 * 30, null);
+        assertThat(BacklogScorer.weight(it, NOW))
+                .isEqualTo(TasteProfile.weight(new TasteProfile.Game(1, 600, "pasado", it.lastPlayed()), NOW));
+        assertThat(TasteProfile.weight(g(1, 10, "abandonado"), NOW)).isNegative();
+        assertThat(TasteProfile.weight(g(1, 10, null), NOW)).isEqualTo(TasteProfile.weight(g(1, 10, "jugando"), NOW));
+    }
+
+    @Test
+    void porContenidoRecomiendaLoQueEncajaConLoQueJuegas() {
+        List<TasteProfile.Game> mine = List.of(g(1, 100, "pasado"), g(2, 1, "pendiente"));
+        var out = ContentScorer.recommend(mine, MY_TAGS::get,
+                List.of(c(10, COZY), c(11, ROGUE), c(12, List.of("Racing")), c(1, ROGUE)), NOW, 10);
+        List<Long> ids = out.stream().map(ContentScorer.Match::appid).toList();
+        assertThat(ids).containsExactly(11L, 10L); // las carreras no se parecen a nada y el 1 ya lo tiene
+        assertThat(out.getFirst().tags()).contains("Roguelike").doesNotContain("Cozy");
+    }
+
+    @Test
+    void porContenidoLoAbandonadoResta() {
+        List<TasteProfile.Game> mine = List.of(g(1, 5, "jugando"), g(2, 50, "abandonado"));
+        var out = ContentScorer.recommend(mine, MY_TAGS::get, List.of(c(10, COZY), c(11, ROGUE)), NOW, 10);
+        assertThat(out.stream().map(ContentScorer.Match::appid)).containsExactly(11L);
+    }
+
+    @Test
+    void elPesoDelColaborativoCreceConLosVecinos() {
+        assertThat(HybridScorer.weight(0, 5)).isZero();
+        assertThat(HybridScorer.weight(1, 5)).isCloseTo(1 / 6.0, within(1e-9));
+        assertThat(HybridScorer.weight(5, 5)).isEqualTo(0.5);
+        assertThat(HybridScorer.weight(20, 5)).isEqualTo(0.8);
+    }
+
+    private static SimilarScorer.Suggestion s(long appid, double score) {
+        return new SimilarScorer.Suggestion(appid, "Juego " + appid, score, 2, 10, List.of());
+    }
+
+    private static ContentScorer.Match m(long appid, double score) {
+        return new ContentScorer.Match(appid, "Juego " + appid, score, List.of("Roguelike"));
+    }
+
+    private static final Map<Long, List<String>> HYBRID_TAGS = Map.of(1L, ROGUE, 10L, ROGUE, 11L, COZY, 12L, SOULS,
+            13L, List.of("Racing"));
+
+    private static List<String> hybridTags(long appid) {
+        return HYBRID_TAGS.getOrDefault(appid, List.of());
+    }
+
+    @Test
+    void sinVecinosSoloCuentaElContenido() {
+        var out = HybridScorer.mix(new SimilarScorer.Result(0, List.of()), List.of(m(10, 0.4), m(11, 0.2)),
+                List.of(p(1, 10)), ScorerTests::hybridTags, 5, 10);
+        assertThat(out.weight()).isZero();
+        assertThat(out.games()).extracting(HybridScorer.Suggestion::appid).containsExactly(10L, 11L);
+        assertThat(out.games()).allSatisfy(g -> assertThat(g.source()).isEqualTo(HybridScorer.CONTENT));
+        assertThat(out.games().getFirst().score()).isEqualTo(1.0); // normalizado: el mejor vale 1
+        assertThat(out.games().getFirst().because()).containsExactly("Juego 1");
+        assertThat(out.games().getFirst().tags()).containsExactly("Roguelike");
+    }
+
+    /** Las escalas son muy distintas (cientos frente a décimas): sin normalizar, el contenido no saldría nunca. */
+    @Test
+    void normalizaAntesDeMezclar() {
+        var collab = new SimilarScorer.Result(5, List.of(s(12, 300), s(13, 150)));
+        var out = HybridScorer.mix(collab, List.of(m(10, 0.3), m(11, 0.15)), List.of(p(1, 10)),
+                ScorerTests::hybridTags, 5, 10);
+        assertThat(out.weight()).isEqualTo(0.5);
+        Map<Long, Double> score = new HashMap<>();
+        out.games().forEach(g -> score.put(g.appid(), g.score()));
+        assertThat(score.get(12L)).isEqualTo(score.get(10L)).isEqualTo(0.5);
+        assertThat(score.get(13L)).isEqualTo(score.get(11L)).isEqualTo(0.25);
+        assertThat(out.games()).filteredOn(g -> g.appid() == 12L).first()
+                .satisfies(g -> assertThat(g.source()).isEqualTo(HybridScorer.NEIGHBORS))
+                .satisfies(g -> assertThat(g.players()).isEqualTo(2))
+                .satisfies(g -> assertThat(g.tags()).isEmpty());
+    }
+
+    @Test
+    void unJuegoDeLasDosListasSumaYSuOrigenEsElQueMasAporta() {
+        var collab = new SimilarScorer.Result(20, List.of(s(10, 100), s(12, 50)));
+        var out = HybridScorer.mix(collab, List.of(m(10, 0.5), m(11, 0.5)), List.of(p(1, 10)),
+                ScorerTests::hybridTags, 5, 10);
+        HybridScorer.Suggestion both = out.games().getFirst();
+        assertThat(both.appid()).isEqualTo(10L);
+        assertThat(both.score()).isCloseTo(0.8 + 0.2, within(1e-9));
+        assertThat(both.source()).isEqualTo(HybridScorer.NEIGHBORS);
+    }
 }

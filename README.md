@@ -25,13 +25,27 @@ Recomendación por contenido sobre tu propio backlog (`GET /api/recommendations/
 5. Los 16 mejores se ordenan con duelos de dos en dos.
 
 ### «¿Qué juegos me recomiendas?»
-Filtrado colaborativo basado en usuarios (`GET /api/recommendations/similar`):
+Un recomendador **híbrido** (`GET /api/recommendations/similar`): junta el filtrado colaborativo con uno por contenido. El colaborativo acierta más cuando tiene con quién compararte, pero sin amigos públicos ni perfiles parecidos no devuelve nada (el *arranque en frío*); el de contenido siempre tiene algo que decir.
+
+**Colaborativo** (`SimilarScorer`), filtrado basado en usuarios:
 
 1. Se compara tu biblioteca con la de tus **amigos de Steam** y la de los demás perfiles cargados en la app que han jugado **al menos 2 de tus juegos** (`app.similar.min-common-games`). Ese filtro lo hace la base de datos con un índice, así que no se cargan todas las bibliotecas en cada consulta.
 2. Cada perfil es un vector de `log(1 + horas) × IDF` por juego, con IDF = `ln(perfiles / perfiles que lo tienen)`: compartir Counter-Strike no dice nada de dos personas; compartir Hollow Knight, sí. El parecido es el coseno, con penalización si hay pocos juegos en común.
 3. Si un vecino usa la app y ha marcado un juego, **abandonado** cuenta como no jugado y **pasado** vale ×1,5.
 4. Con los 20 perfiles más parecidos se puntúan los juegos que **no tienes**: pesan más los vecinos muy parecidos y los juegos a los que les han echado más horas, y menos (otra vez el IDF) los que tiene todo el mundo. Fuera lo que la tienda dice que no es un juego (demos, DLC, bandas sonoras...).
-5. Cada recomendación dice a qué juegos tuyos se parece («Porque se parece a Hades y Dead Cells»): los dos con más `log(1 + horas) × parecido de etiquetas` (el mismo TF-IDF que el backlog).
+
+**Por contenido** (`ContentScorer`):
+
+1. Candidatos: juegos del catálogo guardado en la base de datos que no tienes, con `type=game` y al menos **500 reseñas** (`app.content.min-reviews`), para no recomendar cosas que no conoce nadie. La base de datos ya filtra los que comparten alguna etiqueta con lo que juegas.
+2. Tu perfil es **el mismo que el del backlog** (`TasteProfile`): la suma de lo que has jugado pesada por horas, estado y cuándo lo jugaste.
+3. Puntuación = coseno entre tu perfil y las etiquetas (TF-IDF) del juego.
+
+**La mezcla** (`HybridScorer`):
+
+1. Cada lista se **normaliza** dividiendo por su mejor puntuación: el colaborativo suma horas × IDF y el de contenido es un coseno, así que sus escalas no se parecen.
+2. Peso del colaborativo = `vecinos / (vecinos + 5)` (`app.hybrid.k`); el resto, para el contenido. Es la misma idea que la penalización del parecido entre perfiles: con pocos datos no te fías del todo. Sin vecinos manda solo el contenido; con 5, mitad y mitad; con 20, 0,8 para el colaborativo. Un juego que sale en las dos listas suma las dos partes.
+3. **MMR** sobre la mezcla para que la lista sea variada.
+4. Cada recomendación dice **de dónde sale** («Perfiles parecidos» o «Por lo que juegas», según la parte que más aporta), a qué juegos tuyos se parece («Porque se parece a Hades y Dead Cells»: los dos con más `log(1 + horas) × parecido de etiquetas`) y, si sale por contenido, qué etiquetas tuyas encajan.
 
 ### Duración estimada
 Steam no dice cuánto dura un juego y HowLongToBeat no tiene API pública, así que se estima con los perfiles guardados (`GET /api/durations`):
@@ -41,23 +55,29 @@ Steam no dice cuánto dura un juego y HowLongToBeat no tiene API pública, así 
 
 ## Cómo sé que funciona
 
-«¿Qué juegos me recomiendas?» se mide con una evaluación offline *hold-out* (`RecommenderEvaluationTest`):
+«¿Qué juegos me recomiendas?» se mide con una evaluación offline *hold-out* (`RecommenderEvaluationTest`). Se compara el híbrido con el colaborativo solo (`SimilarScorer`) y con un baseline:
 
 1. A cada perfil con al menos 5 juegos jugados se le **quitan de la biblioteca** sus juegos más jugados: el 20 %, entre 1 y 5. Son lo que sabemos seguro que le gusta. (Si solo se quitaran de los resultados, el recomendador los descartaría por «ya lo tienes» y siempre saldría 0).
 2. Se le piden 10 recomendaciones comparándolo con los demás perfiles (con el mismo filtro de 2 juegos en común que el servidor).
 3. **Hit@10**: ¿sale al menos uno de los ocultos? **Recall@10**: ¿qué parte de los ocultos sale? Se hace la media de todos los perfiles.
 4. Se compara con un baseline **«más populares»**: los juegos que tienen más perfiles, quitando los tuyos. Si el recomendador no le gana, no aporta nada.
 
-Todo es determinista: el recomendador no usa azar y los perfiles generados salen de una semilla fija (2026). Si cambian las cifras es porque ha cambiado el algoritmo o los datos. El test **falla si el recomendador queda por debajo del baseline** en el tercer conjunto.
+Todo es determinista: los recomendadores no usan azar y los perfiles generados salen de una semilla fija (2026). Si cambian las cifras es porque ha cambiado el algoritmo o los datos. El test **falla si el híbrido queda por debajo del baseline o del colaborativo solo** en el tercer conjunto, y si no mejora al colaborativo con los perfiles de pocos vecinos.
 
 | Conjunto | Perfiles evaluados | Recomendador | Hit@10 | Recall@10 |
 |---|---:|---|---:|---:|
-| Steam falso (perfiles a mano) | 6 | SimilarScorer | 0,667 | **0,500** |
+| Steam falso (perfiles a mano) | 6 | Híbrido | **1,000** | **0,778** |
+| | | SimilarScorer | 0,667 | 0,500 |
 | | | Más populares | 0,667 | 0,472 |
-| Perfiles a mano, con 60 generados como vecinos | 6 | SimilarScorer | **1,000** | **0,833** |
+| Perfiles a mano, con 60 generados como vecinos | 6 | Híbrido | **1,000** | **0,833** |
+| | | SimilarScorer | **1,000** | **0,833** |
 | | | Más populares | 0,667 | 0,389 |
-| Perfiles a mano + 60 generados | 59 | SimilarScorer | **0,932** | **0,893** |
+| Perfiles a mano + 60 generados | 59 | Híbrido | **0,966** | **0,927** |
+| | | SimilarScorer | 0,932 | 0,893 |
 | | | Más populares | 0,441 | 0,291 |
+| Con menos de 5 vecinos (a mano + 12 generados) | 8 | Híbrido | **1,000** | **0,875** |
+| | | SimilarScorer | 0,875 | 0,750 |
+| | | Más populares | 0,250 | 0,104 |
 
 Cómo leerlo:
 
@@ -70,7 +90,7 @@ Limitaciones:
 - **El dataset es pequeño y sintético.** 57 juegos en el catálogo y 66 perfiles: en Steam de verdad hay decenas de miles de juegos y una cola larga que aquí no existe.
 - **Los perfiles generados favorecen al recomendador.** Dan por hecho que la gente se agrupa por gustos, que es justo lo que aprovecha el filtrado colaborativo. El ruido lo suaviza, pero la diferencia de la última fila (0,89 frente a 0,29) es más un techo que una promesa.
 - Ocultar los más jugados mide si el recomendador encuentra **lo que más te gusta**, no si descubre algo nuevo o variado (el MMR, que varía la lista, aquí puede restar).
-- No se evalúan los juegos abandonados ni las etiquetas: el evaluador solo ve horas.
+- No se evalúan los juegos abandonados: el evaluador solo ve horas (y, para el de contenido, las etiquetas del catálogo falso).
 
 Qué aportó cada cambio del colaborativo (P1-4), medido así (Hit@10 / Recall@10):
 
@@ -84,6 +104,31 @@ Qué aportó cada cambio del colaborativo (P1-4), medido así (Hit@10 / Recall@1
 | + filtro de 2 juegos en común | 0,667 / 0,500 | 1,000 / 0,833 | 0,932 / **0,893** |
 
 Los dos cambios que quedan «igual» no se pueden medir aquí (el catálogo falso solo tiene juegos y el evaluador no ve estados); se prueban en `ScorerTests` y `RecommendationTests`. Con un filtro de 3 juegos en común baja a 0,881 / 0,828 y con 4, a 0,712 / 0,638: deja fuera vecinos buenos.
+
+Qué aporta el híbrido (P1-5) según cuántos perfiles hay. Con pocos perfiles hay pocos vecinos, que es como está la base de datos cuando la app empieza a usarse:
+
+| Perfiles generados | Evaluados | Híbrido | SimilarScorer | Con < 5 vecinos | Híbrido | SimilarScorer |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 6 | **1,000 / 0,778** | 0,667 / 0,500 | 6 | **1,000 / 0,778** | 0,667 / 0,500 |
+| 6 | 12 | **1,000 / 0,861** | 0,833 / 0,736 | 8 | **1,000 / 0,833** | 0,875 / 0,771 |
+| 12 | 16 | **1,000 / 0,896** | 0,938 / 0,854 | 8 | **1,000 / 0,875** | 0,875 / 0,750 |
+| 18 | 21 | **0,952 / 0,802** | 0,857 / 0,730 | 3 | 1,000 / 0,667 | 1,000 / 0,667 |
+| 30 | 32 | **0,906 / 0,760** | 0,813 / 0,714 | 2 | **0,500 / 0,500** | 0,000 / 0,000 |
+| 60 | 59 | **0,966 / 0,927** | 0,932 / 0,893 | 1 | 0,000 / 0,000 | 0,000 / 0,000 |
+
+En ninguna fila empeora, y la mejora es mayor cuanto menos perfiles hay. Con 60 generados casi nadie tiene menos de 5 vecinos (1 perfil), por eso la prueba de «pocos vecinos» se hace con 12.
+
+Y según la K de la mezcla (Hit@10 / Recall@10 del híbrido). Con K = 1 el colaborativo manda casi siempre y se pierde lo que aporta el contenido; con 10 o más, el contenido pesa demasiado incluso con muchos vecinos. 3 y 5 empatan; se eligió 5 para que el contenido no desaparezca del todo con muchos vecinos (con 20, pesa 0,2):
+
+| K | Steam falso | A mano con vecinos generados | Todos | Pocos vecinos (a mano + 12) |
+|---:|---:|---:|---:|---:|
+| 1 | 1,000 / 0,778 | 1,000 / 0,833 | 0,932 / 0,893 | 0,875 / 0,750 |
+| 3 | 1,000 / 0,778 | 1,000 / 0,833 | 0,966 / 0,927 | 1,000 / 0,875 |
+| **5** | 1,000 / 0,778 | 1,000 / 0,833 | 0,966 / 0,927 | 1,000 / 0,875 |
+| 10 | 1,000 / 0,778 | 1,000 / 0,833 | 0,966 / 0,910 | 1,000 / 0,813 |
+| 20 | 1,000 / 0,778 | 1,000 / 0,833 | 0,966 / 0,910 | 1,000 / 0,813 |
+
+Ojo con lo que el híbrido tiene a favor aquí: el catálogo falso solo tiene 57 juegos, todos conocidos y con buenas etiquetas, así que para el de contenido es fácil acertar. En Steam de verdad la lista de candidatos es mucho más larga y las cifras serán más bajas.
 
 ## API y seguridad
 
@@ -136,7 +181,7 @@ Abre http://localhost:4200.
 
 ### Modo offline
 
-`./dev.sh --offline` usa un Steam falso (`backend/src/main/resources/fake-steam`) y una base de datos H2 en memoria: no hace falta ni clave, ni red, ni MySQL. «Iniciar sesión con Steam» abre una página para elegir una cuenta de prueba. Cuentas de prueba: `meowtester`, `soulsenjoyer`, `coopsquad`, `pixelrogue`, `cozycorner`, `metroidmaker`, `privado`, `nuevo`.
+`./dev.sh --offline` usa un Steam falso (`backend/src/main/resources/fake-steam`) y una base de datos H2 en memoria: no hace falta ni clave, ni red, ni MySQL. Al arrancar se carga en la base de datos todo el catálogo falso, como un servidor que ya lleva tiempo en marcha: así `nuevo`, que no tiene amigos ni vecinos, recibe recomendaciones por contenido. «Iniciar sesión con Steam» abre una página para elegir una cuenta de prueba. Cuentas de prueba: `meowtester`, `soulsenjoyer`, `coopsquad`, `pixelrogue`, `cozycorner`, `metroidmaker`, `privado`, `nuevo`.
 
 ## Ideas pendientes
 

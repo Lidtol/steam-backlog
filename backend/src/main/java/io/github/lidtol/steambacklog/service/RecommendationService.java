@@ -6,9 +6,14 @@ import io.github.lidtol.steambacklog.recommend.BacklogScorer;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer.DuelResult;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer.Item;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer.Scored;
+import io.github.lidtol.steambacklog.recommend.ContentScorer;
+import io.github.lidtol.steambacklog.recommend.ContentScorer.Candidate;
+import io.github.lidtol.steambacklog.recommend.HybridScorer;
 import io.github.lidtol.steambacklog.recommend.SimilarScorer;
 import io.github.lidtol.steambacklog.recommend.SimilarScorer.Played;
 import io.github.lidtol.steambacklog.recommend.SimilarScorer.Popularity;
+import io.github.lidtol.steambacklog.recommend.TasteProfile;
+import io.github.lidtol.steambacklog.repository.AppName;
 import io.github.lidtol.steambacklog.repository.DuelRepository;
 import io.github.lidtol.steambacklog.repository.GameStatusRepository;
 import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
@@ -21,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -30,6 +36,10 @@ import org.springframework.stereotype.Service;
 public class RecommendationService {
 
     static final int SIMILAR_LIMIT = 20;
+    /** Mínimo de reseñas para que el recomendador por contenido proponga un juego: no recomendar desconocidos. */
+    public static final long MIN_REVIEWS = 500;
+    /** Cuántos candidatos del catálogo se cargan como mucho para el recomendador por contenido. */
+    static final int CONTENT_CANDIDATES = 500;
 
     private final LibraryService libraries;
     private final StatusService statuses;
@@ -41,11 +51,15 @@ public class RecommendationService {
     private final GameCatalog catalog;
     private final EnrichmentService enrichment;
     private final int minCommonGames;
+    private final double hybridK;
+    private final long minReviews;
 
     RecommendationService(LibraryService libraries, StatusService statuses, DurationService durations, SteamSource steam,
                           DuelRepository duels, GameStatusRepository gameStatuses, OwnedGameRepository owned,
                           GameCatalog catalog, EnrichmentService enrichment,
-                          @Value("${app.similar.min-common-games:" + SimilarScorer.MIN_COMMON_GAMES + "}") int minCommonGames) {
+                          @Value("${app.similar.min-common-games:" + SimilarScorer.MIN_COMMON_GAMES + "}") int minCommonGames,
+                          @Value("${app.hybrid.k:" + HybridScorer.K + "}") double hybridK,
+                          @Value("${app.content.min-reviews:" + MIN_REVIEWS + "}") long minReviews) {
         this.libraries = libraries;
         this.statuses = statuses;
         this.durations = durations;
@@ -56,6 +70,8 @@ public class RecommendationService {
         this.catalog = catalog;
         this.enrichment = enrichment;
         this.minCommonGames = Math.max(1, minCommonGames);
+        this.hybridK = Math.max(0, hybridK);
+        this.minReviews = Math.max(0, minReviews);
     }
 
     /**
@@ -86,13 +102,19 @@ public class RecommendationService {
     }
 
     /**
-     * Juegos que no tienes y que han jugado (muchas horas) los perfiles más parecidos al tuyo. Solo se cargan las
-     * bibliotecas de los perfiles que comparten contigo al menos {@code minCommonGames} juegos jugados; el IDF, en
-     * cambio, se cuenta sobre todos los perfiles guardados.
+     * Juegos que no tienes, juntando dos recomendadores con {@link HybridScorer}:
+     * <ul>
+     *   <li>Colaborativo: los que han jugado (muchas horas) los perfiles más parecidos al tuyo. Solo se cargan las
+     *       bibliotecas de los perfiles que comparten contigo al menos {@code minCommonGames} juegos jugados; el IDF,
+     *       en cambio, se cuenta sobre todos los perfiles guardados.</li>
+     *   <li>Por contenido: juegos del catálogo con al menos {@code minReviews} reseñas cuyas etiquetas encajan con tu
+     *       perfil. Es lo que sale cuando no hay perfiles parecidos.</li>
+     * </ul>
      */
-    public SimilarScorer.Result similar(String steamid) {
+    public HybridScorer.Result similar(String steamid) {
         List<OwnedGame> library = libraries.library(steamid);
-        Set<Long> abandoned = statuses.statuses(steamid, library).entrySet().stream()
+        Map<Long, String> status = statuses.statuses(steamid, library);
+        Set<Long> abandoned = status.entrySet().stream()
                 .filter(e -> e.getValue().equals("abandonado"))
                 .map(Map.Entry::getKey)
                 .collect(Collectors.toSet());
@@ -125,10 +147,28 @@ public class RecommendationService {
 
         Set<Long> notGames = catalog.notGames(candidates);
         Set<Long> withTags = new HashSet<>(candidates);
-        withTags.addAll(liked);
-        Map<Long, List<String>> tags = catalog.tagsOf(withTags);
-        SimilarScorer.Result result = SimilarScorer.recommend(mine, abandoned, others, popularity,
-                id -> !notGames.contains(id), id -> tags.getOrDefault(id, List.of()), SIMILAR_LIMIT);
+        library.forEach(g -> withTags.add(g.getAppid()));
+        Map<Long, List<String>> tags = new HashMap<>(catalog.tagsOf(withTags));
+        Function<Long, List<String>> tagsOf = id -> tags.getOrDefault(id, List.of());
+        SimilarScorer.Result collab = SimilarScorer.recommend(mine, abandoned, others, popularity,
+                id -> !notGames.contains(id), tagsOf, SIMILAR_LIMIT * HybridScorer.POOL);
+
+        // Por contenido: candidatos que comparten alguna etiqueta con lo que has jugado (y no abandonado)
+        Set<String> myTags = new HashSet<>();
+        liked.forEach(id -> myTags.addAll(tagsOf.apply(id)));
+        List<AppName> fromCatalog = catalog.contentCandidates(steamid, myTags, minReviews, CONTENT_CANDIDATES);
+        tags.putAll(catalog.tagsOf(fromCatalog.stream().map(AppName::appid).toList()));
+        List<Candidate> catalogGames = fromCatalog.stream()
+                .map(g -> new Candidate(g.appid(), g.name(), tagsOf.apply(g.appid())))
+                .toList();
+        List<TasteProfile.Game> games = library.stream()
+                .map(g -> new TasteProfile.Game(g.getAppid(), g.getMinutes(), status.get(g.getAppid()), g.getLastPlayed()))
+                .toList();
+        List<ContentScorer.Match> content = ContentScorer.recommend(games, tagsOf, catalogGames, Instant.now(),
+                SIMILAR_LIMIT * HybridScorer.POOL);
+
+        List<Played> likedGames = mine.stream().filter(p -> p.minutes() > 0 && !abandoned.contains(p.appid())).toList();
+        HybridScorer.Result result = HybridScorer.mix(collab, content, likedGames, tagsOf, hybridK, SIMILAR_LIMIT);
         // Los recomendados sin etiquetas (de bibliotecas de amigos, que no se enriquecen) a la cola: la próxima vez
         // tendrán su «Porque se parece a...» y se sabrá si son un juego
         Map<Long, String> unknown = new HashMap<>();
