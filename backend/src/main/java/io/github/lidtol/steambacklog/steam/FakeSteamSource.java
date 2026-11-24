@@ -13,7 +13,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.annotation.Profile;
+import org.springframework.context.event.EventListener;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -25,9 +27,9 @@ import tools.jackson.databind.json.JsonMapper;
  * <ul>
  *   <li>players.json: cuentas de prueba, su nombre personalizado (vanity) y sus amigos.</li>
  *   <li>owned-games.json: bibliotecas con la forma de GetOwnedGames.</li>
- *   <li>catalog.json: juegos con etiquetas y votos, con la forma de SteamSpy appdetails. Hace de tienda: no se vuelca
- *   a la base de datos al arrancar, sino que se lee juego a juego cuando se pide (sobre todo desde el enriquecimiento
- *   en segundo plano) y se guarda en {@link GameCatalog}, igual que hace la versión real con la tienda.</li>
+ *   <li>catalog.json: juegos con etiquetas y votos, con la forma de SteamSpy appdetails. Hace de tienda: se lee juego
+ *   a juego (sobre todo desde el enriquecimiento en segundo plano) y se guarda en {@link GameCatalog}, igual que hace
+ *   la versión real con la tienda. Además se vuelca entero al arrancar (ver {@link #loadCatalog()}).</li>
  * </ul>
  * Los appid y nombres son reales, pero horas, votos, precios y fechas de última partida son inventados. Para añadir juegos o
  * cuentas, edita los JSON manteniendo el formato.
@@ -79,6 +81,17 @@ public class FakeSteamSource implements SteamSource {
         List<String> tags = tags(game);
         if (!tags.isEmpty()) catalog.saveTags(id, tags);
         catalog.saveReviews(id, new Reviews(game.path("positive").asLong(), game.path("negative").asLong()));
+    }
+
+    /**
+     * Mete todo catalog.json en la base de datos al arrancar, como un servidor que lleva tiempo en marcha y ya ha
+     * enriquecido los juegos de muchos usuarios. Sin esto el recomendador por contenido no tendría de dónde sacar
+     * juegos para la primera cuenta que entra (por ejemplo «nuevo», que no tiene amigos ni vecinos). Son unos
+     * 60 juegos, así que tarda poco.
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    public void loadCatalog() {
+        store.properties().forEach(e -> enrich(e.getKey()));
     }
 
     @Override

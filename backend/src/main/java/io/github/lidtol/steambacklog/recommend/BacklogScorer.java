@@ -15,8 +15,9 @@ import java.util.Set;
  * <ol>
  *   <li>Cada juego es un vector TF-IDF de sus etiquetas: pesan más las más votadas del juego y las que tienes
  *       en pocos juegos (las que tiene casi todo, como "Indie" o "Singleplayer", acaban valiendo casi 0).</li>
- *   <li>Tu perfil es la suma de los juegos que has jugado, ponderada por log(1 + horas): ×1,5 si lo has
- *       pasado y en negativo si lo abandonaste. Lo jugado hace tiempo pesa menos: tus gustos cambian.</li>
+ *   <li>Tu perfil ({@link TasteProfile}) es la suma de los juegos que has jugado, ponderada por log(1 + horas):
+ *       ×1,5 si lo has pasado y en negativo si lo abandonaste. Lo jugado hace tiempo pesa menos: tus gustos
+ *       cambian.</li>
  *   <li>Afinidad = coseno entre el perfil (sin contar el propio juego) y el juego.</li>
  *   <li>Preferencia aprendida de los duelos: regresión logística (Bradley-Terry) sobre la diferencia de
  *       etiquetas entre ganador y perdedor, que dice qué etiquetas eliges cuando tienes que elegir.</li>
@@ -63,8 +64,6 @@ public final class BacklogScorer {
     public static final double UNKNOWN_QUALITY = 0.5;
     /** "Cortedad" que se supone a un juego de duración desconocida (como uno al que le quedan unas 23 h). */
     static final double UNKNOWN_SHORTNESS = 0.3;
-    /** En cuántos días pierde la mitad de su peso en el perfil un juego que no abres. */
-    static final double PROFILE_HALF_LIFE_DAYS = 180;
     /** En cuántos días pasa a valer la mitad el empujón por haberlo abierto hace poco. */
     static final double RECENT_HALF_LIFE_DAYS = 30;
     /** Horas restantes con las que un juego vale 0,5 de "cortedad". */
@@ -83,8 +82,7 @@ public final class BacklogScorer {
     public static List<Scored> score(List<Item> items, List<DuelResult> duels, double explore, boolean preferShort,
                                      Instant now, Random random) {
         Map<Long, Map<String, Double>> vectors = tfidf(items);
-        Map<String, Double> profile = new HashMap<>();
-        for (Item it : items) profile = Sparse.plus(profile, weight(it, now), vectors.getOrDefault(it.appid(), Map.of()));
+        Map<String, Double> profile = TasteProfile.of(items.stream().map(BacklogScorer::game).toList(), vectors, now);
         Map<String, Double> duelWeights = learnFromDuels(duels, vectors);
 
         List<Scored> scored = new ArrayList<>();
@@ -101,7 +99,7 @@ public final class BacklogScorer {
                     + W_RECENT * decay(it.lastPlayed(), now, RECENT_HALF_LIFE_DAYS)
                     + (preferShort ? W_SHORT * shortness(it) : 0)
                     + explore * random.nextDouble();
-            scored.add(new Scored(it.appid(), score, affinity, reasons(own, v), it.duration()));
+            scored.add(new Scored(it.appid(), score, affinity, TasteProfile.reasons(own, v, 3), it.duration()));
         }
         scored.sort(Comparator.comparingDouble(Scored::score).reversed());
         return Mmr.rerank(scored, Scored::score,
@@ -109,25 +107,17 @@ public final class BacklogScorer {
                 MMR_LAMBDA);
     }
 
-    /**
-     * Peso del juego en el perfil del usuario: log(1 + horas) según el estado y multiplicado por un factor entre
-     * 0,5 (lo jugaste hace mucho, o Steam no sabe cuándo) y 1 (lo has jugado hoy).
-     */
+    /** Peso del juego en tu perfil (ver {@link TasteProfile#weight}). */
     static double weight(Item it, Instant now) {
-        if (it.minutes() <= 0) return 0;
-        double w = Math.log1p(it.minutes() / 60.0) * (0.5 + 0.5 * decay(it.lastPlayed(), now, PROFILE_HALF_LIFE_DAYS));
-        return switch (it.status()) {
-            case "pasado" -> 1.5 * w;
-            case "abandonado" -> -w;
-            default -> w;
-        };
+        return TasteProfile.weight(game(it), now);
     }
 
-    /** 1 si se jugó ahora mismo, 0,5 tras {@code halfLifeDays} días, 0,25 tras el doble... y 0 si nunca. */
     static double decay(long lastPlayed, Instant now, double halfLifeDays) {
-        if (lastPlayed <= 0) return 0;
-        double days = Math.max(0, now.getEpochSecond() - lastPlayed) / 86400.0;
-        return Math.pow(0.5, days / halfLifeDays);
+        return TasteProfile.decay(lastPlayed, now, halfLifeDays);
+    }
+
+    private static TasteProfile.Game game(Item it) {
+        return new TasteProfile.Game(it.appid(), it.minutes(), it.status(), it.lastPlayed());
     }
 
     /** Entre 0 y 1: más cuanto menos le queda. Lo que ya has jugado se descuenta de la duración. */
@@ -176,15 +166,5 @@ public final class BacklogScorer {
         if (n == 0) return UNKNOWN_QUALITY;
         double z = 1.96, p = r.positive() / n, z2 = z * z;
         return (p + z2 / (2 * n) - z * Math.sqrt((p * (1 - p) + z2 / (4 * n)) / n)) / (1 + z2 / n);
-    }
-
-    private static List<String> reasons(Map<String, Double> profile, Map<String, Double> v) {
-        return v.entrySet().stream()
-                .map(e -> Map.entry(e.getKey(), e.getValue() * profile.getOrDefault(e.getKey(), 0.0)))
-                .filter(e -> e.getValue() > 0)
-                .sorted(Map.Entry.<String, Double>comparingByValue().reversed())
-                .limit(3)
-                .map(Map.Entry::getKey)
-                .toList();
     }
 }

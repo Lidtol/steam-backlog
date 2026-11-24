@@ -32,6 +32,21 @@ public interface GameRepository extends JpaRepository<Game, Long> {
     @Query("select g.appid from Game g where g.appid in :appids and g.appType is not null and g.appType <> 'game'")
     Set<Long> notGames(Collection<Long> appids);
 
+    /**
+     * Candidatos del recomendador por contenido para {@code steamid}: juegos (type=game) con al menos
+     * {@code minReviews} reseñas, que no tiene y que llevan alguna de estas etiquetas. Primero los que comparten más
+     * etiquetas. Es un prefiltro, como el del colaborativo: el parecido de verdad se calcula después, en memoria, pero
+     * así no hay que cargar las etiquetas de todo el catálogo.
+     */
+    @Query("""
+            select new io.github.lidtol.steambacklog.repository.AppName(g.appid, g.name)
+            from Game g join g.tags t
+            where g.appType = 'game' and g.reviewsPositive + g.reviewsNegative >= :minReviews and t.name in :tags
+              and g.appid not in (select o.appid from OwnedGame o where o.steamid = :steamid)
+            group by g.appid, g.name
+            order by count(t) desc, g.appid""")
+    List<AppName> contentCandidates(String steamid, Collection<String> tags, long minReviews, Pageable page);
+
     /** Siguientes juegos de la cola de enriquecimiento que ya se pueden coger, por prioridad. */
     @Query("""
             select g.appid from Game g

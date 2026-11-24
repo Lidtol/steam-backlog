@@ -78,19 +78,30 @@ export interface Scored {
   duration: number | null;
 }
 
-/** Juego que no tienes y que juegan perfiles parecidos al tuyo. */
+/**
+ * De dónde sale una recomendación: lo juegan perfiles parecidos al tuyo, o sus etiquetas encajan con lo que juegas.
+ */
+export type SuggestionSource = 'vecinos' | 'contenido';
+
+/** Juego que no tienes: lo juegan perfiles parecidos al tuyo o encaja con lo que juegas. */
 export interface Suggestion {
   appid: number;
   name: string;
   score: number;
+  source: SuggestionSource;
+  /** Perfiles parecidos que lo han jugado (0 si ninguno) y su media de horas. */
   players: number;
   hours: number;
   /** Hasta 2 juegos tuyos a los que se parece (vacío si no se conocen sus etiquetas). */
   because: string[];
+  /** Si sale por contenido: las etiquetas tuyas que más encajan con él. */
+  tags: string[];
 }
 
 export interface SimilarResult {
   neighbors: number;
+  /** Cuánto ha pesado lo que juegan los perfiles parecidos (0 a 1); el resto, el contenido. */
+  weight: number;
   games: Suggestion[];
 }
 

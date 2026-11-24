@@ -12,7 +12,8 @@ import io.github.lidtol.steambacklog.dto.StateDto;
 import io.github.lidtol.steambacklog.dto.StatusBody;
 import io.github.lidtol.steambacklog.exception.ApiException;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer.Scored;
-import io.github.lidtol.steambacklog.recommend.SimilarScorer;
+import io.github.lidtol.steambacklog.recommend.HybridScorer;
+import io.github.lidtol.steambacklog.recommend.HybridScorer.Suggestion;
 import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
 import io.github.lidtol.steambacklog.service.EnrichmentService;
 import io.github.lidtol.steambacklog.steam.GameCatalog;
@@ -104,11 +105,39 @@ class RecommendationTests {
     void recomiendaJuegosDePerfilesParecidos() {
         var result = recommendations.similar(MEOW);
         assertThat(result.neighbors()).isPositive();
-        List<Long> ids = result.games().stream().map(SimilarScorer.Suggestion::appid).toList();
+        List<Long> ids = ids(result);
         List<Long> mine = api.games(MEOW, MEOW).stream().map(SteamSource.Game::appid).toList();
         assertThat(ids).isNotEmpty().doesNotContainAnyElementsOf(mine);
         // PixelRogue (el más parecido) le ha echado 300 h a Isaac
         assertThat(ids.subList(0, 5)).contains(250900L);
+        // MeowTester tiene pocos vecinos, así que Isaac puede salir por contenido, pero lo han jugado sus vecinos
+        assertThat(fromNeighbors(result)).contains(250900L);
+    }
+
+    /**
+     * El arranque en frío: «nuevo» no tiene amigos y solo ha jugado a Stardew Valley, así que nadie comparte con él
+     * 2 juegos jugados. Sin el híbrido no recibiría nada; con él, juegos del catálogo que encajan con su perfil.
+     */
+    @Test
+    void sinAmigosNiVecinosRecomiendaPorContenido() {
+        var result = recommendations.similar(NUEVO);
+        assertThat(result.neighbors()).isZero();
+        assertThat(result.weight()).isZero();
+        assertThat(result.games()).hasSizeGreaterThanOrEqualTo(10);
+
+        List<Long> mine = api.games(NUEVO, NUEVO).stream().map(SteamSource.Game::appid).toList();
+        List<String> stardew = catalog.tags(413150).orElseThrow();
+        for (Suggestion s : result.games().subList(0, 10)) {
+            assertThat(mine).doesNotContain(s.appid());
+            assertThat(s.source()).isEqualTo(HybridScorer.CONTENT);
+            assertThat(s.players()).isZero();
+            // las etiquetas que lo explican son suyas y del juego, y lo explica Stardew Valley (lo único que ha jugado)
+            assertThat(s.tags()).isNotEmpty().isSubsetOf(stardew).isSubsetOf(catalog.tags(s.appid()).orElseThrow());
+            assertThat(s.because()).containsExactly("Stardew Valley");
+        }
+        // el que más encaja comparte con Stardew Valley al menos 3 etiquetas
+        assertThat(catalog.tags(result.games().getFirst().appid()).orElseThrow())
+                .filteredOn(stardew::contains).hasSizeGreaterThanOrEqualTo(3);
     }
 
     /**
@@ -124,7 +153,7 @@ class RecommendationTests {
                 recommendations.similar(MEOW).games().stream().filter(g -> g.appid() == 250900L)
                         .anyMatch(g -> !g.because().isEmpty()));
         List<String> mine = owned.findBySteamid(MEOW).stream().map(g -> g.getName()).toList();
-        SimilarScorer.Suggestion isaac = recommendations.similar(MEOW).games().stream()
+        Suggestion isaac = recommendations.similar(MEOW).games().stream()
                 .filter(g -> g.appid() == 250900L).findFirst().orElseThrow();
         assertThat(isaac.because()).hasSizeBetween(1, 2).isSubsetOf(mine);
     }
@@ -139,13 +168,14 @@ class RecommendationTests {
                 .doesNotContain(MEOW, "76561198000000002", "76561198000000003");
     }
 
+    /** Si vuelve a salir, es por sus etiquetas: ya no lo recomienda ningún vecino. */
     @Test
     void elAbandonoDeUnVecinoNoCuentaComoRecomendacion() {
-        assertThat(ids(recommendations.similar(MEOW))).contains(250900L);
+        assertThat(fromNeighbors(recommendations.similar(MEOW))).contains(250900L);
         // PixelRogue, el único que tiene Isaac, lo marca como abandonado en la app
         state.setStatus(PIXEL, "250900", new StatusBody("abandonado"));
         try {
-            assertThat(ids(recommendations.similar(MEOW))).doesNotContain(250900L);
+            assertThat(fromNeighbors(recommendations.similar(MEOW))).doesNotContain(250900L);
         } finally {
             state.setStatus(PIXEL, "250900", new StatusBody(""));
         }
@@ -158,8 +188,13 @@ class RecommendationTests {
         assertThat(catalog.notGames(List.of(999001L, 999002L, 999003L))).containsExactly(999001L);
     }
 
-    private static List<Long> ids(SimilarScorer.Result result) {
-        return result.games().stream().map(SimilarScorer.Suggestion::appid).toList();
+    private static List<Long> ids(HybridScorer.Result result) {
+        return result.games().stream().map(Suggestion::appid).toList();
+    }
+
+    /** Los que ha jugado algún perfil parecido. */
+    private static List<Long> fromNeighbors(HybridScorer.Result result) {
+        return result.games().stream().filter(g -> g.players() > 0).map(Suggestion::appid).toList();
     }
 
     @Test

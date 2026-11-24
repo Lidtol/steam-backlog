@@ -827,6 +827,23 @@ dialog[open] {
   color: var(--strong);
 }
 
+/* De dónde sale: una pastilla pequeña para distinguir de un vistazo las dos listas mezcladas */
+.sim-list .sim-source {
+  align-self: flex-start;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--head);
+  border: 1px solid var(--border);
+  color: var(--strong);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.sim-list .sim-source.sim-content {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
 @media (max-width: 480px) {
   .sim-list img {
     width: 84px;
