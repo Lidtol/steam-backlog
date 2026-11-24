@@ -71,6 +71,12 @@
 			<artifactId>spring-boot-starter-security-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- Esperar a lo que pasa en segundo plano (el enriquecimiento) sin Thread.sleep fijos -->
+		<dependency>
+			<groupId>org.awaitility</groupId>
+			<artifactId>awaitility</artifactId>
+			<scope>test</scope>
+		</dependency>
 		<!-- Tests de integración contra un MySQL de verdad en Docker (se saltan si no hay Docker) -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

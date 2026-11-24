@@ -36,7 +36,14 @@ export class App {
   protected readonly filter = signal<Status | ''>('');
   protected readonly progress = signal('');
   protected readonly checking = signal(false);
-  protected readonly detecting = signal(false);
+
+  /** Progreso del enriquecimiento para la barra: solo mientras quedan juegos pendientes. */
+  protected readonly enriching = computed(() => {
+    const e = this.backlog.enrichment();
+    if (!e || e.pending === 0) return null;
+    const total = e.pending + e.done + e.failed;
+    return { done: e.done + e.failed, total };
+  });
 
   /** Juegos con horas sin estado confirmado, para el botón "Repasar mis juegos". */
   protected readonly toReview = computed(() => {
@@ -105,12 +112,12 @@ export class App {
     return this.matches()
       .slice(0, this.maxRows)
       .map((g) => {
-        const hint = this.backlog.saved.store[g.appid];
+        const hint = this.backlog.endless(g.appid);
         return {
           game: g,
           ach: this.backlog.saved.ach[g.appid],
           status: this.backlog.statusOf(g),
-          suggestion: !this.backlog.saved.status[g.appid] && hint?.endless ? hint : null,
+          suggestion: !this.backlog.saved.status[g.appid] ? hint : null,
           stale: this.backlog.isStale(g),
           lastPlayed: ago(g.lastPlayed),
           duration: this.backlog.durations()[g.appid] ?? null,
@@ -139,12 +146,6 @@ export class App {
     this.checking.set(true);
     await this.backlog.checkAchievements((m) => this.progress.set(m));
     this.checking.set(false);
-  }
-
-  protected async detectEndless() {
-    this.detecting.set(true);
-    await this.backlog.detectEndless((m) => this.progress.set(m));
-    this.detecting.set(false);
   }
 
   protected clearFilters() {

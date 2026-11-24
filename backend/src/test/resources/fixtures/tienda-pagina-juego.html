@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<!-- Trozo recortado de la página de un juego en store.steampowered.com (?l=english), con lo que lee StoreTagScraper:
+     los enlaces visibles de las etiquetas y la lista completa en JSON que se pasa a InitAppTagModal. -->
+<html lang="en">
+<head><title>Hades on Steam</title></head>
+<body>
+<div class="glance_tags_ctn popular_tags_ctn">
+    <div class="glance_tags popular_tags" data-appid="1145360">
+        <a href="https://store.steampowered.com/tags/en/Action%20Roguelike/?snr=1_5_9__409" class="app_tag" style="display: none;">
+            Action Roguelike												</a>
+        <a href="https://store.steampowered.com/tags/en/Indie/?snr=1_5_9__409" class="app_tag" style="display: none;">
+            Indie												</a>
+        <div class="app_tag add_button" onclick="ShowAppTagModal( 1145360 )">+</div>
+    </div>
+</div>
+<div class="user_reviews_summary_row">96% of the 270,000 user reviews for this game are positive.</div>
+<script type="text/javascript">
+    $J( function() {
+        InitAppTagModal( 1145360,
+            [{"tagid":42804,"name":"Action Roguelike","count":3352,"browseable":true},{"tagid":19,"name":"Action","count":2600,"browseable":true},{"tagid":1716,"name":"Roguelike","count":2400,"browseable":true},{"tagid":1734,"name":"Fast-Paced","count":1200,"browseable":true},{"tagid":1684,"name":"Mythology","count":1100,"browseable":true},{"tagid":122,"name":"RPG","count":900,"browseable":true},{"tagid":1742,"name":"Story Rich","count":850,"browseable":true},{"tagid":1645,"name":"Hack and Slash","count":800,"browseable":true},{"tagid":492,"name":"Indie","count":700,"browseable":true},{"tagid":4182,"name":"Singleplayer","count":650,"browseable":true},{"tagid":4885,"name":"Dungeon Crawler","count":400,"browseable":true},{"tagid":4747,"name":"Character Customization","count":100,"browseable":true}],
+            [], "#app_tagging_modal", "https:\/\/store.steampowered.com\/tagdata\/", 1, false );
+    } );
+</script>
+</body>
+</html>

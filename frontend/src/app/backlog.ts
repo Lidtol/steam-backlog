@@ -1,5 +1,5 @@
 import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
-import { Api, Duration, Game, StoreInfo } from './api';
+import { Api, ApiError, Duration, Enrichment, Game, Known, StoreInfo } from './api';
 import { Auth } from './auth';
 
 export const STATUS = {
@@ -22,8 +22,8 @@ export interface Achievements {
   minutes: number; // minutos jugados cuando se consultaron, para saber si hay que volver a consultar
 }
 
-/** Juegos más jugados de los que se piden etiquetas aunque no sean candidatos: con ellos se calcula tu perfil. */
-export const PROFILE_GAMES = 30;
+/** Cada cuánto se pregunta al servidor cómo va el enriquecimiento mientras queden juegos pendientes. */
+export const ENRICHMENT_POLL_MS = 5000;
 
 /** Un juego "jugando" que no abres desde hace tantos días se sugiere como abandonado. */
 export const STALE_DAYS = 180;
@@ -42,14 +42,17 @@ export function ago(lastPlayed: number | undefined, now = Date.now()): string {
 }
 
 /**
- * Lo que se guarda en localStorage para cada usuario de Steam. `status` y `duels` viven en el servidor (MySQL):
- * aquí son una copia para arrancar al instante y no perder nada si el servidor no responde.
+ * Lo que se guarda en localStorage para cada usuario de Steam. `status` y `duels` viven en el servidor (MySQL), y
+ * `store` y `tags` los rellena el servidor en segundo plano: aquí son una copia para arrancar al instante y no perder
+ * nada si el servidor no responde.
  */
 export interface Saved {
   status: Record<number, Status>;
   ach: Record<number, Achievements>;
   store: Record<number, StoreInfo>;
   tags: Record<number, string[]>;
+  /** Sugerencias de "juego sin final" descartadas: lo que diga el servidor ya no las vuelve a sacar. */
+  dismissed: Record<number, true>;
   duels: Record<string, number>;
   queue: number[];
   queueTag: string;
@@ -77,6 +80,7 @@ const empty = (): Saved => ({
   ach: {},
   store: {},
   tags: {},
+  dismissed: {},
   duels: {},
   queue: [],
   queueTag: '',
@@ -106,6 +110,13 @@ export class Backlog implements OnDestroy {
   readonly durations = signal<Record<number, Duration>>({});
   private snapshotTimer: ReturnType<typeof setTimeout> | undefined;
 
+  /**
+   * Cómo va el servidor rellenando etiquetas y datos de la tienda de tu biblioteca (null si no se sabe o la
+   * biblioteca no es la tuya).
+   */
+  readonly enrichment = signal<Enrichment | null>(null);
+  private enrichmentTimer: ReturnType<typeof setTimeout> | undefined;
+
   // `saved` puede ser grande (duelos, logros de cientos de juegos), así que se modifica en el sitio en vez de
   // copiarlo. Cada cambio se anuncia subiendo `version`, y todo lo que depende de `saved` la lee.
   saved: Saved = empty();
@@ -131,6 +142,7 @@ export class Backlog implements OnDestroy {
 
   ngOnDestroy() {
     clearTimeout(this.snapshotTimer);
+    clearTimeout(this.enrichmentTimer);
   }
 
   async load(q: string) {
@@ -156,6 +168,8 @@ export class Backlog implements OnDestroy {
   }
 
   private apply({ q, steamid, games, at }: LastLoad) {
+    clearTimeout(this.enrichmentTimer);
+    this.enrichment.set(null);
     this.id.set(steamid);
     this.durations.set({});
     this.lastQuery = q;
@@ -169,7 +183,56 @@ export class Backlog implements OnDestroy {
   /** Sincroniza en cuanto se sepa si hay sesión, y solo si la biblioteca es la tuya. */
   private async syncWhenReady() {
     await this.auth.ready;
-    if (this.editable()) await this.sync();
+    if (!this.editable()) return;
+    await this.sync();
+    await this.watchEnrichment();
+  }
+
+  /**
+   * Pregunta al servidor cómo va el enriquecimiento y, mientras queden juegos pendientes, vuelve a preguntar cada
+   * {@link ENRICHMENT_POLL_MS} ms. Cuando hay juegos nuevos con datos, descarga las etiquetas y los juegos sin final:
+   * al cambiar `version`, el selector y la tabla se recalculan solos.
+   */
+  async watchEnrichment() {
+    clearTimeout(this.enrichmentTimer);
+    const steamid = this.steamid;
+    if (!this.editable()) return;
+    let progress: Enrichment | null = null;
+    try {
+      progress = await this.api.get<Enrichment>('/api/library/enrichment');
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return; // la sesión ha caducado: no tiene sentido seguir
+      // cualquier otro fallo puede ser puntual: se vuelve a intentar en la próxima consulta
+    }
+    if (steamid !== this.steamid) return; // mientras tanto se cargó otro perfil
+    if (progress) {
+      const before = this.enrichment();
+      this.enrichment.set(progress);
+      if (!before || before.done !== progress.done || before.failed !== progress.failed) {
+        await this.loadCatalog();
+      }
+    }
+    if (!progress || progress.pending > 0) {
+      this.enrichmentTimer = setTimeout(() => void this.watchEnrichment(), ENRICHMENT_POLL_MS);
+    }
+  }
+
+  /** Etiquetas y juegos sin final de tu biblioteca, según lo que el servidor ya ha leído de la tienda. */
+  private async loadCatalog() {
+    const steamid = this.steamid;
+    try {
+      const known = await this.api.get<Record<number, Known>>('/api/library/catalog');
+      if (steamid !== this.steamid) return;
+      this.saved.tags = {};
+      this.saved.store = {};
+      for (const [appid, k] of Object.entries(known)) {
+        if (k.tags.length) this.saved.tags[+appid] = k.tags;
+        if (k.store) this.saved.store[+appid] = k.store;
+      }
+      this.persist();
+    } catch {
+      // se queda con lo que ya tenía; se reintenta cuando el progreso vuelva a cambiar
+    }
   }
 
   /** Duraciones estimadas por el servidor (datos públicos: valen para cualquier biblioteca). */
@@ -241,8 +304,7 @@ export class Backlog implements OnDestroy {
     const manual = this.saved.status[g.appid];
     if (manual) return manual;
     const a = this.saved.ach[g.appid];
-    if (a && a.total > 0 && a.achieved === a.total && !this.saved.store[g.appid]?.endless)
-      return 'pasado';
+    if (a && a.total > 0 && a.achieved === a.total && !this.endless(g.appid)) return 'pasado';
     return g.minutes === 0 ? 'sin_tocar' : 'pendiente';
   }
 
@@ -293,20 +355,14 @@ export class Backlog implements OnDestroy {
     if (this.editable()) void this.save(this.api.post('/api/duels', { a, b, winner }));
   }
 
-  /**
-   * Juegos de los que hacen falta etiquetas: tus más jugados (para saber qué te gusta) y los candidatos (para
-   * recomendarlos).
-   */
-  tagTargets() {
-    const candidates = this.candidates();
-    const played = this.games()
-      .filter((g) => g.minutes > 0 && !candidates.includes(g))
-      .slice(0, PROFILE_GAMES); // games() ya está ordenado por horas
-    return [...played, ...candidates];
+  /** Si parece un juego sin final (MMO, solo multijugador...) y no has descartado la sugerencia. */
+  endless(appid: number): StoreInfo | null {
+    const store = this.saved.store[appid];
+    return store?.endless && !this.saved.dismissed[appid] ? store : null;
   }
 
   dismissSuggestion(appid: number) {
-    this.saved.store[appid] = { ...this.saved.store[appid], endless: false };
+    this.saved.dismissed[appid] = true;
     this.persist();
   }
 
@@ -344,57 +400,5 @@ export class Backlog implements OnDestroy {
         ? `Detenido en ${done}/${total}: ${(error as Error).message}. Lo ya consultado se ha guardado.`
         : `Listo: logros de ${done} juegos consultados.`,
     );
-  }
-
-  /** Consulta la tienda de Steam (límite aproximado de 200 peticiones cada 5 min): una a una y parando si Steam limita. */
-  async detectEndless(progress: (msg: string) => void) {
-    const todo = this.games().filter((g) => !this.saved.store[g.appid]); // primero los más jugados
-    await this.storeLoop(todo, 'Tienda', progress, async (g) => {
-      this.saved.store[g.appid] = await this.api.store<StoreInfo>(
-        '/api/storeinfo',
-        { appid: g.appid },
-        progress,
-      );
-    });
-    if (!todo.length) {
-      const n = this.games().filter((g) => this.saved.store[g.appid]?.endless).length;
-      progress(`Listo: ${n} sugerencias.`);
-    }
-  }
-
-  /** Etiquetas de la tienda (ver `tagTargets`): una a una, parando si Steam limita las peticiones. */
-  async loadTags(progress: (msg: string) => void) {
-    const todo = this.tagTargets().filter((g) => !this.saved.tags[g.appid]);
-    await this.storeLoop(todo, 'Etiquetas', progress, async (g) => {
-      const { tags } = await this.api.store<{ tags: string[] }>(
-        '/api/tags',
-        { appid: g.appid },
-        progress,
-      );
-      this.saved.tags[g.appid] = tags;
-    });
-    if (!todo.length) progress('');
-  }
-
-  private async storeLoop(
-    todo: Game[],
-    label: string,
-    progress: (msg: string) => void,
-    fetch: (g: Game) => Promise<void>,
-  ) {
-    const total = todo.length;
-    let done = 0;
-    try {
-      while (todo.length) {
-        await fetch(todo[0]);
-        todo.shift();
-        this.persist();
-        progress(`${label}: ${++done}/${total}`);
-      }
-    } catch (err) {
-      progress(
-        `Detenido en ${done}/${total}: ${(err as Error).message}. Lo ya consultado se ha guardado.`,
-      );
-    }
   }
 }

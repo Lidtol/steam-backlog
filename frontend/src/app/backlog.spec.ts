@@ -17,6 +17,8 @@ describe('Backlog', () => {
   });
 
   afterEach(() => {
+    // Con tu biblioteca cargada se consulta el enriquecimiento: los tests que no van de eso lo dejan sin responder
+    http.match((r) => r.url.startsWith('/api/library/'));
     http.verify();
     localStorage.clear();
   });
@@ -148,12 +150,74 @@ describe('Backlog', () => {
     expect(backlog.isStale(viejo)).toBe(false);
   });
 
-  it('pide etiquetas de los más jugados además de los candidatos', async () => {
-    cached({ status: { 2: 'pasado' } });
+  /** Responde al progreso del enriquecimiento y, si se pide, al catálogo de la biblioteca. */
+  async function enrichment(progress: object, catalog?: object) {
+    http.expectOne('/api/library/enrichment').flush(progress);
+    await flush();
+    if (catalog) {
+      http.expectOne('/api/library/catalog').flush(catalog);
+      await flush();
+    }
+  }
+
+  it('sigue el enriquecimiento del servidor y trae etiquetas y juegos sin final cuando llegan', async () => {
+    cached({});
     const backlog = TestBed.inject(Backlog);
     await session('123');
-    http.expectOne('/api/state').flush({ status: { 2: 'pasado' }, duels: {} });
-    expect(backlog.tagTargets().map((g) => g.appid)).toEqual([2, 1]);
+    http.expectOne('/api/state').flush({ status: {}, duels: {} });
+    await flush();
+
+    await enrichment({ pending: 2, done: 0, failed: 0 }, {});
+    expect(backlog.enrichment()).toEqual({ pending: 2, done: 0, failed: 0 });
+    expect(backlog.saved.tags).toEqual({});
+
+    const version = backlog.version();
+    await Promise.all([
+      backlog.watchEnrichment(), // lo que haría el temporizador al cabo de unos segundos
+      enrichment(
+        { pending: 0, done: 2, failed: 0 },
+        {
+          1: { tags: ['Roguelike', 'Indie'] },
+          2: { tags: [], store: { known: true, endless: true, reason: 'MMO' } },
+        },
+      ),
+    ]);
+    expect(backlog.saved.tags).toEqual({ 1: ['Roguelike', 'Indie'] });
+    expect(backlog.endless(2)?.reason).toBe('MMO');
+    expect(backlog.version()).toBeGreaterThan(version); // el selector y la tabla se recalculan
+    expect(JSON.parse(localStorage.getItem('sb:123')!).tags).toEqual({ 1: ['Roguelike', 'Indie'] });
+  });
+
+  it('si el progreso no cambia no vuelve a pedir el catálogo', async () => {
+    cached({});
+    const backlog = TestBed.inject(Backlog);
+    await session('123');
+    http.expectOne('/api/state').flush({ status: {}, duels: {} });
+    await flush();
+    await enrichment({ pending: 5, done: 1, failed: 0 }, {});
+
+    await Promise.all([backlog.watchEnrichment(), enrichment({ pending: 5, done: 1, failed: 0 })]);
+    http.expectNone('/api/library/catalog');
+  });
+
+  it('una sugerencia de juego sin final descartada no vuelve aunque el servidor la repita', async () => {
+    cached({ ach: { 2: { total: 10, achieved: 10, minutes: 500 } } });
+    const backlog = TestBed.inject(Backlog);
+    await session('123');
+    http.expectOne('/api/state').flush({ status: {}, duels: {} });
+    await flush();
+    const mmo = { 2: { tags: [], store: { known: true, endless: true, reason: 'MMO' } } };
+    await enrichment({ pending: 0, done: 2, failed: 0 }, mmo);
+    expect(backlog.endless(2)).not.toBeNull();
+    expect(backlog.statusOf(games[1])).toBe('pendiente'); // todos los logros, pero sin final: no cuenta como pasado
+
+    backlog.dismissSuggestion(2);
+    await Promise.all([
+      backlog.watchEnrichment(),
+      enrichment({ pending: 0, done: 2, failed: 1 }, mmo),
+    ]);
+    expect(backlog.endless(2)).toBeNull();
+    expect(backlog.statusOf(games[1])).toBe('pasado');
   });
 
   it('ignora una caché corrupta', async () => {

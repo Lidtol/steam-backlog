@@ -25,8 +25,9 @@ import tools.jackson.databind.json.JsonMapper;
  * <ul>
  *   <li>players.json: cuentas de prueba, su nombre personalizado (vanity) y sus amigos.</li>
  *   <li>owned-games.json: bibliotecas con la forma de GetOwnedGames.</li>
- *   <li>catalog.json: juegos con etiquetas y votos, con la forma de SteamSpy appdetails. Al arrancar se vuelca a la
- *   base de datos ({@link GameCatalog}) y desde ahí se lee, igual que lo que la versión real lee de la tienda.</li>
+ *   <li>catalog.json: juegos con etiquetas y votos, con la forma de SteamSpy appdetails. Hace de tienda: no se vuelca
+ *   a la base de datos al arrancar, sino que se lee juego a juego cuando se pide (sobre todo desde el enriquecimiento
+ *   en segundo plano) y se guarda en {@link GameCatalog}, igual que hace la versión real con la tienda.</li>
  * </ul>
  * Los appid y nombres son reales, pero horas, votos, precios y fechas de última partida son inventados. Para añadir juegos o
  * cuentas, edita los JSON manteniendo el formato.
@@ -49,29 +50,33 @@ public class FakeSteamSource implements SteamSource {
 
     private final JsonNode players;
     private final JsonNode ownedGames;
+    /** La "tienda": catalog.json. */
+    private final JsonNode store;
     private final GameCatalog catalog;
 
     FakeSteamSource(JsonMapper json, GameCatalog catalog) {
         this.players = read(json, "fake-steam/players.json");
         this.ownedGames = read(json, "fake-steam/owned-games.json");
+        this.store = read(json, "fake-steam/catalog.json");
         this.catalog = catalog;
-        load(read(json, "fake-steam/catalog.json"));
     }
 
     /**
-     * Vuelca el catálogo falso a la base de datos: solo los juegos que aún no estén, para no repetir trabajo si la
-     * base ya los tiene (H2 en memoria se comparte entre los contextos de los tests).
+     * Como la versión real: guarda en el catálogo la ficha, las etiquetas y las reseñas que da la "tienda". Un juego
+     * que no está en catalog.json es uno que la tienda no conoce.
      */
-    private void load(JsonNode games) {
-        games.properties().forEach(e -> {
-            long appid = Long.parseLong(e.getKey());
-            if (catalog.contains(appid)) return;
-            JsonNode game = e.getValue();
-            catalog.saveStore(appid, storeInfo(game), game.path("name").asString(null), null, "game");
-            catalog.saveReviews(appid, new Reviews(game.path("positive").asLong(), game.path("negative").asLong()));
-            List<String> tags = tags(game);
-            if (!tags.isEmpty()) catalog.saveTags(appid, tags);
-        });
+    @Override
+    public void enrich(String appid) {
+        long id = Long.parseLong(appid);
+        JsonNode game = store.path(appid);
+        if (game.isMissingNode()) {
+            catalog.saveStore(id, new StoreInfo(false, null, null), null, null, null);
+            return;
+        }
+        catalog.saveStore(id, storeInfo(game), game.path("name").asString(null), null, "game");
+        List<String> tags = tags(game);
+        if (!tags.isEmpty()) catalog.saveTags(id, tags);
+        catalog.saveReviews(id, new Reviews(game.path("positive").asLong(), game.path("negative").asLong()));
     }
 
     @Override
@@ -132,9 +137,13 @@ public class FakeSteamSource implements SteamSource {
         return new Achievements(total, achieved);
     }
 
+    /** Lo guardado o, si nunca se ha preguntado, lo que diga la "tienda" (y se guarda, como en la versión real). */
     @Override
     public StoreInfo storeInfo(String appid) {
-        return catalog.storeInfo(Long.parseLong(appid)).orElse(new StoreInfo(false, null, null));
+        return catalog.storeInfo(Long.parseLong(appid)).orElseGet(() -> {
+            enrich(appid);
+            return catalog.storeInfo(Long.parseLong(appid)).orElseThrow();
+        });
     }
 
     /** El catálogo falso no trae las categorías de la tienda, así que se deduce de las etiquetas. */
@@ -168,7 +177,10 @@ public class FakeSteamSource implements SteamSource {
 
     @Override
     public List<String> tags(String appid) {
-        return catalog.tags(Long.parseLong(appid)).orElse(List.of());
+        return catalog.tags(Long.parseLong(appid)).orElseGet(() -> {
+            enrich(appid);
+            return catalog.tags(Long.parseLong(appid)).orElse(List.of());
+        });
     }
 
     /** Las 10 etiquetas más votadas del catálogo, como las da la tienda. */

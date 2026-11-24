@@ -11,9 +11,9 @@
           {{ candidates().length }} juegos candidatos (sin tocar, pendientes y en curso). Elige una
           etiqueta de Steam o ve libre: se enfrentan los {{ top }} que más encajan contigo según tus
           horas, etiquetas, reseñas y duelos anteriores.
-          @if (missingTags()) {
-            Faltan las etiquetas de {{ missingTags() }} juegos (tus más jugados y los candidatos):
-            sin ellas la afinidad es menos precisa.
+          @if (pendingTags()) {
+            Aún faltan las etiquetas de {{ pendingTags() }} juegos: el servidor las está leyendo de
+            la tienda y la lista se irá afinando sola.
           }
         } @else {
           No hay juegos candidatos: todos están pasados, abandonados o sin final.
@@ -35,11 +35,6 @@
             <button type="button" (click)="startRun(t[0])">{{ t[0] }} ({{ t[1] }})</button>
           }
         </div>
-      }
-      @if (missingTags()) {
-        <button type="button" [disabled]="loadingTags()" (click)="loadTags()">
-          Cargar etiquetas
-        </button>
       }
       <span id="pk-progress">{{ progress() }}</span>
     </section>

@@ -131,11 +131,14 @@
         <button type="button" [disabled]="checking()" (click)="checkAchievements()">
           Comprobar logros
         </button>
-        <button type="button" [disabled]="detecting()" (click)="detectEndless()">
-          Buscar juegos sin final
-        </button>
         <span id="progress" role="status">{{ progress() }}</span>
       </div>
+      @if (enriching(); as e) {
+        <div class="enrichment" role="status">
+          <progress [value]="e.done" [max]="e.total"></progress>
+          <small>Completando datos de la tienda: {{ e.done }}/{{ e.total }}</small>
+        </div>
+      }
     </section>
 
     <div class="filters">

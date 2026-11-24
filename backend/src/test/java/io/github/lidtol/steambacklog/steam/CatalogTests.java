@@ -5,8 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.lidtol.steambacklog.steam.SteamSource.Reviews;
 import io.github.lidtol.steambacklog.steam.SteamSource.StoreInfo;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,8 +32,6 @@ class CatalogTests {
     private static final String TAGS_PAGE = """
             <script>InitAppTagModal( APPID, [{"tagid":1,"name":"Roguelike"},{"tagid":2,"name":"Cozy"},\
             {"tagid":3,"name":"Pixel Graphics"}], [], "x" );</script>
-            <span>95% of the 2,000 user reviews for this game are positive.</span>
-            <span>80% of the 100 user reviews in the last 30 days are positive.</span>
             """;
 
     @Autowired
@@ -43,20 +43,34 @@ class CatalogTests {
     @Autowired
     JdbcTemplate jdbc;
 
-    /** Tienda falsa: responde siempre lo mismo y cuenta cuántas veces se le pregunta. */
+    /**
+     * Tienda falsa: responde según el principio de la ruta (appdetails, app, appreviews) o, si se crea con un solo
+     * texto, siempre lo mismo. Cuenta cuántas veces se le pregunta.
+     */
     private static class FakeStore extends StoreClient {
         final AtomicInteger calls = new AtomicInteger();
-        private final String body;
+        final List<String> urls = new CopyOnWriteArrayList<>();
+        private final Map<String, String> bodies;
 
         FakeStore(String body) {
+            this(Map.of("", body));
+        }
+
+        FakeStore(Map<String, String> bodies) {
             super(RestClient.builder());
-            this.body = body;
+            this.bodies = bodies;
         }
 
         @Override
         Response get(String url, Map<String, String> headers) {
             calls.incrementAndGet();
-            return new Response(200, body);
+            urls.add(url);
+            String path = url.replace("https://store.steampowered.com/", "");
+            return bodies.entrySet().stream()
+                    .filter(e -> path.startsWith(e.getKey()))
+                    .max(Map.Entry.comparingByKey(Comparator.comparingInt(String::length)))
+                    .map(e -> new Response(200, e.getValue()))
+                    .orElseThrow();
         }
     }
 
@@ -74,8 +88,6 @@ class CatalogTests {
         RealSteamSource afterRestart = real(unused);
         assertThat(afterRestart.knownTags("990001")).contains(List.of("Roguelike", "Cozy", "Pixel Graphics"));
         assertThat(afterRestart.tags("990001")).containsExactly("Roguelike", "Cozy", "Pixel Graphics");
-        // de las dos cifras de la página se queda con la del total (2.000 reseñas, 95 % positivas)
-        assertThat(afterRestart.knownReviews("990001")).contains(new Reviews(1900, 100));
         assertThat(unused.calls).hasValue(0);
         assertThat(store.calls).hasValue(1);
     }
@@ -126,18 +138,53 @@ class CatalogTests {
     }
 
     @Test
-    void elCatalogoFalsoSeVuelcaALaBaseUnaSolaVez() {
-        int games = jdbc.queryForObject("select count(*) from game", Integer.class);
-        int links = jdbc.queryForObject("select count(*) from game_tag", Integer.class);
+    void enriquecerPideFichaEtiquetasYResenasAunqueYaSeConozcan() {
+        FakeStore store = new FakeStore(Map.of(
+                "api/appdetails", "{\"990007\": {\"success\": true, \"data\": {\"name\": \"Granja\", \"categories\": [{\"id\": 2}]}}}",
+                "app/", TAGS_PAGE.replace("APPID", "990007"),
+                "appreviews/", """
+                        {"success": 1, "query_summary": {"num_reviews": 0, "review_score": 8,
+                          "total_positive": 1900, "total_negative": 100, "total_reviews": 2000}, "reviews": []}"""));
+        RealSteamSource steam = real(store);
+        steam.enrich("990007");
+        steam.enrich("990007"); // la segunda vez vuelve a preguntar: es para refrescar datos antiguos
 
-        FakeSteamSource again = new FakeSteamSource(json, catalog); // como un segundo arranque con la misma base
+        assertThat(store.calls).hasValue(6);
+        assertThat(store.urls.get(2)).contains("appreviews/990007?json=1&num_per_page=0").contains("language=all");
+        assertThat(steam.knownTags("990007")).contains(List.of("Roguelike", "Cozy", "Pixel Graphics"));
+        assertThat(steam.knownReviews("990007")).contains(new Reviews(1900, 100));
+        assertThat(steam.storeInfo("990007")).isEqualTo(new StoreInfo(true, false, ""));
+    }
 
-        assertThat(jdbc.queryForObject("select count(*) from game", Integer.class)).isEqualTo(games);
-        assertThat(jdbc.queryForObject("select count(*) from game_tag", Integer.class)).isEqualTo(links);
-        // Hades: etiquetas por votos y reseñas tal como están en catalog.json
-        assertThat(again.knownTags("1145360").orElseThrow()).startsWith("Roguelike", "Action", "Hack and Slash");
-        assertThat(again.knownReviews("1145360")).contains(new Reviews(260000, 4500));
-        assertThat(again.knownTags("1")).isEmpty();
+    @Test
+    void siLaTiendaNoConoceElJuegoNoPideNadaMas() {
+        FakeStore store = new FakeStore("{\"990008\": {\"success\": false}}");
+        real(store).enrich("990008");
+        assertThat(store.calls).hasValue(1);
+        assertThat(catalog.storeInfo(990008)).contains(new StoreInfo(false, null, null));
+    }
+
+    @Test
+    void lasResenasSoloSeAceptanSiLaRespuestaEsBuena() {
+        assertThat(RealSteamSource.reviews("{\"success\": 2}", json)).isEmpty();
+        assertThat(RealSteamSource.reviews("<html>error</html>", json)).isEmpty();
+        assertThat(RealSteamSource.reviews("{\"success\": 1, \"query_summary\": {\"total_positive\": 5, \"total_negative\": 0}}", json))
+                .contains(new Reviews(5, 0));
+    }
+
+    @Test
+    void elCatalogoFalsoHaceDeTiendaJuegoAJuego() {
+        // Stray: está en catalog.json pero no en ninguna biblioteca, así que el enriquecimiento no lo toca
+        FakeSteamSource fake = new FakeSteamSource(json, catalog);
+        assertThat(fake.knownTags("1332010")).isEmpty(); // al arrancar no se vuelca nada
+
+        fake.enrich("1332010");
+        // etiquetas por votos y reseñas tal como están en catalog.json
+        assertThat(fake.knownTags("1332010").orElseThrow()).startsWith("Cats", "Adventure", "Atmospheric");
+        assertThat(fake.knownReviews("1332010")).contains(new Reviews(85000, 3500));
+        fake.enrich("1"); // no está en catalog.json: la "tienda" no lo conoce
+        assertThat(fake.storeInfo("1").known()).isFalse();
+        assertThat(fake.knownTags("1")).isEmpty();
     }
 
     @Test
