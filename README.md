@@ -36,6 +36,39 @@ Steam no dice cuánto dura un juego y HowLongToBeat no tiene API pública, así 
 1. Si al menos 2 perfiles lo han marcado como **pasado**, la mediana de sus horas.
 2. Si no, y al menos 3 perfiles le han echado más de una hora, la mediana de sus horas (marcada con «≈»: es solo una aproximación).
 
+## Cómo sé que funciona
+
+«¿Qué juegos me recomiendas?» se mide con una evaluación offline *hold-out* (`RecommenderEvaluationTest`):
+
+1. A cada perfil con al menos 5 juegos jugados se le **quitan de la biblioteca** sus juegos más jugados: el 20 %, entre 1 y 5. Son lo que sabemos seguro que le gusta. (Si solo se quitaran de los resultados, el recomendador los descartaría por «ya lo tienes» y siempre saldría 0).
+2. Se le piden 10 recomendaciones comparándolo con todos los demás perfiles.
+3. **Hit@10**: ¿sale al menos uno de los ocultos? **Recall@10**: ¿qué parte de los ocultos sale? Se hace la media de todos los perfiles.
+4. Se compara con un baseline **«más populares»**: los juegos que tienen más perfiles, quitando los tuyos. Si el recomendador no le gana, no aporta nada.
+
+Todo es determinista: el recomendador no usa azar y los perfiles generados salen de una semilla fija (2026). Si cambian las cifras es porque ha cambiado el algoritmo o los datos. El test **falla si el recomendador queda por debajo del baseline** en el tercer conjunto.
+
+| Conjunto | Perfiles evaluados | Recomendador | Hit@10 | Recall@10 |
+|---|---:|---|---:|---:|
+| Steam falso (perfiles a mano) | 6 | SimilarScorer | 0,667 | 0,417 |
+| | | Más populares | 0,667 | 0,472 |
+| Perfiles a mano, con 60 generados como vecinos | 6 | SimilarScorer | **1,000** | **0,778** |
+| | | Más populares | 0,667 | 0,389 |
+| Perfiles a mano + 60 generados | 59 | SimilarScorer | **0,915** | **0,879** |
+| | | Más populares | 0,441 | 0,291 |
+
+Cómo leerlo:
+
+- Con solo los 6 perfiles a mano, cada perfil tiene 5 vecinos: **empata** con el baseline en Hit y pierde un poco en Recall. Con tan pocos, cada perfil mueve la cifra un 17 %, así que no demuestra nada ni a favor ni en contra.
+- Los **perfiles generados** (`TasteProfiles`) parten de 6 grupos de gustos (roguelikes, souls, cozy, coop, metroidvania y RPG). Cada perfil juega muchas horas a la mayoría de los juegos de su grupo y además tiene ruido: a veces un segundo gusto, tres superventas que tiene casi todo el mundo (más probables cuantas más reseñas tienen) y un par de juegos comprados sin abrir. Unos 7 perfiles generados juegan menos de 5 juegos y no se evalúan.
+- La fila del medio es la más honesta: los juegos ocultos los eligió una persona, no el generador, y los generados solo sirven de vecinos.
+
+Limitaciones:
+
+- **El dataset es pequeño y sintético.** 57 juegos en el catálogo y 66 perfiles: en Steam de verdad hay decenas de miles de juegos y una cola larga que aquí no existe.
+- **Los perfiles generados favorecen al recomendador.** Dan por hecho que la gente se agrupa por gustos, que es justo lo que aprovecha el filtrado colaborativo. El ruido lo suaviza, pero la diferencia de la última fila (0,88 frente a 0,29) es más un techo que una promesa.
+- Ocultar los más jugados mide si el recomendador encuentra **lo que más te gusta**, no si descubre algo nuevo o variado (el MMR, que varía la lista, aquí puede restar).
+- No se evalúan los juegos abandonados ni las etiquetas: el evaluador solo ve horas.
+
 ## API y seguridad
 
 - Documentación interactiva en **http://localhost:3000/swagger-ui.html** (OpenAPI en `/v3/api-docs`).
