@@ -38,4 +38,25 @@ public interface OwnedGameRepository extends JpaRepository<OwnedGame, Long> {
             select new io.github.lidtol.steambacklog.repository.AppMinutes(o.appid, o.minutes)
             from OwnedGame o where o.minutes >= :minMinutes and o.appid in :appids""")
     List<AppMinutes> playedMinutes(Collection<Long> appids, long minMinutes);
+
+    /** Perfiles con algún juego guardado: la N del IDF del colaborativo. */
+    @Query("select count(distinct o.steamid) from OwnedGame o")
+    long profilesWithGames();
+
+    /** Cuántos perfiles tienen cada uno de estos juegos (jugados o no): el df del IDF del colaborativo. */
+    @Query("""
+            select new io.github.lidtol.steambacklog.repository.AppCount(o.appid, count(o))
+            from OwnedGame o where o.appid in :appids group by o.appid""")
+    List<AppCount> owners(Collection<Long> appids);
+
+    /**
+     * Perfiles (sin contar {@code steamid}) que han jugado al menos {@code minCommon} de estos juegos. Es el prefiltro
+     * del colaborativo: con menos juegos en común el parecido sale tan bajo que no llegarían a vecinos, así que no
+     * hace falta cargar sus bibliotecas. Lo resuelve el índice idx_owned_game_played (V9) sin leer la tabla.
+     */
+    @Query("""
+            select o.steamid from OwnedGame o
+            where o.minutes > 0 and o.appid in :appids and o.steamid <> :steamid
+            group by o.steamid having count(o) >= :minCommon""")
+    List<String> sharingPlayed(String steamid, Collection<Long> appids, long minCommon);
 }

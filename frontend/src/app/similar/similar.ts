@@ -54,7 +54,18 @@ export class Similar {
     return s.hours >= 10 ? Math.round(s.hours) : s.hours.toFixed(1);
   }
 
+  protected because(s: Suggestion) {
+    return becauseText(s.because ?? []);
+  }
+
   protected hideImage(e: Event) {
     (e.target as HTMLElement).style.visibility = 'hidden';
   }
+}
+
+/** «Porque se parece a Hades y Dead Cells», o '' si el servidor no ha encontrado a qué se parece. */
+export function becauseText(names: string[]) {
+  if (!names.length) return '';
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
+  return `Porque se parece a ${list}`;
 }

@@ -822,6 +822,11 @@ dialog[open] {
   color: var(--muted);
 }
 
+/* El «Porque se parece a...» va antes y más visible que las cifras: es lo que ayuda a decidir */
+.sim-list .sim-because {
+  color: var(--strong);
+}
+
 @media (max-width: 480px) {
   .sim-list img {
     width: 84px;

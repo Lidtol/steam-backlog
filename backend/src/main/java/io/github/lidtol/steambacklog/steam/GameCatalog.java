@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -61,6 +62,19 @@ public class GameCatalog {
         if (g.getStoreState().equals(Game.STORE_MISSING)) return Optional.of(new StoreInfo(false, null, null));
         String reason = g.getEndlessReason() == null ? "" : g.getEndlessReason();
         return Optional.of(new StoreInfo(true, !reason.isEmpty(), reason));
+    }
+
+    /** Etiquetas de varios juegos, cada uno de más a menos votada, en una consulta. Los que no tienen no salen. */
+    public Map<Long, List<String>> tagsOf(Collection<Long> appids) {
+        Map<Long, List<String>> out = new HashMap<>();
+        if (appids.isEmpty()) return out;
+        for (AppTag t : games.tagNamesOf(appids)) out.computeIfAbsent(t.appid(), k -> new ArrayList<>()).add(t.tag());
+        return out;
+    }
+
+    /** De estos juegos, los que la tienda dice que no son un juego (demos, DLC, bandas sonoras, herramientas...). */
+    public Set<Long> notGames(Collection<Long> appids) {
+        return appids.isEmpty() ? Set.of() : games.notGames(appids);
     }
 
     /** Lo que se sabe de un juego: etiquetas (vacía si no se conocen) y si tiene final (null si no se sabe). */

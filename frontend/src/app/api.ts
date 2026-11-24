@@ -85,6 +85,8 @@ export interface Suggestion {
   score: number;
   players: number;
   hours: number;
+  /** Hasta 2 juegos tuyos a los que se parece (vacío si no se conocen sus etiquetas). */
+  because: string[];
 }
 
 export interface SimilarResult {

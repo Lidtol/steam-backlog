@@ -17,7 +17,9 @@ import jakarta.persistence.UniqueConstraint;
 @Entity
 @Table(
         uniqueConstraints = @UniqueConstraint(name = "uk_owned_game", columnNames = {"steamid", "appid"}),
-        indexes = @Index(name = "idx_owned_game_appid", columnList = "appid"))
+        // appid primero: lo usan las consultas por juego (duración, popularidad); con minutes y steamid detrás, el
+        // prefiltro del colaborativo se resuelve solo con el índice (V9)
+        indexes = @Index(name = "idx_owned_game_played", columnList = "appid, minutes, steamid"))
 public class OwnedGame {
 
     @Id

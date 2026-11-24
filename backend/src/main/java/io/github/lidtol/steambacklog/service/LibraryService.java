@@ -11,12 +11,11 @@ import io.github.lidtol.steambacklog.steam.SteamSource.Game;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
@@ -104,15 +103,17 @@ public class LibraryService {
     }
 
     /**
-     * Bibliotecas con las que comparar a un usuario: las de sus amigos de Steam (se descargan si faltan o son
-     * antiguas) y las de cualquier otro perfil que se haya cargado en la app.
+     * Bibliotecas con las que comparar a un usuario: las de los perfiles guardados (sus amigos de Steam, que se
+     * descargan si faltan o son antiguas, y cualquier otro que se haya cargado en la app) que han jugado al menos
+     * {@code minCommon} de los juegos de {@code played}. El filtro lo hace la base de datos: solo se cargan las
+     * bibliotecas que pueden salir como vecinas, no las de todos los perfiles.
      */
-    public Map<String, List<OwnedGame>> others(String steamid) {
+    public Map<String, List<OwnedGame>> neighbors(String steamid, Collection<Long> played, int minCommon) {
         refreshFriends(steamid);
-        Set<String> ids = new LinkedHashSet<>();
-        profiles.findAll().forEach(p -> ids.add(p.getSteamid()));
-        ids.remove(steamid);
+        if (played.isEmpty()) return Map.of();
+        List<String> ids = owned.sharingPlayed(steamid, played, minCommon);
         Map<String, List<OwnedGame>> out = new HashMap<>();
+        if (ids.isEmpty()) return out;
         for (OwnedGame g : owned.findBySteamidIn(ids)) out.computeIfAbsent(g.getSteamid(), k -> new ArrayList<>()).add(g);
         return out;
     }
@@ -132,8 +133,9 @@ public class LibraryService {
                 pool.submit(() -> {
                     slots.acquireUninterruptibly();
                     try {
-                        // Sin enriquecer: con hasta 60 amigos la cola se multiplicaría. De sus juegos las etiquetas
-                        // solo sirven para variar la lista del colaborativo (MMR), que funciona igual sin ellas.
+                        // Sin enriquecer: con hasta 60 amigos la cola se multiplicaría. De sus juegos solo hacen
+                        // falta las etiquetas y el tipo de los que acaban recomendados, y esos los encola
+                        // RecommendationService.
                         save(friend);
                     } catch (RuntimeException e) {
                         // un amigo que falla no impide recomendar con el resto
