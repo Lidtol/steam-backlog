@@ -8,9 +8,11 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import io.github.lidtol.steambacklog.exception.ApiException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,6 +65,12 @@ class ErrorHandlingTests {
             throw new DataIntegrityViolationException("Duplicate entry '1-620' for key 'uk_game_status'");
         }
 
+        /** Como cuando la tienda de Steam responde 429 (StoreClient). */
+        @GetMapping("/api/test-errors/limited")
+        String limited() {
+            throw new ApiException(429, "Steam está limitando las peticiones.", 120);
+        }
+
         @GetMapping("/api/test-errors/boom")
         String boom() {
             throw new IllegalStateException("detalle interno: contraseña=1234");
@@ -108,6 +116,15 @@ class ErrorHandlingTests {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value(containsString("Recarga la página")))
                 .andExpect(content().string(not(containsString("uk_game_status"))));
+    }
+
+    /** Un 429 de Steam lleva la espera en el JSON y en la cabecera, igual que el del límite por IP. */
+    @Test
+    void unApiExceptionConEsperaMandaRetryAfter() throws Exception {
+        mvc.perform(get("/api/test-errors/limited"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "120"))
+                .andExpect(jsonPath("$.retryAfter").value(120));
     }
 
     /** Lo inesperado da un 500 genérico: ni el mensaje de la excepción ni la traza llegan al cliente. */
