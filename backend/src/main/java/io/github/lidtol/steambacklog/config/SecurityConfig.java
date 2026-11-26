@@ -6,6 +6,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -14,6 +15,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -28,14 +30,18 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>La sesión va en una cookie, así que las peticiones que cambian algo (POST, PUT, DELETE) llevan además un
  *       token CSRF: el servidor lo manda en la cookie XSRF-TOKEN y Angular lo devuelve en la cabecera X-XSRF-TOKEN.
  *       Otra web no puede leer esa cookie, así que no puede hacer cambios en tu nombre.</li>
+ *   <li>Cada IP tiene un cupo de peticiones a la API, más pequeño en lo que llama a Steam (RateLimitFilter).</li>
  * </ul>
  */
 @Configuration
+@EnableConfigurationProperties(RateLimitProperties.class)
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http, JsonMapper json) throws Exception {
+    SecurityFilterChain filterChain(HttpSecurity http, JsonMapper json, RateLimiter limiter) throws Exception {
         http
+                // lo primero de todo: una petición rechazada no llega a tocar la sesión ni el token CSRF
+                .addFilterBefore(new RateLimitFilter(limiter, json), SecurityContextHolderFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/state", "/api/status", "/api/dismissed", "/api/duels", "/api/recommendations/**", "/api/stats/**",
                                 "/api/library/**")
@@ -45,9 +51,9 @@ public class SecurityConfig {
                 .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) -> error(json, res, HttpStatus.UNAUTHORIZED,
-                                "Inicia sesión con Steam para usar esto."))
+                                "Inicia sesión con Steam para usar esto.", null))
                         .accessDeniedHandler((req, res, ex) -> error(json, res, HttpStatus.FORBIDDEN,
-                                "Petición rechazada: falta el token de seguridad o ha caducado. Recarga la página.")))
+                                "Petición rechazada: falta el token de seguridad o ha caducado. Recarga la página.", null)))
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
@@ -57,13 +63,13 @@ public class SecurityConfig {
         return http.build();
     }
 
-    /** Los errores de seguridad, con el mismo JSON que el resto de la API. */
-    private static void error(JsonMapper json, HttpServletResponse res, HttpStatus status, String message)
+    /** Los errores de los filtros, que van antes de los controladores, con el mismo JSON que el resto de la API. */
+    static void error(JsonMapper json, HttpServletResponse res, HttpStatus status, String message, Integer retryAfter)
             throws IOException {
         res.setStatus(status.value());
         res.setContentType(MediaType.APPLICATION_JSON_VALUE);
         res.setCharacterEncoding("UTF-8");
-        json.writeValue(res.getOutputStream(), new ApiError(message, null));
+        json.writeValue(res.getOutputStream(), new ApiError(message, retryAfter));
     }
 
     /**

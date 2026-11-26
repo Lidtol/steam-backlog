@@ -151,6 +151,17 @@ function toApiError(e: unknown): ApiError {
   if (!(e instanceof HttpErrorResponse)) return new ApiError(String(e), 0);
   if (e.status === 0) return new ApiError('No puedo conectar con el servidor. ¿Está en marcha?', 0);
   const body = e.error;
-  if (typeof body?.error === 'string') return new ApiError(body.error, e.status, body.retryAfter);
-  return new ApiError(`El servidor respondió ${e.status} de forma inesperada`, e.status);
+  const wait = retryAfter(e);
+  if (typeof body?.error === 'string') return new ApiError(body.error, e.status, wait);
+  return new ApiError(`El servidor respondió ${e.status} de forma inesperada`, e.status, wait);
+}
+
+/**
+ * Segundos que hay que esperar tras un 429. El servidor los manda en el JSON y en la cabecera Retry-After; la
+ * cabecera sirve también si el 429 no viene del servidor sino de algo que haya delante (un proxy) sin nuestro JSON.
+ */
+function retryAfter(e: HttpErrorResponse): number | undefined {
+  if (typeof e.error?.retryAfter === 'number') return e.error.retryAfter;
+  const header = Number(e.headers?.get('Retry-After'));
+  return header > 0 ? header : undefined;
 }

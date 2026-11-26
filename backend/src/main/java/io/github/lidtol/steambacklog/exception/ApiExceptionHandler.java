@@ -4,6 +4,7 @@ import io.github.lidtol.steambacklog.dto.ApiError;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.ErrorResponse;
@@ -23,9 +24,12 @@ class ApiExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
+    /** Si hay que esperar (429), los segundos van en el JSON y en la cabecera Retry-After, como en el límite por IP. */
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ApiError> handle(ApiException e) {
-        return ResponseEntity.status(e.status()).body(new ApiError(e.getMessage(), e.retryAfter()));
+        ResponseEntity.BodyBuilder res = ResponseEntity.status(e.status());
+        if (e.retryAfter() != null) res.header(HttpHeaders.RETRY_AFTER, String.valueOf(e.retryAfter()));
+        return res.body(new ApiError(e.getMessage(), e.retryAfter()));
     }
 
     /** ?explore=abc o ?short=quizas: se dice qué parámetro está mal y qué se esperaba. */
