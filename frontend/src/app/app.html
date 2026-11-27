@@ -13,6 +13,9 @@
             </button>
           }
           <button type="button" class="ghost" (click)="logout()">Cerrar sesión</button>
+          <button type="button" class="ghost" (click)="deleteDialog.showModal()">
+            Borrar mis datos
+          </button>
         } @else if (auth.me()) {
           <button type="button" class="primary" (click)="auth.login()">
             Iniciar sesión con Steam
@@ -260,7 +263,42 @@
       }
     }
   }
+
+  <footer class="privacy">
+    <p>
+      <strong>Qué se guarda.</strong> Al cargar un perfil, el servidor guarda su biblioteca pública
+      de Steam (juegos, horas y logros) y la de sus amigos, para recomendar juegos a partir de
+      perfiles parecidos y para las estadísticas. Si inicias sesión, también los estados que eliges
+      y tus duelos. Los perfiles que nunca inician sesión se borran si nadie los consulta en 30
+      días; los tuyos, cuando pulsas «Borrar mis datos». Este navegador guarda una copia que se
+      borra al cerrar sesión. Las fuentes vienen de Google Fonts y las portadas, de los servidores
+      de Steam, que ven tu IP al descargarlas.
+    </p>
+  </footer>
 </main>
+
+<dialog #deleteDialog id="delete" aria-labelledby="del-title">
+  <div class="pk-head">
+    <h2 id="del-title">¿Borrar tus datos?</h2>
+    <button type="button" class="ghost" aria-label="Cerrar" (click)="deleteDialog.close()">
+      ✕
+    </button>
+  </div>
+  <p>
+    Se borrarán del servidor tu biblioteca, los estados que has elegido, tus duelos, tu historial y
+    tus logros, y se cerrará la sesión. No se puede deshacer. Tu cuenta de Steam no se toca: si
+    vuelves a entrar, empiezas de cero.
+  </p>
+  @if (deleteError()) {
+    <p class="sim-status error" role="alert">{{ deleteError() }}</p>
+  }
+  <div class="del-actions">
+    <button type="button" class="ghost" (click)="deleteDialog.close()">Cancelar</button>
+    <button type="button" class="danger" [disabled]="deleting()" (click)="deleteAccount()">
+      {{ deleting() ? 'Borrando…' : 'Borrar mis datos' }}
+    </button>
+  </div>
+</dialog>
 
 <app-picker #picker />
 <app-similar #similar />

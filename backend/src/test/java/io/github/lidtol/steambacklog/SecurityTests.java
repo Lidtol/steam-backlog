@@ -22,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.context.ActiveProfiles;
@@ -39,6 +40,9 @@ class SecurityTests {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     private static UsernamePasswordAuthenticationToken as(String steamid) {
         return UsernamePasswordAuthenticationToken.authenticated(steamid, null, List.of());
@@ -111,6 +115,9 @@ class SecurityTests {
                 .andExpect(jsonPath("$.steamid").value(MEOW))
                 .andExpect(jsonPath("$.name").value("meowtester"));
         mvc.perform(get("/api/state").session(session)).andExpect(status().isOk());
+        // se anota el inicio de sesión: con eso la limpieza de perfiles de terceros ya no lo borra
+        assertThat(jdbc.queryForObject("select last_login_at from profile where steamid = ?", Object.class, MEOW))
+                .isNotNull();
 
         // 4. La misma respuesta de Steam no vale dos veces (el state ya se ha gastado)
         mvc.perform(get(URI.create(link)).session(session))

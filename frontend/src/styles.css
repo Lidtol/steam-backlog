@@ -760,6 +760,34 @@ dialog[open] {
   margin-top: 1.25rem;
 }
 
+/* ─── PRIVACIDAD: AVISO Y BORRAR MIS DATOS ─── */
+
+.privacy {
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+#delete {
+  width: min(32rem, 94vw);
+}
+
+.del-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin-top: 1.25rem;
+}
+
+/* Acción que no se puede deshacer: el color de los errores, para que no se confunda con la principal. */
+.danger {
+  color: var(--error);
+  border-color: var(--error);
+}
+
 /* ─── RECOMENDACIONES DE PERFILES PARECIDOS ─── */
 
 .sim-info,

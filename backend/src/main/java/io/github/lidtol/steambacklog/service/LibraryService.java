@@ -3,7 +3,6 @@ package io.github.lidtol.steambacklog.service;
 import io.github.lidtol.steambacklog.exception.ApiException;
 import io.github.lidtol.steambacklog.model.AchievementProgress;
 import io.github.lidtol.steambacklog.model.OwnedGame;
-import io.github.lidtol.steambacklog.model.Profile;
 import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
 import io.github.lidtol.steambacklog.repository.ProfileRepository;
 import io.github.lidtol.steambacklog.steam.SteamSource;
@@ -79,7 +78,8 @@ public class LibraryService {
         Optional<List<Game>> games = steam.ownedGames(steamid);
         tx.executeWithoutResult(s -> {
             // primero el perfil: los juegos apuntan a él (clave foránea) y se insertan en cuanto se guardan
-            profiles.saveAndFlush(new Profile(steamid, Instant.now()));
+            profiles.ensure(steamid);
+            profiles.markLibrary(steamid, Instant.now());
             games.ifPresent(list -> {
                 owned.deleteAllOf(steamid);
                 owned.saveAll(list.stream()

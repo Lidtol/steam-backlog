@@ -19,6 +19,9 @@ public class Profile {
      */
     private Instant libraryAt;
 
+    /** Último inicio de sesión con Steam; null si es un perfil de otro (un amigo o un perfil consultado). */
+    private Instant lastLoginAt;
+
     protected Profile() {}
 
     public Profile(String steamid, Instant libraryAt) {
@@ -32,5 +35,9 @@ public class Profile {
 
     public Instant getLibraryAt() {
         return libraryAt;
+    }
+
+    public Instant getLastLoginAt() {
+        return lastLoginAt;
     }
 }

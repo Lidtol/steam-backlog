@@ -2,6 +2,7 @@ package io.github.lidtol.steambacklog.controller;
 
 import io.github.lidtol.steambacklog.auth.SteamLogin;
 import io.github.lidtol.steambacklog.dto.MeResponse;
+import io.github.lidtol.steambacklog.service.PrivacyService;
 import io.github.lidtol.steambacklog.steam.SteamSource;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -56,12 +57,15 @@ public class AuthController {
 
     private final SteamLogin login;
     private final SteamSource steam;
+    private final PrivacyService privacy;
     private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
     private final String publicUrl;
 
-    AuthController(SteamLogin login, SteamSource steam, @Value("${app.public-url:}") String publicUrl) {
+    AuthController(SteamLogin login, SteamSource steam, PrivacyService privacy,
+                   @Value("${app.public-url:}") String publicUrl) {
         this.login = login;
         this.steam = steam;
+        this.privacy = privacy;
         this.publicUrl = publicUrl.replaceAll("/+$", "");
     }
 
@@ -100,6 +104,8 @@ public class AuthController {
         context.setAuthentication(auth);
         SecurityContextHolder.setContext(context);
         contexts.saveContext(context, request, response);
+        // desde ahora es un usuario y no un perfil de terceros: la limpieza diaria no lo borra
+        privacy.recordLogin(steamid.get());
         steam.personaName(steamid.get()).ifPresent(name -> request.getSession().setAttribute(NAME, name));
         return redirect(URI.create(base + "/"));
     }
