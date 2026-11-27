@@ -61,7 +61,7 @@ class MySqlIntegrationTests {
     void lasMigracionesSeAplicanEnMySql() {
         List<String> versions = jdbc.queryForList(
                 "select version from flyway_schema_history where success = 1 order by installed_rank", String.class);
-        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10");
         assertThat(jdbc.queryForObject("select database()", String.class)).isEqualTo(MYSQL.getDatabaseName());
 
         // V5 y V8: las tablas con datos de un perfil apuntan a profile y se borran con él
@@ -79,6 +79,12 @@ class MySqlIntegrationTests {
                 order by column_name""", String.class);
         assertThat(columns).containsExactly("enrich_attempts", "enrich_error", "enrich_next_at", "enrich_priority",
                 "enrich_state", "enriched_at");
+
+        // V10: el último inicio de sesión, que separa a los usuarios de los perfiles de terceros
+        assertThat(jdbc.queryForObject("""
+                select count(*) from information_schema.columns
+                where table_schema = database() and table_name = 'profile' and column_name = 'last_login_at'""",
+                Integer.class)).isEqualTo(1);
     }
 
     @Test
