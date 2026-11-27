@@ -130,6 +130,7 @@
             Repasar mis juegos{{ toReview() ? ' (' + toReview() + ')' : '' }}
           </button>
           <button type="button" (click)="stats.open()">Estadísticas</button>
+          <button type="button" (click)="friends.open()">Mis amigos</button>
         }
       </div>
       @if (enriching(); as e) {
@@ -269,7 +270,8 @@
       <strong>Qué se guarda.</strong> Al cargar un perfil, el servidor guarda su biblioteca pública
       de Steam (juegos, horas y logros) y la de sus amigos, para recomendar juegos a partir de
       perfiles parecidos y para las estadísticas. Si inicias sesión, también los estados que eliges
-      y tus duelos. Los perfiles que nunca inician sesión se borran si nadie los consulta en 30
+      y tus duelos. En «Mis amigos» se muestran el nombre y el avatar públicos de tus amigos, que
+      se piden a Steam en el momento y no se guardan. Los perfiles que nunca inician sesión se borran si nadie los consulta en 30
       días; los tuyos, cuando pulsas «Borrar mis datos». Este navegador guarda una copia que se
       borra al cerrar sesión. Las fuentes vienen de Google Fonts y las portadas, de los servidores
       de Steam, que ven tu IP al descargarlas.
@@ -304,3 +306,4 @@
 <app-similar #similar />
 <app-review #review />
 <app-stats #stats />
+<app-friends #friends (pick)="load($event)" />

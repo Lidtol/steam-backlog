@@ -1,0 +1,47 @@
+<dialog #dialog id="friends" aria-labelledby="fr-title">
+  <div class="pk-head">
+    <h2 id="fr-title">Mis amigos</h2>
+    <button type="button" class="ghost" aria-label="Cerrar" (click)="close()">✕</button>
+  </div>
+
+  <p class="sim-info">
+    Tus amigos de Steam, primero los que más juegos tienen en común contigo. Pulsa uno para ver su
+    biblioteca.
+  </p>
+
+  @if (loading()) {
+    <p class="sim-status" role="status">
+      <span class="spinner" aria-hidden="true"></span>Buscando a tus amigos… La primera vez puede
+      tardar: hay que descargar sus bibliotecas.
+    </p>
+  } @else if (error()) {
+    <p class="sim-status error" role="alert">{{ error() }}</p>
+    <button type="button" (click)="refresh()">Reintentar</button>
+  } @else if (friends(); as list) {
+    @if (!list.length) {
+      <p class="sim-status">
+        No veo a tus amigos: haz pública tu lista de amigos en Steam (o añade alguno) y vuelve a
+        probar.
+      </p>
+    } @else {
+      <ul class="sim-list fr-list">
+        @for (f of list; track f.steamid) {
+          <li>
+            <button type="button" [disabled]="!f.games" (click)="choose(f)">
+              @if (f.avatar) {
+                <img alt="" loading="lazy" [src]="f.avatar" (error)="hideImage($event)" />
+              } @else {
+                <span class="fr-initial" aria-hidden="true">{{ name(f).charAt(0) }}</span>
+              }
+              <span>
+                <strong>{{ name(f) }}</strong>
+                <small>{{ text(f) }}</small>
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+      <button type="button" (click)="refresh()">Actualizar</button>
+    }
+  }
+</dialog>

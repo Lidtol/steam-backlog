@@ -33,7 +33,7 @@ services:
       DB_URL: jdbc:mysql://db:3306/steam_backlog
       DB_USER: steam
       DB_PASSWORD: ${DB_PASSWORD}
-      STEAM_API_KEY: ${STEAM_API_KEY:-}
+      STEAM_API_KEY: ${STEAM_API_KEY:?Pon STEAM_API_KEY en .env.docker}
       PUBLIC_URL: ${PUBLIC_URL:?Pon PUBLIC_URL en .env.docker}
     ports:
       # Solo en este ordenador: desde internet se entra por el túnel (o el proxy del PaaS), que pone el HTTPS

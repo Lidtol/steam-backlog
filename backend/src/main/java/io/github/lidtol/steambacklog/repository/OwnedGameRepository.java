@@ -59,4 +59,21 @@ public interface OwnedGameRepository extends JpaRepository<OwnedGame, Long> {
             where o.minutes > 0 and o.appid in :appids and o.steamid <> :steamid
             group by o.steamid having count(o) >= :minCommon""")
     List<String> sharingPlayed(String steamid, Collection<Long> appids, long minCommon);
+
+    /** Cuántos juegos guardados tiene cada uno de estos perfiles. Los que no tienen ninguno no salen. */
+    @Query("""
+            select new io.github.lidtol.steambacklog.repository.ProfileCount(o.steamid, count(o))
+            from OwnedGame o where o.steamid in :steamids group by o.steamid""")
+    List<ProfileCount> gameCounts(Collection<String> steamids);
+
+    /**
+     * Cuántos juegos tiene cada uno de estos perfiles en común con {@code steamid}. Se cruza la tabla consigo misma en
+     * vez de pasar los appid de {@code steamid} en un IN: una biblioteca grande tiene miles.
+     */
+    @Query("""
+            select new io.github.lidtol.steambacklog.repository.ProfileCount(o.steamid, count(o))
+            from OwnedGame o, OwnedGame m
+            where m.steamid = :steamid and m.appid = o.appid and o.steamid in :steamids
+            group by o.steamid""")
+    List<ProfileCount> commonCounts(String steamid, Collection<String> steamids);
 }

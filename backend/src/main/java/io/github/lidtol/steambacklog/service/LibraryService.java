@@ -118,8 +118,11 @@ public class LibraryService {
         return out;
     }
 
-    /** Descarga en paralelo (con un tope) las bibliotecas de amigos que falten o estén caducadas. */
-    private void refreshFriends(String steamid) {
+    /**
+     * Descarga en paralelo (con un tope) las bibliotecas de amigos que falten o estén caducadas. La usan el
+     * colaborativo y la lista de amigos.
+     */
+    void refreshFriends(String steamid) {
         Instant stale = Instant.now().minus(FRESH);
         List<String> todo = steam.friends(steamid).stream()
                 .filter(f -> profiles.findById(f)

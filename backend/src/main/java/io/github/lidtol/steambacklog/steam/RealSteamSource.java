@@ -3,6 +3,7 @@ package io.github.lidtol.steambacklog.steam;
 import io.github.lidtol.steambacklog.exception.ApiException;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class RealSteamSource implements SteamSource {
 
     private static final Pattern NO_STATS = Pattern.compile("no stats", Pattern.CASE_INSENSITIVE);
+    private static final int SUMMARIES_PER_CALL = 100;
 
     private final SteamApi steam;
     private final StoreClient storeClient;
@@ -195,6 +197,30 @@ public class RealSteamSource implements SteamSource {
             return out;
         } catch (SteamApi.SteamError e) {
             return List.of();
+        }
+    }
+
+    /**
+     * GetPlayerSummaries acepta hasta 100 SteamID por petición: con 60 amigos es una sola llamada en vez de 60.
+     * avatarmedium es de 64 px, el tamaño al que se pinta.
+     */
+    @Override
+    public List<Player> players(Collection<String> steamids) {
+        List<String> ids = List.copyOf(steamids);
+        List<Player> out = new ArrayList<>();
+        try {
+            for (int from = 0; from < ids.size(); from += SUMMARIES_PER_CALL) {
+                String batch = String.join(",", ids.subList(from, Math.min(ids.size(), from + SUMMARIES_PER_CALL)));
+                JsonNode players = steam.get("ISteamUser/GetPlayerSummaries/v2", Map.of("steamids", batch))
+                        .path("response").path("players");
+                for (JsonNode p : players) {
+                    out.add(new Player(p.path("steamid").asString(), p.path("personaname").asString(""),
+                            p.path("avatarmedium").asString("")));
+                }
+            }
+            return out;
+        } catch (SteamApi.SteamError e) {
+            throw new ApiException(502, e.getMessage());
         }
     }
 

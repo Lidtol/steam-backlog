@@ -44,7 +44,7 @@ public class SecurityConfig {
                 .addFilterBefore(new RateLimitFilter(limiter, json), SecurityContextHolderFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/state", "/api/status", "/api/dismissed", "/api/duels", "/api/recommendations/**", "/api/stats/**",
-                                "/api/library/**", "/api/me")
+                                "/api/library/**", "/api/me", "/api/friends")
                         .authenticated()
                         .anyRequest().permitAll())
                 .csrf(csrf -> csrf.spa())

@@ -1,6 +1,7 @@
 package io.github.lidtol.steambacklog.steam;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,6 +30,9 @@ public interface SteamSource {
 
     record Reviews(long positive, long negative) {}
 
+    /** Datos públicos de un perfil. {@code avatar}: URL de la imagen, vacía si no tiene. */
+    record Player(String steamid, String name, String avatar) {}
+
     /** Nombre personalizado (vanity) → SteamID64. Vacío si no existe. */
     Optional<String> resolveVanity(String vanity);
 
@@ -49,6 +53,12 @@ public interface SteamSource {
 
     /** SteamID64 de los amigos. Vacía si la lista de amigos es privada. */
     List<String> friends(String steamid);
+
+    /**
+     * Nombre y avatar de varios perfiles a la vez, para la lista de amigos. Los que Steam no conoce no salen. Lanza
+     * {@code ApiException} 502 si Steam falla.
+     */
+    List<Player> players(Collection<String> steamids);
 
     /**
      * Etiquetas que ya se conocen, sin pedir nada a la tienda: los recomendadores las usan para no gastar

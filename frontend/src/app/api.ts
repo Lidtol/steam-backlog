@@ -105,6 +105,18 @@ export interface SimilarResult {
   games: Suggestion[];
 }
 
+/**
+ * Un amigo de Steam. `games` es null si su biblioteca aún no se ha descargado y 0 si es privada o está vacía;
+ * `common`, los juegos que tenéis los dos. `avatar` puede venir vacío.
+ */
+export interface Friend {
+  steamid: string;
+  name: string;
+  avatar: string;
+  games: number | null;
+  common: number;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,

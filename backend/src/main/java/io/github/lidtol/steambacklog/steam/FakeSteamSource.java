@@ -186,6 +186,17 @@ public class FakeSteamSource implements SteamSource {
     }
 
     @Override
+    public List<Player> players(Collection<String> steamids) {
+        List<Player> out = new ArrayList<>();
+        for (String id : steamids) {
+            JsonNode p = players.path(id);
+            if (p.isMissingNode()) continue; // como Steam: un perfil que no existe no sale
+            out.add(new Player(id, p.path("personaname").asString(""), p.path("avatarfull").asString("")));
+        }
+        return out;
+    }
+
+    @Override
     public Optional<List<String>> knownTags(String appid) {
         return catalog.tags(Long.parseLong(appid));
     }

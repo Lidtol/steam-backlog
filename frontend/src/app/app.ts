@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Game } from './api';
 import { Auth } from './auth';
 import { Backlog, STATUSES, Status, ago } from './backlog';
+import { Friends } from './friends/friends';
 import { Picker } from './picker/picker';
 import { Review } from './review/review';
 import { Similar } from './similar/similar';
@@ -15,7 +16,7 @@ const LOGIN_ERRORS: Record<string, string> = {
 
 @Component({
   selector: 'app-root',
-  imports: [Picker, Similar, Review, Stats],
+  imports: [Picker, Similar, Review, Stats, Friends],
   templateUrl: './app.html',
 })
 export class App {
