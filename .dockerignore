@@ -1,0 +1,15 @@
+# Lo primero: la clave de Steam nunca entra en la imagen. Las variables se pasan al arrancar el contenedor.
+.env
+.env.*
+!.env.example
+
+# Se generan dentro del build; copiarlos solo lo haría más lento (o mezclaría builds viejos).
+**/node_modules
+frontend/.angular
+backend/target
+backend/src/main/resources/static
+
+.git
+.github
+.vscode
+test-data

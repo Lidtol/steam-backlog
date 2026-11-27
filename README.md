@@ -183,9 +183,40 @@ Abre http://localhost:4200.
 
 `./dev.sh --offline` usa un Steam falso (`backend/src/main/resources/fake-steam`) y una base de datos H2 en memoria: no hace falta ni clave, ni red, ni MySQL. Al arrancar se carga en la base de datos todo el catálogo falso, como un servidor que ya lleva tiempo en marcha: así `nuevo`, que no tiene amigos ni vecinos, recibe recomendaciones por contenido. «Iniciar sesión con Steam» abre una página para elegir una cuenta de prueba. Cuentas de prueba: `meowtester`, `soulsenjoyer`, `coopsquad`, `pixelrogue`, `cozycorner`, `metroidmaker`, `privado`, `nuevo`.
 
+## Despliegue
+
+La app se sirve desde un ordenador propio con Docker, y un túnel de Cloudflare la saca a internet con HTTPS sin abrir puertos en el router.
+
+- **`Dockerfile`**: compila el Angular con Node y el backend con Maven, y deja una imagen con solo el JRE y el `.jar`, con un usuario que no es root. Spring Boot sirve también el front, así que web y API van por el mismo origen.
+- **`docker-compose.yml`**: la app y MySQL 8.4, con los datos en el volumen `mysql-data`. La app espera a que MySQL pase su healthcheck y Flyway migra al arrancar. MySQL no se publica, y la app solo escucha en `127.0.0.1:3000`.
+- **Perfil `prod`** (`application-prod.properties`, lo activa la imagen):
+  - Escucha en `0.0.0.0` dentro del contenedor y se fía de las cabeceras `X-Forwarded-*` del proxy, así el rate limit ve la IP real.
+  - La cookie de sesión es `Secure` y la sesión dura 7 días.
+  - Swagger está desactivado.
+  - **`PUBLIC_URL` es obligatoria**: sin ella, o si no es `https://` (salvo `http://localhost`), la app no arranca. Así el inicio de sesión con Steam nunca sale de la cabecera `Host`, que la escribe el cliente.
+
+### Probarlo en local
+
+```bash
+cp .env.docker.example .env.docker      # rellena DB_PASSWORD, MYSQL_ROOT_PASSWORD y STEAM_API_KEY
+docker compose --env-file .env.docker up --build
+```
+
+Abre http://localhost:3000. Las variables van en `.env.docker` y no en `.env` porque ese lo lee también `./dev.sh`. Si estuvieran juntas, el inicio de sesión en desarrollo volvería a la dirección del despliegue.
+
+### Publicarlo con un túnel de Cloudflare
+
+1. Instala `cloudflared` (en Windows: `winget install --id Cloudflare.cloudflared`).
+2. Abre el túnel y déjalo abierto: `cloudflared tunnel --url http://localhost:3000`. Escribe una dirección del tipo `https://palabras-al-azar.trycloudflare.com`.
+3. Pon esa dirección en `PUBLIC_URL` dentro de `.env.docker` y arranca o reinicia la app con `docker compose --env-file .env.docker up -d --build`.
+4. Entra en esa dirección e inicia sesión con Steam. En Steam no hay que registrar nada: el realm es la propia `PUBLIC_URL`.
+
+El túnel rápido cambia de dirección cada vez que se abre, y entonces hay que repetir el paso 3. Para tener una dirección fija hace falta un dominio en Cloudflare y un túnel con nombre (`cloudflared tunnel create`).
+
+Limitaciones: la web solo está disponible mientras el ordenador y el túnel estén encendidos. Además, las sesiones viven en memoria, así que al reiniciar la app hay que volver a iniciar sesión.
+
 ## Ideas pendientes
 
-- Despliegue (Render, Fly.io, Railway). Detrás de un proxy, define `PUBLIC_URL` para que Steam vuelva a la dirección correcta.
 - Guardar las sesiones en la base de datos (Spring Session) para no perderlas al reiniciar el servidor
 
 ## Licencia

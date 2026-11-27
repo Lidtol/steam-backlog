@@ -1,0 +1,45 @@
+# La app y su MySQL. Uso: copiar .env.docker.example a .env.docker, rellenarlo y
+#   docker compose --env-file .env.docker up --build
+# Un fichero aparte y no el .env: ese lo lee también ./dev.sh, y con el PUBLIC_URL del despliegue el inicio de
+# sesión en local volvería al túnel. Los valores con «:?» son obligatorios: compose avisa si faltan.
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: steam_backlog
+      MYSQL_USER: steam
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Pon DB_PASSWORD en .env.docker}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Pon MYSQL_ROOT_PASSWORD en .env.docker}
+    volumes:
+      - mysql-data:/var/lib/mysql # los datos sobreviven a `docker compose down` (no a `down -v`)
+    # Sin «ports»: MySQL solo es accesible para la app, por la red interna de compose.
+    healthcheck:
+      # Por TCP y no por el socket: mientras MySQL se inicializa la primera vez, arranca un servidor temporal
+      # sin red que ya respondería al socket, y la app intentaría conectarse antes de tiempo.
+      # Con $$ la contraseña la lee el propio contenedor, en vez de quedar escrita en su configuración.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy # Flyway migra al arrancar: necesita la base ya lista
+    environment:
+      DB_URL: jdbc:mysql://db:3306/steam_backlog
+      DB_USER: steam
+      DB_PASSWORD: ${DB_PASSWORD}
+      STEAM_API_KEY: ${STEAM_API_KEY:-}
+      PUBLIC_URL: ${PUBLIC_URL:?Pon PUBLIC_URL en .env.docker}
+    ports:
+      # Solo en este ordenador: desde internet se entra por el túnel (o el proxy del PaaS), que pone el HTTPS
+      # y la cabecera X-Forwarded-For. Abierto a la red local, cualquiera podría inventarse esa cabecera.
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
