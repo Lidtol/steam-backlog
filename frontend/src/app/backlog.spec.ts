@@ -328,6 +328,21 @@ describe('Backlog', () => {
     await session(null);
   });
 
+  it('sigue funcionando si localStorage está lleno o bloqueado', async () => {
+    const backlog = TestBed.inject(Backlog);
+    await session(null);
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Sin espacio', 'QuotaExceededError');
+    });
+    const before = backlog.version();
+    try {
+      expect(() => backlog.persist()).not.toThrow();
+      expect(backlog.version()).toBe(before + 1); // la tabla se vuelve a pintar igualmente
+    } finally {
+      full.mockRestore();
+    }
+  });
+
   it('dice hace cuánto se jugó', () => {
     const now = Date.UTC(2026, 10, 16);
     const s = (days: number) => now / 1000 - days * 86400;

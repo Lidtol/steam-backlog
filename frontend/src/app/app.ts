@@ -32,6 +32,8 @@ export class App {
       ? ''
       : new Date(at).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
   });
+  protected readonly deleting = signal(false);
+  protected readonly deleteError = signal('');
   protected readonly search = signal('');
   protected readonly filter = signal<Status | ''>('');
 
@@ -71,11 +73,28 @@ export class App {
     else if (this.loaded()) void this.backlog.loadDurations();
   }
 
+  /**
+   * Tras cerrar sesión o borrar tus datos se recarga la página de inicio: así desaparece también la biblioteca que
+   * sigue en pantalla y en memoria, y el siguiente que use el ordenador no ve nada tuyo.
+   */
   protected async logout() {
     try {
       await this.auth.logout();
+      location.assign('/');
     } catch (err) {
       this.msg.set((err as Error).message);
+    }
+  }
+
+  protected async deleteAccount() {
+    this.deleting.set(true);
+    this.deleteError.set('');
+    try {
+      await this.auth.deleteAccount();
+      location.assign('/');
+    } catch (err) {
+      this.deleteError.set((err as Error).message);
+      this.deleting.set(false);
     }
   }
 

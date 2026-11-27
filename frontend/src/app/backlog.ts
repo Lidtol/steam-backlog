@@ -344,7 +344,11 @@ export class Backlog implements OnDestroy {
   }
 
   persist() {
-    localStorage.setItem(`sb:${this.steamid}`, JSON.stringify(this.saved));
+    try {
+      localStorage.setItem(`sb:${this.steamid}`, JSON.stringify(this.saved));
+    } catch {
+      // sin espacio o almacenamiento bloqueado: el cambio sigue en memoria y se guarda en el servidor
+    }
     this.version.update((v) => v + 1);
   }
 

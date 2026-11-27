@@ -145,6 +145,14 @@ export class Api {
       throw toApiError(e);
     }
   }
+
+  async delete<T>(url: string, params: Params = {}): Promise<T> {
+    try {
+      return await firstValueFrom(this.http.delete<T>(url, { params }));
+    } catch (e) {
+      throw toApiError(e);
+    }
+  }
 }
 
 function toApiError(e: unknown): ApiError {
