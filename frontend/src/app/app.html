@@ -164,6 +164,11 @@
           <option [value]="s[0]" [selected]="s[0] === filter()">{{ s[1] }}</option>
         }
       </select>
+      <select id="sort" aria-label="Ordenar juegos" (change)="setSort($any($event.target).value)">
+        @for (o of sortOptions; track o[0]) {
+          <option [value]="o[0]" [selected]="o[0] === sort()">{{ o[1] }}</option>
+        }
+      </select>
     </div>
 
     @if (!matches().length) {

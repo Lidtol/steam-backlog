@@ -1,7 +1,17 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Game } from './api';
 import { Auth } from './auth';
-import { Backlog, STATUSES, Status, aboutTime, ago } from './backlog';
+import {
+  Backlog,
+  SORTS,
+  SORT_OPTIONS,
+  STATUSES,
+  Sort,
+  Status,
+  aboutTime,
+  ago,
+  sortGames,
+} from './backlog';
 import { Picker } from './picker/picker';
 import { Review } from './review/review';
 import { Similar } from './similar/similar';
@@ -12,6 +22,21 @@ const LOGIN_ERRORS: Record<string, string> = {
   fallido: 'Steam no ha confirmado el inicio de sesión. Vuelve a intentarlo.',
   caducado: 'El inicio de sesión ha caducado. Vuelve a intentarlo.',
 };
+
+/**
+ * Orden de la tabla elegido la última vez. Es una preferencia de cómo ver la tabla, no un dato de la biblioteca: se
+ * queda en el navegador y no va al servidor. Empieza por «sb:», así que se borra al cerrar sesión con lo demás.
+ */
+const SORT_KEY = 'sb:sort';
+
+function savedSort(): Sort {
+  try {
+    const s = localStorage.getItem(SORT_KEY);
+    return s && Object.hasOwn(SORTS, s) ? (s as Sort) : 'horas'; // uno que ya no exista (de otra versión) vuelve al de siempre
+  } catch {
+    return 'horas';
+  }
+}
 
 @Component({
   selector: 'app-root',
@@ -36,6 +61,8 @@ export class App {
   protected readonly deleteError = signal('');
   protected readonly search = signal('');
   protected readonly filter = signal<Status | ''>('');
+  protected readonly sortOptions = SORT_OPTIONS;
+  protected readonly sort = signal<Sort>(savedSort());
 
   /**
    * Progreso del enriquecimiento para la barra, solo mientras quedan juegos pendientes, y cuánto falta (vacío
@@ -112,18 +139,36 @@ export class App {
     );
   });
 
-  /** Juegos que coinciden con la búsqueda y el filtro (sin límite). */
+  /**
+   * Juegos que coinciden con la búsqueda y el filtro (sin límite), en el orden elegido. Se ordena antes de recortar a
+   * {@link maxRows}: si no, en una biblioteca grande solo se ordenarían los 300 más jugados.
+   */
   protected readonly matches = computed(() => {
     this.backlog.version();
     const term = this.search().toLowerCase();
     const filter = this.filter();
-    return this.backlog
+    const found = this.backlog
       .games()
       .filter(
         (g) =>
           g.name.toLowerCase().includes(term) && (!filter || this.backlog.statusOf(g) === filter),
       );
+    const durations = this.backlog.durations();
+    return sortGames(found, this.sort(), (g) => ({
+      status: this.backlog.statusOf(g),
+      ach: this.backlog.achievements(g.appid),
+      duration: durations[g.appid]?.hours ?? null,
+    }));
   });
+
+  protected setSort(sort: Sort) {
+    this.sort.set(sort);
+    try {
+      localStorage.setItem(SORT_KEY, sort);
+    } catch {
+      // almacenamiento lleno o bloqueado: el orden vale para esta visita, solo que no se recordará
+    }
+  }
 
   /** Máximo de filas pintadas a la vez, para que la tabla no se vuelva lenta. */
   protected readonly maxRows = 300;
