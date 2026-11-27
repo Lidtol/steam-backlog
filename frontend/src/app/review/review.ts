@@ -15,6 +15,7 @@ interface Answer {
 @Component({
   selector: 'app-review',
   templateUrl: './review.html',
+  styleUrl: './review.css',
 })
 export class Review {
   protected readonly backlog = inject(Backlog);

@@ -15,6 +15,7 @@ export const TOP = 16;
 @Component({
   selector: 'app-picker',
   templateUrl: './picker.html',
+  styleUrl: './picker.css',
 })
 export class Picker {
   protected readonly top = TOP;

@@ -10,6 +10,7 @@ import { Backlog } from '../backlog';
 @Component({
   selector: 'app-similar',
   templateUrl: './similar.html',
+  styleUrl: './similar.css',
 })
 export class Similar {
   private readonly api = inject(Api);
