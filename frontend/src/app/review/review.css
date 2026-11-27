@@ -66,3 +66,66 @@
   gap: 0.5rem;
   margin-top: 1.25rem;
 }
+
+/* ─── DESLIZAR LA TARJETA ───
+   La tarjeta sigue al dedo sin transición; solo se anima al salir (sí) o al volver a su sitio. */
+
+.rv-card {
+  position: relative;
+}
+
+.rv-swipable {
+  cursor: grab;
+  touch-action: pan-y; /* el desplazamiento vertical sigue siendo del navegador; el horizontal, nuestro */
+  user-select: none;
+}
+
+.rv-swipable:active {
+  cursor: grabbing;
+}
+
+.rv-leaving {
+  transition: transform 0.25s ease-in; /* igual que LEAVE_MS en review.ts */
+}
+
+.rv-returning {
+  transition: transform 0.2s ease-out;
+}
+
+/* Sello que dice qué vas a responder si sueltas, del color del estado que se guardará.
+   Con .rv-card delante para ganar a «.rv-card span», que es el texto de la tarjeta. */
+.rv-card .rv-stamp {
+  position: absolute;
+  top: 1rem;
+  z-index: 1;
+  padding: 0.15rem 0.9rem;
+  border: 3px solid;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font: 800 var(--step-2) / 1.2 var(--display);
+  pointer-events: none;
+}
+
+/* Al deslizar a la derecha el sello sale a la izquierda, en la parte que queda a la vista. */
+.rv-card .rv-stamp.rv-si {
+  left: 1rem;
+  color: var(--status-ink);
+  border-color: var(--pasado);
+  background: var(--pasado);
+  transform: rotate(-10deg);
+}
+
+.rv-card .rv-stamp.rv-no {
+  right: 1rem;
+  color: var(--status-ink);
+  border-color: var(--abandonado);
+  background: var(--abandonado);
+  transform: rotate(10deg);
+}
+
+.rv-swipe-hint {
+  margin: 0.75rem 0 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
