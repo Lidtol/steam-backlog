@@ -29,6 +29,33 @@ export const CANDIDATE: Status[] = ['sin_tocar', 'pendiente', 'jugando'];
 /** Cada cuánto se pregunta al servidor cómo va el enriquecimiento mientras queden juegos pendientes. */
 export const ENRICHMENT_POLL_MS = 5000;
 
+/** Desde cuándo se mide el ritmo del enriquecimiento y cuántos juegos llevaba acabados el servidor entonces. */
+export interface Sample {
+  at: number;
+  done: number;
+}
+
+/**
+ * Segundos que faltan para acabar `pending` juegos, al ritmo al que el servidor los ha ido acabando desde `start`.
+ * Se mide en vez de suponerlo: así cuentan las pausas cuando Steam limita, los juegos de otros que vayan delante y el
+ * Steam falso del modo offline, que es mucho más rápido. Null si desde entonces no ha acabado ninguno.
+ */
+export function remainingSeconds(start: Sample, now: number, done: number, pending: number): number | null {
+  const finished = done - start.done;
+  const seconds = (now - start.at) / 1000;
+  if (finished <= 0 || seconds <= 0) return null;
+  return (pending * seconds) / finished;
+}
+
+/** "menos de un minuto", "un minuto", "unos 11 min", "unas 2 h": es una estimación y se redondea. */
+export function aboutTime(seconds: number): string {
+  if (seconds < 60) return 'menos de un minuto';
+  const minutes = Math.round(seconds / 60);
+  if (minutes === 1) return 'un minuto';
+  if (minutes < 90) return `unos ${minutes} min`;
+  return `unas ${Math.round(minutes / 60)} h`;
+}
+
 /** Un juego "jugando" que no abres desde hace tantos días se sugiere como abandonado. */
 export const STALE_DAYS = 180;
 const DAY = 86400;
@@ -121,6 +148,9 @@ export class Backlog implements OnDestroy {
    * biblioteca no es la tuya).
    */
   readonly enrichment = signal<Enrichment | null>(null);
+  /** Segundos que faltan para completar los datos de la tienda, al ritmo medido (null si aún no se sabe). */
+  readonly enrichmentEta = signal<number | null>(null);
+  private enrichmentStart: Sample | null = null;
   private enrichmentTimer: ReturnType<typeof setTimeout> | undefined;
   private statesTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -179,6 +209,8 @@ export class Backlog implements OnDestroy {
     clearTimeout(this.enrichmentTimer);
     clearTimeout(this.statesTimer);
     this.enrichment.set(null);
+    this.enrichmentEta.set(null);
+    this.enrichmentStart = null; // el ritmo de otra biblioteca no vale para esta
     this.id.set(steamid);
     this.durations.set({});
     this.lastQuery = q;
@@ -222,6 +254,7 @@ export class Backlog implements OnDestroy {
     if (progress) {
       const before = this.enrichment();
       this.enrichment.set(progress);
+      this.estimate(progress);
       if (!before || before.done !== progress.done || before.failed !== progress.failed) {
         await this.loadCatalog();
         // con la ficha de la tienda el servidor sabe qué juegos no tienen final: puede cambiar algún estado
@@ -231,6 +264,22 @@ export class Backlog implements OnDestroy {
     if (!progress || progress.pending > 0) {
       this.enrichmentTimer = setTimeout(() => void this.watchEnrichment(), ENRICHMENT_POLL_MS);
     }
+  }
+
+  /**
+   * Actualiza el tiempo que falta. La primera respuesta solo sirve de punto de partida. Si hay menos acabados que al
+   * empezar (al recargar la biblioteca, el servidor vuelve a poner en cola los datos antiguos), se empieza a medir
+   * otra vez.
+   */
+  private estimate({ pending, done, failed }: Enrichment) {
+    const finished = done + failed; // un fallido también ha salido de la cola
+    const now = Date.now();
+    if (pending === 0) this.enrichmentStart = null;
+    else if (!this.enrichmentStart || finished < this.enrichmentStart.done)
+      this.enrichmentStart = { at: now, done: finished };
+    this.enrichmentEta.set(
+      this.enrichmentStart && remainingSeconds(this.enrichmentStart, now, finished, pending),
+    );
   }
 
   /** Etiquetas y juegos sin final de tu biblioteca, según lo que el servidor ya ha leído de la tienda. */

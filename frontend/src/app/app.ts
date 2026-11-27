@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Game } from './api';
 import { Auth } from './auth';
-import { Backlog, STATUSES, Status, ago } from './backlog';
+import { Backlog, STATUSES, Status, aboutTime, ago } from './backlog';
 import { Picker } from './picker/picker';
 import { Review } from './review/review';
 import { Similar } from './similar/similar';
@@ -37,12 +37,16 @@ export class App {
   protected readonly search = signal('');
   protected readonly filter = signal<Status | ''>('');
 
-  /** Progreso del enriquecimiento para la barra: solo mientras quedan juegos pendientes. */
+  /**
+   * Progreso del enriquecimiento para la barra, solo mientras quedan juegos pendientes, y cuánto falta (vacío
+   * mientras no se sabe).
+   */
   protected readonly enriching = computed(() => {
     const e = this.backlog.enrichment();
     if (!e || e.pending === 0) return null;
     const total = e.pending + e.done + e.failed;
-    return { done: e.done + e.failed, total };
+    const eta = this.backlog.enrichmentEta();
+    return { done: e.done + e.failed, total, eta: eta === null ? '' : aboutTime(eta) };
   });
 
   /** Juegos con horas sin estado confirmado, para el botón "Repasar mis juegos". */

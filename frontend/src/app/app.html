@@ -135,7 +135,12 @@
       @if (enriching(); as e) {
         <div class="enrichment" role="status">
           <progress [value]="e.done" [max]="e.total"></progress>
-          <small>Completando datos de la tienda: {{ e.done }}/{{ e.total }}</small>
+          <small>
+            Completando datos de la tienda: {{ e.done }}/{{ e.total }}
+            @if (e.eta) {
+              · faltan {{ e.eta }}
+            }
+          </small>
         </div>
       }
     </section>
