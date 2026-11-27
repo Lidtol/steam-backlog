@@ -60,13 +60,14 @@ public class LibraryService {
      * Al acabar, los juegos que no tienen datos de la tienda (o los tienen antiguos) se ponen en la cola del
      * enriquecimiento en segundo plano, y los jugados, en la de logros.
      *
-     * @param own es la biblioteca del usuario con sesión: sus logros van antes que los de los perfiles que mira
+     * @param own es la biblioteca del usuario con sesión: sus datos de la tienda y sus logros van antes que los de los
+     *            perfiles que mira
      */
     public Optional<List<Game>> download(String steamid, boolean own) {
         Optional<List<Game>> games = save(steamid);
         if (games.isPresent()) {
             List<OwnedGame> library = owned.findBySteamid(steamid);
-            enrichment.enqueue(library);
+            enrichment.enqueue(library, own);
             achievements.enqueue(steamid, library,
                     own ? AchievementProgress.PRIORITY_OWN : AchievementProgress.PRIORITY_OTHER);
         }

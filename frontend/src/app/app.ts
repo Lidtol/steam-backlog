@@ -1,7 +1,17 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Game } from './api';
 import { Auth } from './auth';
-import { Backlog, SORTS, SORT_OPTIONS, STATUSES, Sort, Status, ago, sortGames } from './backlog';
+import {
+  Backlog,
+  SORTS,
+  SORT_OPTIONS,
+  STATUSES,
+  Sort,
+  Status,
+  aboutTime,
+  ago,
+  sortGames,
+} from './backlog';
 import { Picker } from './picker/picker';
 import { Review } from './review/review';
 import { Similar } from './similar/similar';
@@ -54,12 +64,16 @@ export class App {
   protected readonly sortOptions = SORT_OPTIONS;
   protected readonly sort = signal<Sort>(savedSort());
 
-  /** Progreso del enriquecimiento para la barra: solo mientras quedan juegos pendientes. */
+  /**
+   * Progreso del enriquecimiento para la barra, solo mientras quedan juegos pendientes, y cuánto falta (vacío
+   * mientras no se sabe).
+   */
   protected readonly enriching = computed(() => {
     const e = this.backlog.enrichment();
     if (!e || e.pending === 0) return null;
     const total = e.pending + e.done + e.failed;
-    return { done: e.done + e.failed, total };
+    const eta = this.backlog.enrichmentEta();
+    return { done: e.done + e.failed, total, eta: eta === null ? '' : aboutTime(eta) };
   });
 
   /** Juegos con horas sin estado confirmado, para el botón "Repasar mis juegos". */

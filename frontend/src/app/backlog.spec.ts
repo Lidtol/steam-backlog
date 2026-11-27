@@ -2,7 +2,16 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import statusCases from '../../../test-data/status-cases.json';
-import { Backlog, STATUSES, SortInfo, Status, ago, sortGames } from './backlog';
+import {
+  Backlog,
+  STATUSES,
+  SortInfo,
+  Status,
+  aboutTime,
+  ago,
+  remainingSeconds,
+  sortGames,
+} from './backlog';
 
 const flush = () => new Promise((r) => setTimeout(r));
 
@@ -280,6 +289,47 @@ describe('Backlog', () => {
 
     await Promise.all([backlog.watchEnrichment(), enrichment({ pending: 5, done: 1, failed: 0 })]);
     http.expectNone('/api/library/catalog');
+  });
+
+  it('calcula lo que falta al ritmo medido, y nada mientras no se ha completado ningún juego', () => {
+    const start = { at: 0, done: 10 };
+    expect(remainingSeconds(start, 60_000, 10, 100)).toBeNull(); // ninguno más desde que se empezó a medir
+    expect(remainingSeconds(start, 60_000, 22, 120)).toBe(600); // 12 por minuto: 120 en 10 minutos
+  });
+
+  it('escribe el tiempo que falta en palabras', () => {
+    expect(aboutTime(40)).toBe('menos de un minuto');
+    expect(aboutTime(70)).toBe('un minuto');
+    expect(aboutTime(660)).toBe('unos 11 min');
+    expect(aboutTime(2 * 3600 + 100)).toBe('unas 2 h');
+  });
+
+  it('estima cuánto falta para completar los datos de la tienda según avanza', async () => {
+    const now = vi.spyOn(Date, 'now');
+    try {
+      cached({});
+      const backlog = TestBed.inject(Backlog);
+      await session('123');
+      http.expectOne('/api/state').flush({ status: {}, duels: {} });
+      await flush();
+
+      now.mockReturnValue(1_000_000);
+      await enrichment({ pending: 120, done: 10, failed: 0 }, {}); // primera medida: aún no se sabe el ritmo
+      expect(backlog.enrichmentEta()).toBeNull();
+
+      now.mockReturnValue(1_060_000); // un minuto después, 12 más (uno ha fallado: también cuenta como acabado)
+      await Promise.all([
+        backlog.watchEnrichment(),
+        enrichment({ pending: 108, done: 21, failed: 1 }, {}),
+      ]);
+      expect(backlog.enrichmentEta()).toBe(540); // 108 a 12 por minuto: 9 minutos
+
+      now.mockReturnValue(1_120_000);
+      await Promise.all([backlog.watchEnrichment(), enrichment({ pending: 0, done: 129, failed: 1 }, {})]);
+      expect(backlog.enrichmentEta()).toBeNull(); // terminado
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it('una sugerencia de juego sin final descartada se guarda en el servidor y no vuelve', async () => {

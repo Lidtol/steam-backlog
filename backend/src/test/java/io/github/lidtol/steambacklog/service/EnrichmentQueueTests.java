@@ -128,7 +128,7 @@ class EnrichmentQueueTests {
 
     /** Pasa la biblioteca por la cola de la tienda y deja el número de logros de cada juego (appid → logros). */
     private void withStore(List<OwnedGame> library, Map<Long, Integer> achievementsTotal) {
-        enrichment.enqueue(library);
+        enrichment.enqueue(library, true);
         enrichment.work();
         achievementsTotal.forEach((appid, total) -> change(appid, g -> g.setAchievementsTotal(total)));
         store.asked.clear();
@@ -160,7 +160,7 @@ class EnrichmentQueueTests {
         }
         data[62] = 100; // y dos sin jugar (0 minutos)
         data[64] = 101;
-        enrichment.enqueue(library(data));
+        enrichment.enqueue(library(data), true);
 
         enrichment.work(); // de 20 en 20
         enrichment.work();
@@ -174,8 +174,21 @@ class EnrichmentQueueTests {
     }
 
     @Test
+    void tusJuegosVanAntesQueLosDeOtrosPerfiles() {
+        // El perfil de otra persona se carga antes y con appids menores: con la misma prioridad irían primero
+        String other = "76561198000000078";
+        enrichment.enqueue(library(other, 1, 60, 2, 0, 5, 30), false);
+        enrichment.enqueue(library(3, 0, 4, 60, 5, 10), true); // el 5 lo tenéis los dos
+
+        enrichment.work();
+
+        // Primero los tuyos, con su orden de siempre (los jugados, luego el backlog); después los del otro perfil
+        assertThat(store.asked).containsExactly(4L, 5L, 3L, 1L, 2L);
+    }
+
+    @Test
     void siSteamLimitaSeParaYElJuegoEsperaSinContarComoFallo() {
-        enrichment.enqueue(library(1, 60, 2, 30));
+        enrichment.enqueue(library(1, 60, 2, 30), true);
         store.errors.put(1L, new ApiException(429, "Steam ha limitado las peticiones", 120));
 
         enrichment.work();
@@ -193,7 +206,7 @@ class EnrichmentQueueTests {
 
     @Test
     void alTercerFalloQuedaComoFallidoYElRestoSigue() {
-        enrichment.enqueue(library(1, 60, 2, 30));
+        enrichment.enqueue(library(1, 60, 2, 30), true);
         store.errors.put(1L, new ApiException(502, "La tienda respondió 500"));
 
         for (int i = 0; i < EnrichmentService.MAX_ATTEMPTS; i++) {
@@ -208,18 +221,18 @@ class EnrichmentQueueTests {
         assertThat(enrichment.progress(USER)).isEqualTo(new EnrichmentDto(0, 1, 1, 0));
 
         // Al volver a cargar la biblioteca no se reintenta hasta que pase un día...
-        enrichment.enqueue(owned.findBySteamid(USER));
+        enrichment.enqueue(owned.findBySteamid(USER), true);
         assertThat(game(1).getEnrichState()).isEqualTo(Game.ENRICH_FAILED);
         // ...y pasado ese tiempo, sí
         change(1, g2 -> g2.enrichFailed("viejo", Instant.now().minusSeconds(1), true));
-        enrichment.enqueue(owned.findBySteamid(USER));
+        enrichment.enqueue(owned.findBySteamid(USER), true);
         assertThat(game(1).getEnrichState()).isEqualTo(Game.ENRICH_PENDING);
     }
 
     @Test
     void trasUnReinicioSigueConLoPendienteDeLaBase() {
         // Lo que dejó a medias el backend anterior: uno en cola y otro reservado cuya reserva ya ha caducado
-        enrichment.enqueue(library(1, 60, 2, 30));
+        enrichment.enqueue(library(1, 60, 2, 30), true);
         jdbc.update("update game set enrich_next_at = ? where appid = 2",
                 Timestamp.from(Instant.now().minusSeconds(1)));
 
@@ -232,7 +245,7 @@ class EnrichmentQueueTests {
 
     @Test
     void unJuegoReservadoPorOtroProcesoNoSeRepite() {
-        enrichment.enqueue(library(1, 60));
+        enrichment.enqueue(library(1, 60), true);
         jdbc.update("update game set enrich_next_at = ? where appid = 1",
                 Timestamp.from(Instant.now().plus(EnrichmentService.LEASE)));
 
@@ -243,12 +256,12 @@ class EnrichmentQueueTests {
 
     @Test
     void soloSeVuelvenAPedirLosDatosAntiguos() {
-        enrichment.enqueue(library(1, 60, 2, 30));
+        enrichment.enqueue(library(1, 60, 2, 30), true);
         enrichment.work();
         store.asked.clear();
         change(1, g -> g.enriched(Instant.now().minus(EnrichmentService.STALE).minus(Duration.ofDays(1))));
 
-        enrichment.enqueue(owned.findBySteamid(USER));
+        enrichment.enqueue(owned.findBySteamid(USER), true);
         enrichment.work();
 
         assertThat(store.asked).containsExactly(1L);
@@ -299,7 +312,7 @@ class EnrichmentQueueTests {
     @Test
     void esperaALaFichaDeLaTiendaAntesDePreguntar() {
         List<OwnedGame> lib = library(1, 60);
-        enrichment.enqueue(lib); // en la cola de la tienda: aún no se sabe si tiene logros
+        enrichment.enqueue(lib, true); // en la cola de la tienda: aún no se sabe si tiene logros
         achievements.enqueue(USER, lib, AchievementProgress.PRIORITY_OWN);
         store.errors.put(1L, new ApiException(429, "Demasiadas peticiones", 60)); // la tienda no responde todavía
 

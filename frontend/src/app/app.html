@@ -135,7 +135,12 @@
       @if (enriching(); as e) {
         <div class="enrichment" role="status">
           <progress [value]="e.done" [max]="e.total"></progress>
-          <small>Completando datos de la tienda: {{ e.done }}/{{ e.total }}</small>
+          <small>
+            Completando datos de la tienda: {{ e.done }}/{{ e.total }}
+            @if (e.eta) {
+              · faltan {{ e.eta }}
+            }
+          </small>
         </div>
       }
     </section>
@@ -159,11 +164,7 @@
           <option [value]="s[0]" [selected]="s[0] === filter()">{{ s[1] }}</option>
         }
       </select>
-      <select
-        id="sort"
-        aria-label="Ordenar juegos"
-        (change)="setSort($any($event.target).value)"
-      >
+      <select id="sort" aria-label="Ordenar juegos" (change)="setSort($any($event.target).value)">
         @for (o of sortOptions; track o[0]) {
           <option [value]="o[0]" [selected]="o[0] === sort()">{{ o[1] }}</option>
         }
