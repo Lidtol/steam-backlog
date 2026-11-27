@@ -64,6 +64,12 @@ public class EnrichmentService {
     static final int BATCH = 20;
     /** Tus juegos más jugados van primero: con ellos se calcula tu perfil (como PROFILE_GAMES en el frontend). */
     static final int PROFILE_GAMES = 30;
+    /**
+     * Lo que se suma a la prioridad de los juegos de una biblioteca ajena (la de un amigo o un perfil que miras), para
+     * que vayan detrás de todos los tuyos. La cola es una sola y a cinco segundos por juego, si se mezclan, tu barra
+     * de progreso puede esperar a cientos de juegos de otra persona.
+     */
+    static final int OTHER_OFFSET = 3;
 
     private final SteamSource steam;
     private final GameRepository games;
@@ -85,15 +91,19 @@ public class EnrichmentService {
     /**
      * Pone en la cola los juegos de la biblioteca que no tienen datos de la tienda, los tienen antiguos o fallaron
      * hace tiempo. Prioridad: 0 tus {@value #PROFILE_GAMES} más jugados, 1 los que no has jugado (tu backlog),
-     * 2 el resto.
+     * 2 el resto. Si la biblioteca no es tuya, lo mismo más {@value #OTHER_OFFSET} (3, 4 y 5). Un juego que tengáis
+     * los dos se queda con la prioridad más baja: la tuya.
+     *
+     * @param own es la biblioteca del usuario con sesión
      */
-    public void enqueue(List<OwnedGame> library) {
+    public void enqueue(List<OwnedGame> library, boolean own) {
         if (library.isEmpty()) return;
+        int offset = own ? 0 : OTHER_OFFSET;
         Map<Long, Integer> priority = new HashMap<>();
         library.stream()
                 .sorted(Comparator.comparingLong(OwnedGame::getMinutes).reversed())
-                .forEach(g -> priority.put(g.getAppid(),
-                        priority.size() < PROFILE_GAMES && g.getMinutes() > 0 ? 0 : g.getMinutes() == 0 ? 1 : 2));
+                .forEach(g -> priority.put(g.getAppid(), offset
+                        + (priority.size() < PROFILE_GAMES && g.getMinutes() > 0 ? 0 : g.getMinutes() == 0 ? 1 : 2)));
         Map<Long, String> names = library.stream()
                 .collect(Collectors.toMap(OwnedGame::getAppid, OwnedGame::getName, (a, b) -> a));
         enqueue(priority, names);
@@ -153,7 +163,7 @@ public class EnrichmentService {
     public EnrichmentDto progress(String steamid) {
         Map<String, Long> by = count(steamid);
         if (by.containsKey(null)) {
-            enqueue(owned.findBySteamid(steamid));
+            enqueue(owned.findBySteamid(steamid), true);
             by = count(steamid);
         }
         return new EnrichmentDto(
