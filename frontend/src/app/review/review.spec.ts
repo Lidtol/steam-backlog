@@ -96,7 +96,7 @@ describe('Review', () => {
     expect(review.askWhy()).toBe(false);
   });
 
-  it('deslizar o pulsar las flechas responde a la primera pregunta', () => {
+  it('deslizar o pulsar las flechas responde, con animación, a las dos preguntas', () => {
     vi.useFakeTimers();
     try {
       const backlog = TestBed.inject(Backlog);
@@ -111,16 +111,22 @@ describe('Review', () => {
       expect(backlog.saved.status[1]).toBe('pasado');
       http.expectOne('/api/status?appid=1').flush({});
 
-      // flecha izquierda: no me lo he pasado, así que pregunta por qué
+      // flecha izquierda: no me lo he pasado; mientras la tarjeta se aparta, aún no pregunta
       review.onKey(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
-      vi.advanceTimersByTime(300); // lo que tarda la tarjeta en salir, sin disparar otros temporizadores
+      expect(review.stamp().text).toBe('No');
+      expect(review.askWhy()).toBe(false);
+      vi.advanceTimersByTime(300);
       expect(review.current().appid).toBe(3);
       expect(review.askWhy()).toBe(true);
 
-      // en la pregunta del motivo las flechas no hacen nada: hay tres respuestas, no dos
-      review.onKey(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
-      vi.advanceTimersByTime(300); // lo que tarda la tarjeta en salir, sin disparar otros temporizadores
-      expect(backlog.saved.status[3]).toBeUndefined();
+      // pregunta del motivo: ← jugando, ↓ abandonado, → sin final; ↓ guarda «abandonado»
+      review.onKey(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+      review.onKey(new KeyboardEvent('keydown', { key: 'ArrowRight' })); // durante la animación no cuenta
+      expect(review.stamp().text).toBe('Abandonado');
+      vi.advanceTimersByTime(300);
+      expect(backlog.saved.status[3]).toBe('abandonado');
+      http.expectOne('/api/status?appid=3').flush({});
+      expect(review.current()).toBeNull();
     } finally {
       vi.useRealTimers();
     }
