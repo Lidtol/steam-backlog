@@ -1,79 +1,76 @@
-<dialog #dialog id="similar" aria-labelledby="sim-title">
-  <div class="pk-head">
-    <h2 id="sim-title">¿Qué juegos me recomiendas?</h2>
-    <button type="button" class="ghost" aria-label="Cerrar" (click)="close()">✕</button>
-  </div>
+<h1 tabindex="-1">¿Qué juegos me recomiendas?</h1>
 
-  <p class="sim-info">
-    Juegos que no tienes, de dos sitios: los que juegan los perfiles más parecidos al tuyo (tus
-    amigos de Steam y otros perfiles cargados aquí) y los del catálogo cuyas etiquetas encajan con
-    lo que juegas. Cuantos más perfiles parecidos encuentro, más caso les hago.
+<p class="sim-info">
+  Juegos que no tienes, de dos sitios: los que juegan los perfiles más parecidos al tuyo (tus amigos
+  de Steam y otros perfiles cargados aquí) y los del catálogo cuyas etiquetas encajan con lo que
+  juegas. Cuantos más perfiles parecidos encuentro, más caso les hago.
+</p>
+
+@if (!backlog.editable()) {
+  <app-own-library />
+} @else if (loading()) {
+  <p class="sim-status" role="status">
+    <span class="spinner" aria-hidden="true"></span>Buscando perfiles parecidos… La primera vez
+    puede tardar: hay que descargar las bibliotecas de tus amigos.
   </p>
-
-  @if (loading()) {
-    <p class="sim-status" role="status">
-      <span class="spinner" aria-hidden="true"></span>Buscando perfiles parecidos… La primera vez
-      puede tardar: hay que descargar las bibliotecas de tus amigos.
+} @else if (error()) {
+  <p class="sim-status error" role="alert">{{ error() }}</p>
+  <button type="button" (click)="refresh()">Reintentar</button>
+} @else if (result(); as r) {
+  @if (!r.games.length) {
+    <p class="sim-status">
+      Todavía no sé qué te gusta: no he encontrado perfiles parecidos al tuyo y no conozco las
+      etiquetas de lo que has jugado. Vuelve cuando se hayan cargado tus juegos, o haz pública tu
+      lista de amigos en Steam para tener con quién compararte.
     </p>
-  } @else if (error()) {
-    <p class="sim-status error" role="alert">{{ error() }}</p>
-    <button type="button" (click)="refresh()">Reintentar</button>
-  } @else if (result(); as r) {
-    @if (!r.games.length) {
-      <p class="sim-status">
-        Todavía no sé qué te gusta: no he encontrado perfiles parecidos al tuyo y no conozco las
-        etiquetas de lo que has jugado. Vuelve cuando se hayan cargado tus juegos, o haz pública tu
-        lista de amigos en Steam para tener con quién compararte.
-      </p>
-    } @else {
-      <p class="sim-status">
-        @if (!r.neighbors) {
-          No he encontrado perfiles parecidos al tuyo, así que te recomiendo juegos que encajan con
-          lo que juegas.
-        } @else {
-          Comparado con {{ r.neighbors }}
-          {{ r.neighbors === 1 ? 'perfil parecido' : 'perfiles parecidos' }}, más juegos que
-          encajan con lo que juegas.
-        }
-      </p>
-      <ol class="sim-list">
-        @for (s of r.games; track s.appid) {
-          <li>
-            <a
-              [href]="'https://store.steampowered.com/app/' + s.appid"
-              target="_blank"
-              rel="noopener"
-            >
-              <img
-                loading="lazy"
-                alt=""
-                [src]="
-                  'https://cdn.cloudflare.steamstatic.com/steam/apps/' +
-                  s.appid +
-                  '/capsule_184x69.jpg'
-                "
-                (error)="hideImage($event)"
-              />
-              <span>
-                <strong>{{ s.name }}</strong>
-                <small class="sim-source" [class.sim-content]="s.source === 'contenido'">{{
-                  source(s)
-                }}</small>
-                @if (because(s); as why) {
-                  <small class="sim-because">{{ why }}</small>
-                }
-                @if (tags(s); as fit) {
-                  <small>{{ fit }}</small>
-                }
-                @if (s.players) {
-                  <small>Lo ha jugado {{ players(s) }} · media de {{ hours(s) }} h</small>
-                }
-              </span>
-            </a>
-          </li>
-        }
-      </ol>
-      <button type="button" (click)="refresh()">Actualizar</button>
-    }
+  } @else {
+    <p class="sim-status">
+      @if (!r.neighbors) {
+        No he encontrado perfiles parecidos al tuyo, así que te recomiendo juegos que encajan con lo
+        que juegas.
+      } @else {
+        Comparado con {{ r.neighbors }}
+        {{ r.neighbors === 1 ? 'perfil parecido' : 'perfiles parecidos' }}, más juegos que encajan
+        con lo que juegas.
+      }
+    </p>
+    <ol class="sim-list">
+      @for (s of r.games; track s.appid) {
+        <li>
+          <a
+            [href]="'https://store.steampowered.com/app/' + s.appid"
+            target="_blank"
+            rel="noopener"
+          >
+            <img
+              loading="lazy"
+              alt=""
+              [src]="
+                'https://cdn.cloudflare.steamstatic.com/steam/apps/' +
+                s.appid +
+                '/capsule_184x69.jpg'
+              "
+              (error)="hideImage($event)"
+            />
+            <span>
+              <strong>{{ s.name }}</strong>
+              <small class="sim-source" [class.sim-content]="s.source === 'contenido'">{{
+                source(s)
+              }}</small>
+              @if (because(s); as why) {
+                <small class="sim-because">{{ why }}</small>
+              }
+              @if (tags(s); as fit) {
+                <small>{{ fit }}</small>
+              }
+              @if (s.players) {
+                <small>Lo ha jugado {{ players(s) }} · media de {{ hours(s) }} h</small>
+              }
+            </span>
+          </a>
+        </li>
+      }
+    </ol>
+    <button type="button" (click)="refresh()">Actualizar</button>
   }
-</dialog>
+}

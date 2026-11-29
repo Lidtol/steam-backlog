@@ -1,9 +1,8 @@
-<dialog #dialog id="picker" aria-labelledby="pk-title" (close)="stopRun()">
-  <div class="pk-head">
-    <h2 id="pk-title">¿Qué juego me apetece pasarme ahora?</h2>
-    <button type="button" class="ghost" aria-label="Cerrar" (click)="close()">✕</button>
-  </div>
+<h1 tabindex="-1">¿Qué juego me apetece pasarme ahora?</h1>
 
+@if (!backlog.editable()) {
+  <app-own-library />
+} @else {
   @if (view() === 'setup') {
     <section id="pk-setup">
       <p id="pk-info">
@@ -87,4 +86,4 @@
       </ol>
     </section>
   }
-</dialog>
+}

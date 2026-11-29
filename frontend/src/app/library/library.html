@@ -1,0 +1,276 @@
+<h1 tabindex="-1">{{ backlog.editable() ? 'Tu biblioteca' : 'Biblioteca' }}</h1>
+
+<!-- Con sesión, tu biblioteca se carga sola: el formulario solo sirve para mirar la de otra persona. -->
+@if (auth.steamid()) {
+  <details class="other">
+    <summary>Ver otra biblioteca</summary>
+    <ng-container [ngTemplateOutlet]="loadForm" />
+  </details>
+} @else {
+  <ng-container [ngTemplateOutlet]="loadForm" />
+}
+<p id="msg" role="alert">{{ msg() }}</p>
+
+<ng-template #loadForm>
+  <form id="form" (submit)="$event.preventDefault(); load(q.value)">
+    <input
+      #q
+      id="q"
+      aria-label="Perfil de Steam"
+      placeholder="SteamID64, URL de perfil o nombre de usuario"
+      required
+      [value]="backlog.editable() ? '' : backlog.lastQuery"
+    />
+    <button class="primary" [disabled]="backlog.loading()" [attr.aria-busy]="backlog.loading()">
+      @if (backlog.loading()) {
+        <span class="spinner" aria-hidden="true"></span>Cargando…
+      } @else {
+        Cargar biblioteca
+      }
+    </button>
+  </form>
+</ng-template>
+
+@if (!loaded()) {
+  @if (backlog.loading()) {
+    <div class="skeleton" aria-hidden="true">
+      <span class="sk-title"></span>
+      <span class="sk-bar"></span>
+      @for (i of [1, 2, 3, 4, 5]; track i) {
+        <span class="sk-row"></span>
+      }
+    </div>
+  } @else {
+    <section class="intro">
+      <p>
+        Carga tu biblioteca de Steam para ver cuántos juegos te has pasado, marcar en qué estado
+        está cada uno y dejar que la app te ayude a elegir el siguiente.
+      </p>
+      <p class="examples">
+        Sirve cualquiera de estas formas:
+        <code>76561198000000001</code>
+        <code>steamcommunity.com/id/meowtester</code>
+        <code>meowtester</code>
+      </p>
+      <p class="examples">Tu perfil y los detalles de juego tienen que ser públicos en Steam.</p>
+      <p class="examples">
+        Puedes ver cualquier biblioteca pública, pero para guardar estados y pedir recomendaciones
+        tienes que <strong>iniciar sesión con Steam</strong> (no vemos tu contraseña: inicias sesión
+        en la propia web de Steam).
+      </p>
+    </section>
+  }
+} @else {
+  <section id="summary">
+    <p id="headline">{{ summary() }}</p>
+    <p id="cached">
+      <small>Biblioteca descargada de Steam el {{ loadedAt() }}</small>
+      <button
+        type="button"
+        class="ghost"
+        [disabled]="backlog.loading()"
+        (click)="load(backlog.lastQuery)"
+      >
+        {{ backlog.loading() ? 'Actualizando…' : 'Actualizar' }}
+      </button>
+    </p>
+    @if (backlog.syncError(); as err) {
+      <p id="sync" role="alert">
+        {{ err }}. Tus cambios siguen guardados en este navegador.
+        <button type="button" class="ghost" (click)="backlog.sync()">Reintentar</button>
+      </p>
+    }
+    <div id="bar" role="img" aria-label="Reparto de la biblioteca por estado">
+      @for (s of statuses; track s[0]) {
+        @if (backlog.counts()[s[0]]; as n) {
+          <span
+            [title]="s[1] + ': ' + n"
+            [style.flex-grow]="n"
+            [style.background]="'var(--' + s[0] + ')'"
+            ><b>{{ n }}</b></span
+          >
+        }
+      }
+    </div>
+    <ul id="legend">
+      @for (s of statuses; track s[0]) {
+        <li>
+          <i [style.background]="'var(--' + s[0] + ')'"></i>{{ s[1] }}
+          <b>{{ backlog.counts()[s[0]] }}</b>
+        </li>
+      }
+    </ul>
+    @if (backlog.editable()) {
+      <div class="ctas">
+        <a class="button primary cta" routerLink="/que-jugar"
+          >¿Qué juego me apetece pasarme ahora?</a
+        >
+        <a class="button cta" routerLink="/descubrir">¿Qué juegos me recomiendas?</a>
+      </div>
+    } @else {
+      <p class="readonly" role="note">
+        Solo lectura: esta biblioteca no es la de tu sesión.
+        @if (!auth.steamid()) {
+          <button type="button" class="ghost" (click)="auth.login()">
+            Inicia sesión con Steam
+          </button>
+          para guardar estados y ver recomendaciones.
+        } @else {
+          Para cambiar estados, inicia sesión con esa cuenta.
+          <button type="button" class="ghost" (click)="load(auth.steamid()!)">
+            Ver mi biblioteca
+          </button>
+        }
+      </p>
+    }
+    <div class="actions">
+      @if (backlog.editable()) {
+        <button type="button" (click)="review.open()">
+          Repasar mis juegos{{ toReview() ? ' (' + toReview() + ')' : '' }}
+        </button>
+        <a class="button" routerLink="/estadisticas">Estadísticas</a>
+      }
+    </div>
+    @if (enriching(); as e) {
+      <div class="enrichment" role="status">
+        <progress [value]="e.done" [max]="e.total"></progress>
+        <small>
+          Completando datos de la tienda: {{ e.done }}/{{ e.total }}
+          @if (e.eta) {
+            · faltan {{ e.eta }}
+          }
+        </small>
+      </div>
+    }
+  </section>
+
+  <div class="filters">
+    <input
+      id="search"
+      type="search"
+      placeholder="Buscar juego"
+      aria-label="Buscar juego"
+      [value]="search()"
+      (input)="search.set($any($event.target).value)"
+    />
+    <select
+      id="filter"
+      aria-label="Filtrar por estado"
+      (change)="filter.set($any($event.target).value)"
+    >
+      <option value="">Todos los estados</option>
+      @for (s of statuses; track s[0]) {
+        <option [value]="s[0]" [selected]="s[0] === filter()">{{ s[1] }}</option>
+      }
+    </select>
+    <select id="sort" aria-label="Ordenar juegos" (change)="setSort($any($event.target).value)">
+      @for (o of sortOptions; track o[0]) {
+        <option [value]="o[0]" [selected]="o[0] === sort()">{{ o[1] }}</option>
+      }
+    </select>
+  </div>
+
+  @if (!matches().length) {
+    <div class="empty">
+      <p>Ningún juego coincide con la búsqueda o el filtro.</p>
+      <button type="button" (click)="clearFilters()">Quitar filtros</button>
+    </div>
+  } @else {
+    <table id="table">
+      <thead>
+        <tr>
+          <th>Juego</th>
+          <th class="num">Horas</th>
+          <th class="when">Última vez</th>
+          <th class="num">Duración</th>
+          <th>Logros</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.game.appid) {
+          <tr>
+            <td class="game">
+              <img
+                loading="lazy"
+                alt=""
+                [src]="
+                  'https://cdn.cloudflare.steamstatic.com/steam/apps/' +
+                  row.game.appid +
+                  '/capsule_184x69.jpg'
+                "
+                (error)="hideImage($event)"
+              />{{ row.game.name }}
+            </td>
+            <td class="num" data-label="Horas">{{ hours(row.game) }}</td>
+            <td class="when" data-label="Última vez">{{ row.lastPlayed || '—' }}</td>
+            <td class="num" data-label="Duración">
+              @if (row.duration; as d) {
+                <span [title]="durationTitle(d)"
+                  >{{ d.source === 'pasados' ? '' : '≈ ' }}{{ d.hours }} h</span
+                >
+              }
+            </td>
+            <td data-label="Logros">
+              @if (row.ach) {
+                {{ row.ach.total ? row.ach.unlocked + '/' + row.ach.total : '—' }}
+              }
+            </td>
+            <td class="status" [style.--status]="'var(--' + row.status + ')'">
+              <select
+                [attr.aria-label]="'Estado de ' + row.game.name"
+                [disabled]="!backlog.editable()"
+                (change)="setStatus(row.game, $any($event.target).value)"
+              >
+                @for (s of statuses; track s[0]) {
+                  <option [value]="s[0]" [selected]="s[0] === row.status">{{ s[1] }}</option>
+                }
+              </select>
+              @if (row.stale && backlog.editable()) {
+                <div class="sug">
+                  No lo abres desde {{ row.lastPlayed }}. ¿Lo has dejado?
+                  <button type="button" (click)="backlog.setStatus(row.game.appid, 'abandonado')">
+                    Marcar abandonado
+                  </button>
+                  <button
+                    type="button"
+                    class="ghost"
+                    aria-label="Descartar sugerencia"
+                    (click)="backlog.dismissStale(row.game)"
+                  >
+                    ✕
+                  </button>
+                </div>
+              }
+              @if (row.suggestion && backlog.editable()) {
+                @let hint = row.suggestion;
+                <div class="sug">
+                  Parece un juego sin final{{ hint.reason ? ' (' + hint.reason + ')' : '' }}
+                  <button type="button" (click)="backlog.setStatus(row.game.appid, 'sin_final')">
+                    Marcar sin final
+                  </button>
+                  <button
+                    type="button"
+                    class="ghost"
+                    aria-label="Descartar sugerencia"
+                    (click)="backlog.dismissSuggestion(row.game.appid)"
+                  >
+                    ✕
+                  </button>
+                </div>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (matches().length > maxRows) {
+      <p class="cap">
+        Mostrando {{ maxRows }} de {{ matches().length }} juegos. Usa la búsqueda o el filtro para
+        encontrar el resto.
+      </p>
+    }
+  }
+}
+
+<app-review #review />

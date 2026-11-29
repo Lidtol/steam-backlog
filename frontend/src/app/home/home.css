@@ -1,0 +1,88 @@
+/* Portada: dos accesos grandes a lo que más vale de la app y, sin sesión, cómo empezar. */
+
+.lead {
+  max-width: 40rem; /* menos de 80 caracteres por línea */
+  margin: 0 0 1.5rem;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+.doors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+}
+
+/* Cada acceso es una tarjeta entera pulsable: el blanco es grande y se encuentra sin buscar. */
+.door {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: var(--shadow);
+  transition: 0.2s ease;
+}
+
+.door strong {
+  font: 800 var(--step-2) / 1.15 var(--display);
+}
+
+.door span {
+  color: var(--muted);
+}
+
+.door:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.door.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.door.primary span {
+  color: inherit;
+  opacity: 0.9;
+}
+
+.door.primary:hover {
+  background: var(--accent-hover);
+}
+
+.intro {
+  margin-top: 2rem;
+  padding: 1.5rem;
+  max-width: 40rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.intro p {
+  margin: 0 0 0.75rem;
+}
+
+.intro p:last-child {
+  margin-bottom: 0;
+}
+
+.intro button {
+  margin: 0 0.25rem;
+}
+
+.examples {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.more {
+  margin-top: 1.5rem;
+  color: var(--muted);
+}

@@ -6,10 +6,12 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Api, Stats as StatsData } from '../api';
 import { Backlog } from '../backlog';
+import { OwnLibrary } from '../own-library/own-library';
 
 /**
  * Medidas del gráfico de historial en píxeles. El ancho es el del contenedor (se mide), para que el texto no se
@@ -26,16 +28,17 @@ interface Series {
 
 /**
  * Estadísticas de tu biblioteca: cómo evoluciona el backlog (una foto al día, guardada en el servidor), horas por
- * etiqueta y en qué año jugaste por última vez a cada juego.
+ * etiqueta y en qué año jugaste por última vez a cada juego. Es la pantalla /estadisticas.
  */
 @Component({
   selector: 'app-stats',
+  imports: [OwnLibrary],
   templateUrl: './stats.html',
+  styleUrl: './stats.css',
 })
 export class Stats {
   private readonly api = inject(Api);
   protected readonly backlog = inject(Backlog);
-  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly chart = viewChild<ElementRef<HTMLElement>>('chart');
   /** Ancho del gráfico en píxeles. */
   protected readonly W = signal(600);
@@ -49,6 +52,10 @@ export class Stats {
   protected readonly H = H;
 
   constructor() {
+    // en cuanto tu biblioteca esté cargada (al recargar en /estadisticas tarda un momento): la foto de hoy sale de ella
+    effect(() => {
+      if (this.backlog.editable()) untracked(() => void this.refresh());
+    });
     if (typeof ResizeObserver === 'undefined') return; // p. ej. en los tests (jsdom): se queda en 600 px
     const resize = new ResizeObserver(([entry]) => {
       if (entry.contentRect.width > 0) this.W.set(Math.round(entry.contentRect.width));
@@ -61,15 +68,6 @@ export class Stats {
     inject(DestroyRef).onDestroy(() => resize.disconnect());
   }
   protected readonly PAD = PAD;
-
-  open() {
-    this.dialog().nativeElement.showModal();
-    void this.refresh();
-  }
-
-  protected close() {
-    this.dialog().nativeElement.close();
-  }
 
   protected async refresh() {
     this.loading.set(true);

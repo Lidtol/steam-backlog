@@ -1,3 +1,6 @@
+/* Estilos globales: tokens, base, controles y lo que comparten varios componentes
+   (diálogos, tablas, mensajes de estado). Lo propio de cada pantalla vive en su .css. */
+
 :root {
   --paper: #fff8f6;
   --ink: #59464f;
@@ -17,6 +20,7 @@
   --pasado: #9bc9ad;
   --abandonado: #e5a49b;
   --sin_final: #c4b0dc;
+  --status-ink: #3d2f36; /* texto sobre los colores de estado, que son claros en los dos modos */
 
   --border: #e4d2d7;
   --head: #fff1f3;
@@ -29,8 +33,25 @@
   --shadow-modal: 0 20px 70px rgba(80, 50, 65, 0.18);
   --backdrop: rgba(65, 45, 55, 0.45);
 
-  color-scheme: light;
+  /* Escala modular de 1,25: cada tamaño sale del anterior, no de probar a ojo. */
+  --step--1: 0.8rem;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: 1.563rem;
+  --step-3: 1.953rem;
+  --step-4: 2.441rem;
+  --step-5: 3.052rem;
+
+  /* Títulos redondeados y gruesos, con aire de videojuego; Nunito para leer. */
+  --display: 'Baloo 2', 'Nunito', sans-serif;
+
+  /* Radios con jerarquía: cuanto más grande el contenedor, más redondo. */
+  --radius-dialog: 20px;
   --radius: 14px;
+  --radius-control: 10px;
+  --radius-pill: 999px;
+
+  color-scheme: light;
 }
 
 /* ─── MODO OSCURO ─── */
@@ -81,47 +102,19 @@ main {
   padding: 3rem 1.25rem 5rem;
 }
 
-/* ─── TÍTULO ─── */
-
-h1 {
-  font:
-    700 clamp(2rem, 6vw, 3.25rem)/1.1 'Quicksand',
-    sans-serif;
-  letter-spacing: -1.5px;
-  margin: 0 0 1.5rem;
-  color: var(--strong);
-}
-
-h1::after {
-  content: ' ♡';
-  color: var(--accent);
-}
-
-/* ─── FORMULARIOS ─── */
-
-form,
-.filters,
-.actions {
-  display: flex;
-  gap: 0.65rem;
-  flex-wrap: wrap;
-  align-items: center;
-}
+/* ─── CONTROLES ─── */
 
 input,
 select,
-button {
+button,
+.button {
   font: inherit;
   padding: 0.7rem 1rem;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--ink);
   transition: 0.2s ease;
-}
-
-form input {
-  flex: 1 1 18rem;
 }
 
 input::placeholder {
@@ -137,9 +130,12 @@ select:focus {
 
 /* ─── BOTONES ───
    Por defecto: secundario (solo borde).
-   .primary: acción principal. .ghost: iconos y acciones mínimas. */
+   .primary: acción principal. .ghost: iconos y acciones mínimas.
+   .button: un enlace que lleva a otra pantalla, con aspecto de botón. Sigue siendo un enlace (se
+   puede abrir en otra pestaña y el lector de pantalla dice «enlace»), porque navega, no hace nada. */
 
-button {
+button,
+.button {
   background: var(--surface);
   color: var(--ink);
   border-color: var(--border);
@@ -147,14 +143,20 @@ button {
   cursor: pointer;
 }
 
-button:hover:not(:disabled) {
+button:hover:not(:disabled),
+.button:hover {
   border-color: var(--accent);
   background: var(--accent-soft);
-  transform: translateY(-1px);
 }
 
-button:active:not(:disabled) {
+button:active:not(:disabled),
+.button:active {
   transform: scale(0.97);
+}
+
+.button {
+  display: inline-block;
+  text-decoration: none;
 }
 
 button:disabled {
@@ -168,10 +170,12 @@ button:disabled {
   border-color: var(--accent);
 }
 
+/* Solo la acción principal se levanta al pasar el ratón: si todo se mueve, nada destaca. */
 .primary:hover:not(:disabled) {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
   box-shadow: var(--shadow);
+  transform: translateY(-1px);
 }
 
 .ghost {
@@ -187,61 +191,18 @@ button:disabled {
   color: var(--ink);
 }
 
+/* Acción que no se puede deshacer: el color de los errores, para que no se confunda con la principal. */
+.danger {
+  color: var(--error);
+  border-color: var(--error);
+}
+
 :focus-visible {
   outline: 3px solid var(--jugando);
   outline-offset: 3px;
 }
 
-/* ─── MENSAJES ─── */
-
-#msg {
-  color: var(--muted);
-  margin: 0.6rem 0 0;
-  font-size: 0.9rem;
-}
-
-#msg {
-  color: var(--error);
-  font-weight: 800;
-}
-
-#msg:empty {
-  display: none;
-}
-
-/* ─── ESTADOS: INTRO, CARGA, SIN RESULTADOS ─── */
-
-.intro {
-  margin-top: 2rem;
-  padding: 1.5rem;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
-
-.intro p {
-  margin: 0 0 0.75rem;
-}
-
-.intro p:last-child {
-  margin-bottom: 0;
-}
-
-.examples {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.examples code {
-  display: inline-block;
-  margin: 0.15rem 0.3rem 0.15rem 0;
-  padding: 0.1rem 0.5rem;
-  background: var(--accent-soft);
-  color: var(--ink);
-  border-radius: 6px;
-  font-size: 0.85rem;
-}
+/* ─── CARGA Y MENSAJES DE ESTADO (los usan la app y varios diálogos) ─── */
 
 .spinner {
   display: inline-block;
@@ -261,201 +222,16 @@ button:disabled {
   }
 }
 
-.skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin-top: 2.5rem;
-}
-
-.skeleton span {
-  display: block;
-  border-radius: 10px;
-  background: linear-gradient(90deg, var(--line) 30%, var(--surface) 50%, var(--line) 70%);
-  background-size: 300% 100%;
-  animation: shimmer 1.4s ease-in-out infinite;
-}
-
-.sk-title {
-  width: 60%;
-  height: 2rem;
-}
-
-.sk-bar {
-  height: 1.15rem;
-  margin-bottom: 1.5rem;
-}
-
-.sk-row {
-  height: 3.2rem;
-}
-
-@keyframes shimmer {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: 0 0;
-  }
-}
-
-.empty {
-  margin-top: 1.25rem;
-  padding: 2rem 1rem;
-  text-align: center;
+.sim-status {
   color: var(--muted);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
-}
-
-.empty p {
   margin: 0 0 1rem;
 }
 
-.cap {
-  color: var(--muted);
-  font-size: 0.85rem;
-  text-align: center;
-  margin: 1rem 0 0;
-}
-
-/* ─── PROGRESO ─── */
-
-#headline {
-  font:
-    700 1.6rem/1.3 'Quicksand',
-    sans-serif;
-  color: var(--strong);
-  margin: 2.5rem 0 1rem;
-}
-
-#bar {
-  display: flex;
-  height: 1.15rem;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--line);
-  gap: 2px;
-}
-
-#bar span {
-  transition: flex-grow 0.4s ease;
-}
-
-/* ─── LEYENDA ─── */
-
-#legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem 1.2rem;
-  list-style: none;
-  padding: 0;
-  margin: 1rem 0 2rem;
-}
-
-#legend li {
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-#legend i {
-  display: inline-block;
-  width: 0.65rem;
-  height: 0.65rem;
-  border-radius: 50%;
-  margin-right: 0.4rem;
-}
-
-#cached {
-  margin: -0.75rem 0 1.25rem;
-  color: var(--muted);
-}
-
-/* ─── ACCIONES Y FILTROS ───
-   Acción principal sola, acciones por lotes secundarias y filtros pegados a la tabla. */
-
-.ctas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-}
-
-.cta {
-  font-size: 1.05rem;
-  padding: 0.85rem 1.4rem;
-}
-
-#sync {
-  margin: -0.5rem 0 1.25rem;
-  padding: 0.4rem 0.75rem;
-  border-radius: 8px;
-  background: var(--accent-soft);
+.sim-status.error {
   color: var(--error);
-  font-size: 0.85rem;
 }
 
-#sync button {
-  font-size: 0.85rem;
-  color: var(--ink);
-}
-
-.actions button {
-  font-size: 0.9rem;
-  padding: 0.5rem 0.9rem;
-}
-
-/* Enriquecimiento en segundo plano: discreta, sin robar protagonismo a la biblioteca. */
-.enrichment {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin-top: 0.7rem;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-.enrichment progress {
-  flex: 0 0 9rem;
-  height: 0.4rem;
-  border: none;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--line);
-  accent-color: var(--accent);
-}
-
-.enrichment progress::-webkit-progress-bar {
-  background: var(--line);
-}
-
-.enrichment progress::-webkit-progress-value {
-  background: var(--accent);
-}
-
-.enrichment progress::-moz-progress-bar {
-  background: var(--accent);
-}
-
-.filters {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  margin-top: 2rem;
-  padding: 0.75rem 0;
-  background: var(--paper);
-  border-bottom: 1px solid var(--line);
-}
-
-.filters input {
-  flex: 1 1 14rem;
-}
-
-.filters + table {
-  margin-top: 0.75rem;
-}
-
-/* ─── TABLA ─── */
+/* ─── TABLAS (la biblioteca y la de estadísticas) ─── */
 
 table {
   width: 100%;
@@ -469,13 +245,12 @@ table {
   box-shadow: var(--shadow);
 }
 
+/* Cabeceras en minúsculas: las mayúsculas espaciadas gritan más que los datos que presentan. */
 th {
   text-align: left;
   font-weight: 800;
   color: var(--muted);
-  font-size: 0.8rem;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
+  font-size: 0.85rem;
   background: var(--head);
   border-bottom: 1px solid var(--line);
   padding: 0.9rem 0.8rem;
@@ -495,58 +270,33 @@ tbody tr:hover {
   background: var(--row-hover);
 }
 
-td.game {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  font-weight: 800;
-}
-
-td.game img {
-  width: 92px;
-  height: 42px;
-  object-fit: cover;
-  border-radius: 8px;
-  background: var(--img-bg);
-}
-
 .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-/* Color del estado en cada fila: una marca a la izquierda del desplegable. */
-td.status select {
-  border-left: 6px solid var(--status, var(--line));
+/* ─── TÍTULO DE CADA PANTALLA ───
+   Un h1 por pantalla. Lleva tabindex="-1" para que la app le pueda pasar el foco al navegar (así el
+   lector de pantalla anuncia dónde estás), pero sin el anillo de foco: no es algo que se pulse. */
+
+h1 {
+  font: 800 clamp(var(--step-2), 6vw, var(--step-4)) / 1.1 var(--display);
+  letter-spacing: -0.5px;
+  margin: 2rem 0 1.25rem;
+  color: var(--strong);
 }
 
-td select {
-  padding: 0.4rem 0.65rem;
-  border-radius: 8px;
-  font-size: 0.85rem;
+h1:focus {
+  outline: none;
 }
 
-/* ─── SUGERENCIAS ─── */
-
-.sug {
-  font-size: 0.8rem;
-  color: var(--muted);
-  margin-top: 0.4rem;
-}
-
-.sug button {
-  padding: 0.25rem 0.65rem;
-  font-size: 0.8rem;
-  border-radius: 8px;
-}
-
-/* ─── MODAL ─── */
+/* ─── DIÁLOGOS ─── */
 
 dialog {
   width: min(48rem, 94vw);
   max-height: 92vh;
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: var(--radius-dialog);
   background: var(--paper);
   color: var(--ink);
   padding: 1.5rem;
@@ -558,6 +308,7 @@ dialog::backdrop {
   backdrop-filter: blur(4px);
 }
 
+/* Movimiento que responde a un clic: deja claro de dónde sale el diálogo. */
 dialog[open] {
   animation: modal-in 0.2s ease;
 }
@@ -581,404 +332,14 @@ dialog[open] {
 }
 
 .pk-head h2 {
-  font:
-    700 1.7rem/1.1 'Quicksand',
-    sans-serif;
+  font: 800 var(--step-2) / 1.15 var(--display);
   color: var(--strong);
   margin: 0 0 0.75rem;
 }
-
-#pk-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0.75rem 0 1.25rem;
-}
-
-#pk-chips button {
-  background: var(--surface);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font-size: 0.85rem;
-  padding: 0.4rem 0.85rem;
-}
-
-#pk-chips button:hover {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-}
-
-/* ─── TARJETAS DE RESULTADOS ─── */
-
-.pk-cards {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-}
-
-.pk-cards button {
-  background: var(--surface);
-  color: var(--ink);
-  border: 2px solid var(--line);
-  border-radius: 14px;
-  padding: 0;
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  overflow: hidden;
-}
-
-.pk-cards button:hover,
-.pk-cards button:focus-visible {
-  border-color: var(--accent);
-  background: var(--surface);
-  transform: translateY(-3px);
-  box-shadow: var(--shadow);
-}
-
-.pk-cards img {
-  width: 100%;
-  aspect-ratio: 460 / 215;
-  object-fit: cover;
-  background: var(--img-bg);
-}
-
-.pk-cards strong {
-  padding: 0.5rem 0.85rem 0;
-  font-size: 1rem;
-  font-weight: 900;
-}
-
-.pk-cards span {
-  color: var(--muted);
-  font-size: 0.85rem;
-  padding: 0 0.85rem 0.85rem;
-}
-
-/* ─── LISTA ─── */
-
-#pk-queue h3 {
-  font:
-    700 1.2rem/1.3 'Quicksand',
-    sans-serif;
-  color: var(--strong);
-  margin: 1.5rem 0 0.5rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--line);
-}
-
-#pk-list {
-  margin: 0;
-  padding-left: 1.4rem;
-}
-
-#pk-list li {
-  padding: 0.25rem 0;
-  color: var(--ink);
-}
-
-.pk-pool {
-  display: block;
-  color: var(--muted);
-}
-
-.pk-cards .pk-why {
-  margin-top: -0.6rem;
-  color: var(--strong);
-}
-
-/* ─── REPASAR MIS JUEGOS ─── */
-
-.rv-count {
-  color: var(--muted);
-  font-size: 0.85rem;
-  margin: 0 0 0.75rem;
-}
-
-.rv-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  max-width: 26rem;
-  margin: 0 auto;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
-  overflow: hidden;
-}
-
-.rv-card img {
-  width: 100%;
-  aspect-ratio: 460 / 215;
-  object-fit: cover;
-  background: var(--img-bg);
-}
-
-.rv-card strong {
-  padding: 0.5rem 0.85rem 0;
-  font-size: 1.1rem;
-  font-weight: 900;
-}
-
-.rv-card span {
-  color: var(--muted);
-  font-size: 0.85rem;
-  padding: 0 0.85rem 0.85rem;
-}
-
-.rv-question {
-  text-align: center;
-  font-weight: 800;
-  font-size: 1.15rem;
-  color: var(--strong);
-  margin: 1.25rem 0 0.75rem;
-}
-
-.rv-options {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.6rem;
-}
-
-.rv-options button {
-  min-width: 9rem;
-}
-
-.rv-options small {
-  font-weight: 400;
-  color: var(--muted);
-}
-
-.rv-nav {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-top: 1.25rem;
-}
-
-/* ─── PRIVACIDAD: AVISO Y BORRAR MIS DATOS ─── */
-
-.privacy {
-  margin-top: 2.5rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 0.85rem;
-  line-height: 1.5;
-}
-
-#delete {
-  width: min(32rem, 94vw);
-}
-
-.del-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.65rem;
-  margin-top: 1.25rem;
-}
-
-/* Acción que no se puede deshacer: el color de los errores, para que no se confunda con la principal. */
-.danger {
-  color: var(--error);
-  border-color: var(--error);
-}
-
-/* ─── RECOMENDACIONES DE PERFILES PARECIDOS ─── */
-
-.sim-info,
-.sim-status {
-  color: var(--muted);
-  margin: 0 0 1rem;
-}
-
-.sim-status.error {
-  color: var(--error);
-}
-
-.sim-list {
-  list-style: none;
-  margin: 0 0 1rem;
-  padding: 0;
-  display: grid;
-  gap: 0.5rem;
-}
-
-.sim-list a {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  padding: 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--ink);
-  text-decoration: none;
-  transition: 0.2s ease;
-}
-
-.sim-list a:hover {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.sim-list img {
-  width: 120px;
-  aspect-ratio: 184 / 69;
-  flex: none;
-  border-radius: 6px;
-  object-fit: cover;
-  background: var(--img-bg);
-}
-
-.sim-list span {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  min-width: 0;
-}
-
-.sim-list strong {
-  font-weight: 900;
-}
-
-.sim-list small {
-  color: var(--muted);
-}
-
-/* El «Porque se parece a...» va antes y más visible que las cifras: es lo que ayuda a decidir */
-.sim-list .sim-because {
-  color: var(--strong);
-}
-
-/* De dónde sale: una pastilla pequeña para distinguir de un vistazo las dos listas mezcladas */
-.sim-list .sim-source {
-  align-self: flex-start;
-  padding: 0.05rem 0.5rem;
-  border-radius: 999px;
-  background: var(--head);
-  border: 1px solid var(--border);
-  color: var(--strong);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-.sim-list .sim-source.sim-content {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-}
-
-@media (max-width: 480px) {
-  .sim-list img {
-    width: 84px;
-  }
-}
-
-#pk-list li:first-child {
-  font-size: 1.2rem;
-  font-weight: 800;
-  color: var(--strong);
-}
-
-#pk-list small {
-  color: var(--muted);
-}
-
-/* ─── MÓVILES ─── */
 
 @media (max-width: 36rem) {
   main {
     padding: 2rem 0.85rem 3rem;
-  }
-
-  /* La tabla se convierte en tarjetas: nombre arriba, horas, logros y estado debajo. */
-  table,
-  tbody {
-    display: block;
-    background: none;
-    border: none;
-    box-shadow: none;
-    border-radius: 0;
-    overflow: visible;
-  }
-
-  thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-  }
-
-  tbody tr {
-    display: grid;
-    grid-template-columns: auto auto 1fr;
-    align-items: center;
-    gap: 0.4rem 1rem;
-    margin-bottom: 0.75rem;
-    padding: 0.85rem;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-  }
-
-  td {
-    padding: 0;
-    border: none;
-    font-size: 0.85rem;
-  }
-
-  td.game {
-    grid-column: 1 / -1;
-    font-size: 1rem;
-  }
-
-  td.game img {
-    width: 72px;
-    height: 27px;
-  }
-
-  td[data-label]::before {
-    content: attr(data-label) ' ';
-    color: var(--muted);
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-  }
-
-  td[data-label]:empty {
-    display: none;
-  }
-
-  td.num {
-    text-align: left;
-  }
-
-  td.status {
-    grid-column: 3; /* siempre a la derecha, aunque la celda de logros esté vacía */
-    justify-self: end;
-    text-align: right;
-  }
-
-  td.status .sug {
-    text-align: left;
-  }
-
-  .filters {
-    margin-top: 1.5rem;
-  }
-
-  #legend {
-    gap: 0.5rem 0.8rem;
-  }
-
-  .pk-cards {
-    grid-template-columns: 1fr;
   }
 
   dialog {
@@ -996,327 +357,4 @@ dialog[open] {
     transition: none !important;
     animation: none !important;
   }
-}
-
-/* Angular quita los espacios entre etiquetas: separación explícita donde antes la daba el HTML. */
-.sug button,
-#pk-progress {
-  margin-left: 0.4rem;
-}
-
-/* ─── SESIÓN ─── */
-
-.topbar {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem 1rem;
-}
-
-.session {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.9rem;
-  color: var(--muted);
-}
-
-.session strong {
-  color: var(--ink);
-}
-
-.readonly {
-  margin: 1rem 0 0;
-  padding: 0.75rem 1rem;
-  border-radius: 12px;
-  background: var(--accent-soft);
-  color: var(--ink);
-  font-size: 0.9rem;
-}
-
-td select:disabled {
-  opacity: 0.75;
-  cursor: not-allowed;
-}
-
-/* ─── PICKER: JUEGOS CORTOS ─── */
-
-.pk-short {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.5rem;
-  margin: 0.75rem 0;
-  font-size: 0.9rem;
-}
-
-.pk-short small,
-.pk-dur {
-  color: var(--muted);
-}
-
-.pk-dur {
-  font-size: 0.85rem;
-}
-
-/* ─── ESTADÍSTICAS ─── */
-
-:root {
-  --chart-backlog: #4a78b5;
-  --chart-pasado: #3f8f62;
-  --chart-grid: #eadfe2;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --chart-backlog: #5e95e0;
-    --chart-pasado: #3fa36b;
-    --chart-grid: #3a3035;
-  }
-}
-
-.st-tiles {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.75rem;
-  margin: 1rem 0;
-}
-
-.st-tiles div {
-  display: flex;
-  flex-direction: column;
-  padding: 0.85rem 1rem;
-  border-radius: 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-}
-
-.st-tiles strong {
-  font-size: 1.6rem;
-  line-height: 1.1;
-  color: var(--strong);
-  font-variant-numeric: tabular-nums;
-}
-
-.st-tiles span {
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.st-block {
-  margin-top: 1.5rem;
-}
-
-.st-block h3 {
-  margin: 0 0 0.5rem;
-  font-size: 1.05rem;
-}
-
-.st-note {
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.st-legend {
-  display: flex;
-  gap: 1rem;
-  list-style: none;
-  padding: 0;
-  margin: 0 0 0.25rem;
-  font-size: 0.85rem;
-}
-
-.st-key {
-  display: inline-block;
-  width: 12px;
-  height: 3px;
-  border-radius: 2px;
-  margin-right: 0.4rem;
-  vertical-align: middle;
-}
-
-.st-key.st-backlog {
-  background: var(--chart-backlog);
-}
-
-.st-key.st-pasado {
-  background: var(--chart-pasado);
-}
-
-.st-chart {
-  position: relative;
-}
-
-.st-chart svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  touch-action: none;
-}
-
-.st-grid {
-  stroke: var(--chart-grid);
-  stroke-width: 1;
-}
-
-.st-axis,
-.st-end {
-  font-size: 12px;
-  fill: var(--muted);
-}
-
-.st-end {
-  fill: var(--ink);
-}
-
-.st-cross {
-  stroke: var(--muted);
-  stroke-width: 1;
-  stroke-dasharray: 3 3;
-}
-
-.st-line {
-  fill: none;
-  stroke-width: 2;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-
-.st-line.st-backlog {
-  stroke: var(--chart-backlog);
-}
-
-.st-line.st-pasado {
-  stroke: var(--chart-pasado);
-}
-
-.st-dot {
-  stroke: var(--paper);
-  stroke-width: 2;
-}
-
-.st-dot.st-backlog {
-  fill: var(--chart-backlog);
-}
-
-.st-dot.st-pasado {
-  fill: var(--chart-pasado);
-}
-
-.st-tip {
-  position: absolute;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.5rem 0.7rem;
-  border-radius: 10px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow);
-  font-size: 0.8rem;
-  pointer-events: none;
-  white-space: nowrap;
-}
-
-.st-table summary {
-  cursor: pointer;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.st-table table {
-  margin-top: 0.5rem;
-  font-size: 0.85rem;
-}
-
-.st-bars {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: 0.35rem;
-}
-
-.st-bars li {
-  display: grid;
-  grid-template-columns: minmax(6rem, 10rem) 1fr auto;
-  align-items: center;
-  gap: 0.6rem;
-  font-size: 0.85rem;
-}
-
-.st-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.st-value {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.st-track {
-  height: 12px;
-}
-
-.st-track .st-bar {
-  display: block;
-  height: 100%;
-  min-width: 2px;
-  border-radius: 0 4px 4px 0;
-  background: var(--chart-backlog);
-}
-
-.st-cols {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 160px;
-  overflow-x: auto;
-}
-
-.st-cols > div {
-  flex: 1 1 0;
-  min-width: 2.5rem;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  font-size: 0.8rem;
-}
-
-.st-col {
-  flex: 1;
-  width: 70%;
-  max-width: 3.5rem;
-  display: flex;
-  align-items: flex-end;
-}
-
-.st-col .st-bar {
-  display: block;
-  width: 100%;
-  min-height: 2px;
-  border-radius: 4px 4px 0 0;
-  background: var(--chart-backlog);
-}
-
-@media (max-width: 36rem) {
-  .st-tiles {
-    grid-template-columns: 1fr;
-  }
-
-  .st-tiles div {
-    flex-direction: row;
-    align-items: baseline;
-    gap: 0.5rem;
-  }
-}
-
-.when {
-  white-space: nowrap;
 }

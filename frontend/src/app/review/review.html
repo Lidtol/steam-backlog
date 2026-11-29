@@ -1,4 +1,10 @@
-<dialog #dialog id="review" aria-labelledby="rv-title">
+<dialog
+  #dialog
+  id="review"
+  aria-labelledby="rv-title"
+  [class.rv-animating]="motion()"
+  (keydown)="onKey($event)"
+>
   <div class="pk-head">
     <h2 id="rv-title">Repasar mis juegos</h2>
     <button type="button" class="ghost" aria-label="Cerrar" (click)="close()">✕</button>
@@ -9,9 +15,30 @@
       Juego {{ index() + 1 }} de {{ queue().length }} · los que tienen horas y aún no has
       clasificado
     </p>
-    <div class="rv-card">
+    <div
+      class="rv-card"
+      [class.rv-swipable]="!askWhy()"
+      [class.rv-leaving]="motion()"
+      [class.rv-returning]="returning()"
+      [style.transform]="cardTransform()"
+      (pointerdown)="onDown($event)"
+      (pointermove)="onMove($event)"
+      (pointerup)="onUp($event)"
+      (pointercancel)="onCancel()"
+      (transitionend)="returning.set(false)"
+    >
+      @if (stamp(); as st) {
+        <span
+          [class]="'rv-stamp rv-at-' + st.at"
+          [style.--stamp]="'var(--' + st.color + ')'"
+          [style.opacity]="st.opacity"
+          aria-hidden="true"
+          >{{ st.text }}</span
+        >
+      }
       <img
         alt=""
+        draggable="false"
         [src]="'https://cdn.cloudflare.steamstatic.com/steam/apps/' + g.appid + '/header.jpg'"
         (error)="hideImage($event)"
       />
@@ -26,10 +53,12 @@
 
     @if (!askWhy()) {
       <p class="rv-question">¿Te lo has pasado?</p>
+      <!-- En el mismo orden que el gesto: «No» a la izquierda y «Sí» a la derecha -->
       <div class="rv-options">
-        <button type="button" class="primary" (click)="finished()">Sí, me lo he pasado</button>
         <button type="button" (click)="notFinished()">No</button>
+        <button type="button" class="primary" (click)="finished()">Sí, me lo he pasado</button>
       </div>
+      <p class="rv-swipe-hint">Desliza la tarjeta o usa las flechas: → sí, ← no.</p>
     } @else {
       <p class="rv-question">¿Por qué no?</p>
       <div class="rv-options">
@@ -39,6 +68,9 @@
           No tiene final <small>(MMO, solo multijugador…)</small>
         </button>
       </div>
+      <p class="rv-swipe-hint">
+        Con las flechas: ← lo sigo jugando, ↓ abandonado, → no tiene final.
+      </p>
     }
 
     <div class="rv-nav">

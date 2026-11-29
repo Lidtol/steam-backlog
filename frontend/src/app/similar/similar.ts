@@ -1,34 +1,40 @@
-import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { Api, SimilarResult, Suggestion, SuggestionSource } from '../api';
 import { Backlog } from '../backlog';
+import { OwnLibrary } from '../own-library/own-library';
+
+/**
+ * Última recomendación calculada y para quién. Va fuera del componente porque la pantalla se destruye al salir de
+ * ella: así volver a /descubrir no repite el cálculo, que la primera vez puede tardar. Se pierde al recargar o al
+ * cerrar sesión (que recarga la página), y «Actualizar» lo vuelve a pedir.
+ */
+let last: { steamid: string; result: SimilarResult } | null = null;
 
 /**
  * ¿Qué juegos me recomiendas? Juegos que no tienes: los que han jugado (muchas horas) los perfiles más parecidos al
  * tuyo (tus amigos de Steam y los demás perfiles cargados en la app) y los del catálogo cuyas etiquetas encajan con
- * lo que juegas. Lo calcula el servidor; cada juego dice de dónde sale.
+ * lo que juegas. Lo calcula el servidor; cada juego dice de dónde sale. Es la pantalla /descubrir.
  */
 @Component({
   selector: 'app-similar',
+  imports: [OwnLibrary],
   templateUrl: './similar.html',
+  styleUrl: './similar.css',
 })
 export class Similar {
   private readonly api = inject(Api);
-  private readonly backlog = inject(Backlog);
-  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  protected readonly backlog = inject(Backlog);
 
   protected readonly loading = signal(false);
   protected readonly error = signal('');
-  protected readonly result = signal<SimilarResult | null>(null);
-  /** Perfil para el que se calculó `result`, para no repetir la consulta al reabrir. */
-  private resultFor = '';
+  protected readonly result = signal<SimilarResult | null>(last?.result ?? null);
 
-  open() {
-    this.dialog().nativeElement.showModal();
-    if (this.resultFor !== this.backlog.steamid) void this.refresh();
-  }
-
-  protected close() {
-    this.dialog().nativeElement.close();
+  constructor() {
+    // en cuanto tu biblioteca esté cargada (al recargar en /descubrir tarda un momento), salvo que ya se calculara
+    effect(() => {
+      if (this.backlog.editable() && last?.steamid !== this.backlog.steamid)
+        untracked(() => void this.refresh());
+    });
   }
 
   protected async refresh() {
@@ -39,7 +45,7 @@ export class Similar {
       const result = await this.api.get<SimilarResult>('/api/recommendations/similar');
       if (steamid !== this.backlog.steamid) return;
       this.result.set(result);
-      this.resultFor = steamid;
+      last = { steamid, result };
     } catch (err) {
       this.error.set((err as Error).message);
     } finally {

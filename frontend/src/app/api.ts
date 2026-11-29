@@ -117,7 +117,10 @@ export class ApiError extends Error {
 
 type Params = Record<string, string | number>;
 
-/** Peticiones al backend, con mensajes entendibles si está caído o no responde con JSON. */
+/**
+ * Peticiones al backend. Devuelve promesas, que se leen mejor con async/await en los componentes. Los errores ya
+ * llegan como ApiError desde apiErrorInterceptor; el catch es por si alguien usa Api sin él (algunos tests).
+ */
 @Injectable({ providedIn: 'root' })
 export class Api {
   private readonly http = inject(HttpClient);
@@ -155,12 +158,21 @@ export class Api {
   }
 }
 
-function toApiError(e: unknown): ApiError {
+/** Convierte cualquier error de HttpClient en un ApiError con un mensaje en español que se pueda enseñar tal cual. */
+export function toApiError(e: unknown): ApiError {
+  if (e instanceof ApiError) return e; // ya convertido por el interceptor
   if (!(e instanceof HttpErrorResponse)) return new ApiError(String(e), 0);
   if (e.status === 0) return new ApiError('No puedo conectar con el servidor. ¿Está en marcha?', 0);
   const body = e.error;
   const wait = retryAfter(e);
   if (typeof body?.error === 'string') return new ApiError(body.error, e.status, wait);
+  // un 429 de algo que haya delante (un proxy) sin nuestro JSON: el mismo mensaje que daría el servidor
+  if (e.status === 429)
+    return new ApiError(
+      `Vas muy rápido: espera ${wait ? wait + ' s' : 'un poco'} y vuelve a intentarlo.`,
+      429,
+      wait,
+    );
   return new ApiError(`El servidor respondió ${e.status} de forma inesperada`, e.status, wait);
 }
 

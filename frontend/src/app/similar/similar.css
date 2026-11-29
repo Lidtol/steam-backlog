@@ -1,0 +1,84 @@
+/* Pantalla /descubrir, «¿Qué juegos me recomiendas?»: lista de juegos de la tienda con el porqué. */
+
+.sim-info {
+  color: var(--muted);
+  margin: 0 0 1rem;
+}
+
+.sim-list {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.sim-list a {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  transition: 0.2s ease;
+}
+
+.sim-list a:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.sim-list img {
+  width: 120px;
+  aspect-ratio: 184 / 69;
+  flex: none;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--img-bg);
+}
+
+.sim-list span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.sim-list strong {
+  font-weight: 900;
+}
+
+.sim-list small {
+  color: var(--muted);
+}
+
+/* El «Porque se parece a...» va antes y más visible que las cifras: es lo que ayuda a decidir */
+.sim-list .sim-because {
+  color: var(--strong);
+}
+
+/* De dónde sale: una pastilla pequeña para distinguir de un vistazo las dos listas mezcladas */
+.sim-list .sim-source {
+  align-self: flex-start;
+  padding: 0.05rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--head);
+  border: 1px solid var(--border);
+  color: var(--strong);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.sim-list .sim-source.sim-content {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+@media (max-width: 480px) {
+  .sim-list img {
+    width: 84px;
+  }
+}

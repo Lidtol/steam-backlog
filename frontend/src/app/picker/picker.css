@@ -1,0 +1,139 @@
+/* Pantalla /que-jugar, «¿Qué juego me apetece pasarme ahora?»: etiquetas, duelos y la cola resultante. */
+
+#pk-progress {
+  margin-left: 0.4rem;
+}
+
+.pk-short {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin: 0.75rem 0;
+  font-size: 0.9rem;
+}
+
+.pk-short small,
+.pk-dur {
+  color: var(--muted);
+}
+
+.pk-dur {
+  font-size: 0.85rem;
+}
+
+#pk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0 1.25rem;
+}
+
+#pk-chips button {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  font-size: 0.85rem;
+  padding: 0.4rem 0.85rem;
+}
+
+#pk-chips button:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+/* ─── TARJETAS DEL DUELO ─── */
+
+.pk-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.pk-cards button {
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  overflow: hidden;
+}
+
+/* En el duelo, la tarjeta sí se levanta: es la acción principal de esta pantalla. */
+.pk-cards button:hover,
+.pk-cards button:focus-visible {
+  border-color: var(--accent);
+  background: var(--surface);
+  transform: translateY(-3px);
+  box-shadow: var(--shadow);
+}
+
+.pk-cards img {
+  width: 100%;
+  aspect-ratio: 460 / 215;
+  object-fit: cover;
+  background: var(--img-bg);
+}
+
+.pk-cards strong {
+  padding: 0.5rem 0.85rem 0;
+  font: 800 var(--step-1) / 1.2 var(--display);
+}
+
+.pk-cards span {
+  color: var(--muted);
+  font-size: 0.85rem;
+  padding: 0 0.85rem 0.85rem;
+}
+
+.pk-cards .pk-why {
+  margin-top: -0.6rem;
+  color: var(--strong);
+}
+
+.pk-pool {
+  display: block;
+  color: var(--muted);
+}
+
+/* ─── LA COLA ─── */
+
+#pk-queue h3 {
+  font: 800 var(--step-1) / 1.3 var(--display);
+  color: var(--strong);
+  margin: 1.5rem 0 0.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+#pk-list {
+  margin: 0;
+  padding-left: 1.4rem;
+}
+
+#pk-list li {
+  padding: 0.25rem 0;
+  color: var(--ink);
+}
+
+/* El primero de la cola es el siguiente que vas a jugar: más grande que el resto. */
+#pk-list li:first-child {
+  font-size: var(--step-1);
+  font-weight: 800;
+  color: var(--strong);
+}
+
+#pk-list small {
+  color: var(--muted);
+}
+
+@media (max-width: 36rem) {
+  .pk-cards {
+    grid-template-columns: 1fr;
+  }
+}

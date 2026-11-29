@@ -1,0 +1,106 @@
+/* Lo que se ve en todas las pantallas: la marca, la sesión, la navegación, los avisos y el pie.
+   Lo de cada pantalla va en su componente. */
+
+/* ─── TÍTULO Y SESIÓN ─── */
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.brand {
+  font: 800 var(--step-2) / 1.1 var(--display);
+  color: var(--strong);
+  text-decoration: none;
+}
+
+.brand::after {
+  content: ' ♡';
+  color: var(--accent);
+}
+
+.session {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.session strong {
+  color: var(--ink);
+}
+
+/* ─── NAVEGACIÓN ───
+   Pestañas sencillas: la pantalla en la que estás se marca con el color de acento y aria-current. */
+
+nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0 0 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+nav a {
+  display: inline-block;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+nav a:hover {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+nav a.active {
+  background: var(--accent-soft);
+  color: var(--strong);
+}
+
+/* ─── AVISO GENERAL (sesión caducada, vas muy rápido...) ─── */
+
+#notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--error);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+/* ─── PRIVACIDAD: AVISO Y BORRAR MIS DATOS ─── */
+
+.privacy {
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+#delete {
+  width: min(32rem, 94vw);
+}
+
+.del-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin-top: 1.25rem;
+}
