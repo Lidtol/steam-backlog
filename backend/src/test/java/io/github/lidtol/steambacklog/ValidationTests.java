@@ -1,0 +1,153 @@
+package io.github.lidtol.steambacklog;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+/**
+ * Lo que llega del navegador se valida con anotaciones (Bean Validation) y, si no vale, sale un 400 con el mismo
+ * { "error": "..." } en español que el resto de errores.
+ */
+@SpringBootTest(properties = {"steam.api-key=", "app.rate-limit.steam.capacity=1000"}) // muchas peticiones seguidas
+@ActiveProfiles("offline")
+@AutoConfigureMockMvc
+class ValidationTests {
+
+    private static final String MEOW = "76561198000000001";
+    private static final String NUEVO = "76561198000000005";
+    private static final String STEAMID_MAL = "steamid no válido: deben ser 17 dígitos.";
+    private static final String APPID_MAL = "appid no válido: debe ser numérico.";
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    private static UsernamePasswordAuthenticationToken as(String steamid) {
+        return UsernamePasswordAuthenticationToken.authenticated(steamid, null, List.of());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/games", "/api/games/status", "/api/durations"})
+    void unSteamidMalFormadoDaUn400(String path) throws Exception {
+        for (String steamid : List.of("", "abc", "7656119800000000", "765611980000000011")) {
+            mvc.perform(get(path).param("steamid", steamid))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value(STEAMID_MAL));
+        }
+    }
+
+    @Test
+    void sinSteamidTambienSeExplica() throws Exception {
+        mvc.perform(get("/api/games")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value(STEAMID_MAL));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/storeinfo", "/api/tags", "/api/achievements"})
+    void unAppidMalFormadoDaUn400(String path) throws Exception {
+        for (String appid : List.of("", "abc", "-1", "12345678901")) {
+            mvc.perform(get(path).param("steamid", MEOW).param("appid", appid))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value(APPID_MAL));
+        }
+    }
+
+    @Test
+    void enLosLogrosSeCompruebaTambienElSteamid() throws Exception {
+        mvc.perform(get("/api/achievements").param("steamid", "abc").param("appid", "620"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(STEAMID_MAL));
+    }
+
+    @Test
+    void cambiarElEstadoODescartarConUnAppidMalFormadoDaUn400() throws Exception {
+        mvc.perform(put("/api/status").param("appid", "abc").with(authentication(as(MEOW))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"pasado\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(APPID_MAL));
+        mvc.perform(put("/api/dismissed").param("appid", "-5").with(authentication(as(MEOW))).with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(APPID_MAL));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-0.1", "1.5", "NaN"})
+    void exploreFueraDeRangoDaUn400(String explore) throws Exception {
+        mvc.perform(get("/api/recommendations/backlog").param("explore", explore).with(authentication(as(MEOW))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("explore debe estar entre 0 y 1."));
+    }
+
+    @Test
+    void unDueloConAppidsNegativosDaUn400() throws Exception {
+        mvc.perform(post("/api/duels").with(authentication(as(MEOW))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"a\":-1,\"b\":620,\"winner\":620}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Los appid del duelo tienen que ser positivos."));
+    }
+
+    /** Un navegador no tiene por qué subir 20 001 estados: se corta antes de tocar la base de datos. */
+    @Test
+    void unEstadoDemasiadoGrandeDaUn400() throws Exception {
+        String status = IntStream.rangeClosed(1, 20_001).mapToObj(i -> "\"" + i + "\":\"pasado\"")
+                .collect(Collectors.joining(",", "{", "}"));
+        mvc.perform(post("/api/state").with(authentication(as(MEOW))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":" + status + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Demasiados estados: como mucho 20000."));
+    }
+
+    /**
+     * Sin la biblioteca guardada no se puede saber qué juegos son tuyos. Mejor un 409 que tirar lo del navegador: el
+     * frontend lo conserva y vuelve a sincronizar al descargar la biblioteca.
+     */
+    @Test
+    void sinBibliotecaGuardadaNoSeMezcla() throws Exception {
+        String sinBiblioteca = "76561198000000092";
+        mvc.perform(post("/api/state").with(authentication(as(sinBiblioteca))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":{\"620\":\"pasado\"}}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("Carga tu biblioteca antes de sincronizar."));
+    }
+
+    /** Solo se guardan los juegos de tu biblioteca: el resto se ignora, como los estados que no existen. */
+    @Test
+    void losAppidQueNoSonTuyosSeIgnoran() throws Exception {
+        jdbc.update("delete from game_status where steamid = ?", NUEVO);
+        jdbc.update("delete from duel where steamid = ?", NUEVO);
+        jdbc.update("delete from endless_dismissed where steamid = ?", NUEVO);
+        mvc.perform(get("/api/games").param("steamid", NUEVO)).andExpect(status().isOk()); // tiene 620 y 413150
+
+        mvc.perform(post("/api/state").with(authentication(as(NUEVO))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"status": {"620": "pasado", "730": "jugando"},
+                                 "duels": {"620|413150": 620, "620|730": 730},
+                                 "dismissed": [413150, 730]}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status.620").value("pasado"))
+                .andExpect(jsonPath("$.status.730").doesNotExist())
+                .andExpect(jsonPath("$.duels['620|413150']").value(620))
+                .andExpect(jsonPath("$.duels['620|730']").doesNotExist())
+                .andExpect(jsonPath("$.dismissed").value(org.hamcrest.Matchers.contains(413150)));
+    }
+}

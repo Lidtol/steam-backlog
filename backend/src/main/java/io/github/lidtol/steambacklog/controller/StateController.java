@@ -5,10 +5,12 @@ import io.github.lidtol.steambacklog.dto.DuelBody;
 import io.github.lidtol.steambacklog.dto.StateDto;
 import io.github.lidtol.steambacklog.dto.StatusBody;
 import io.github.lidtol.steambacklog.service.StateService;
+import io.github.lidtol.steambacklog.validation.AppId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -44,30 +46,33 @@ public class StateController {
     @PostMapping("/state")
     @Operation(summary = "Mezcla lo guardado en el navegador",
             description = "Sube los estados, duelos y sugerencias descartadas que el servidor no tenga. Si ya hay algo guardado para un juego "
-                    + "o duelo, gana el servidor. Devuelve el estado completo tras mezclar.")
-    public StateDto merge(@Parameter(hidden = true) @AuthenticationPrincipal String steamid, @RequestBody StateDto local) {
+                    + "o duelo, gana el servidor. Solo cuentan los juegos de tu biblioteca guardada (409 si aún no hay "
+                    + "ninguna). Devuelve el estado completo tras mezclar.")
+    public StateDto merge(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
+                          @Valid @RequestBody StateDto local) {
         return state.merge(steamid, local);
     }
 
     @PutMapping("/status")
     @Operation(summary = "Cambia el estado de un juego", description = "Un estado vacío lo borra: vuelve a deducirse por horas y logros.")
     public StatusBody setStatus(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
-                                @RequestParam(defaultValue = "") String appid, @RequestBody StatusBody body) {
-        return new StatusBody(state.setStatus(steamid, Long.parseLong(Checks.appId(appid)), body.status()));
+                                @RequestParam(defaultValue = "") @AppId String appid, @RequestBody StatusBody body) {
+        return new StatusBody(state.setStatus(steamid, Long.parseLong(appid), body.status()));
     }
 
     @PutMapping("/dismissed")
     @Operation(summary = "Descarta la sugerencia de juego sin final",
             description = "Dices que el juego sí tiene final: si tienes todos sus logros, cuenta como pasado.")
     public ResponseEntity<Void> dismissEndless(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
-                                               @RequestParam(defaultValue = "") String appid) {
-        state.dismissEndless(steamid, Long.parseLong(Checks.appId(appid)));
+                                               @RequestParam(defaultValue = "") @AppId String appid) {
+        state.dismissEndless(steamid, Long.parseLong(appid));
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/duels")
     @Operation(summary = "Guarda la respuesta a un duelo", description = "Si ya estaba respondido, se actualiza.")
-    public StatusBody saveDuel(@Parameter(hidden = true) @AuthenticationPrincipal String steamid, @RequestBody DuelBody body) {
+    public StatusBody saveDuel(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
+                               @Valid @RequestBody DuelBody body) {
         state.saveDuel(steamid, body.a(), body.b(), body.winner());
         return new StatusBody("ok");
     }

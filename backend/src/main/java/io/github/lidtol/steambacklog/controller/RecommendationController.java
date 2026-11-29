@@ -1,14 +1,15 @@
 package io.github.lidtol.steambacklog.controller;
 
 import io.github.lidtol.steambacklog.config.OpenApiConfig;
-import io.github.lidtol.steambacklog.exception.ApiException;
-import io.github.lidtol.steambacklog.recommend.BacklogScorer.Scored;
-import io.github.lidtol.steambacklog.recommend.HybridScorer;
+import io.github.lidtol.steambacklog.dto.BacklogGameDto;
+import io.github.lidtol.steambacklog.dto.SimilarDto;
 import io.github.lidtol.steambacklog.service.RecommendationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,6 +23,8 @@ import org.springframework.web.bind.annotation.RestController;
 @SecurityRequirement(name = OpenApiConfig.SESSION)
 public class RecommendationController {
 
+    private static final String EXPLORE = "explore debe estar entre 0 y 1.";
+
     private final RecommendationService recommendations;
 
     RecommendationController(RecommendationService recommendations) {
@@ -31,14 +34,14 @@ public class RecommendationController {
     @GetMapping("/backlog")
     @Operation(summary = "¿Qué juego me apetece pasarme ahora?",
             description = "Juegos candidatos de tu biblioteca, de más a menos recomendado.")
-    public List<Scored> backlog(
+    public List<BacklogGameDto> backlog(
             @Parameter(hidden = true) @AuthenticationPrincipal String steamid,
             @Parameter(description = "Cuánto azar se mezcla (0 a 1) para que la lista no sea siempre la misma")
-            @RequestParam(defaultValue = "0.05") double explore,
+            @RequestParam(defaultValue = "0.05")
+            @DecimalMin(value = "0", message = EXPLORE) @DecimalMax(value = "1", message = EXPLORE) double explore,
             @Parameter(description = "Favorecer los juegos a los que les queda poco para acabar")
             @RequestParam(name = "short", defaultValue = "false") boolean preferShort) {
-        if (!(explore >= 0 && explore <= 1)) throw new ApiException(400, "explore debe estar entre 0 y 1.");
-        return recommendations.backlog(steamid, explore, preferShort);
+        return recommendations.backlog(steamid, explore, preferShort).stream().map(BacklogGameDto::from).toList();
     }
 
     @GetMapping("/similar")
@@ -46,7 +49,7 @@ public class RecommendationController {
             description = "Juegos que no tienes: los que juegan los perfiles más parecidos al tuyo y los del catálogo "
                     + "cuyas etiquetas encajan con lo que juegas. Cada uno dice de dónde sale (source: vecinos o "
                     + "contenido). Con pocos perfiles parecidos pesa más el contenido.")
-    public HybridScorer.Result similar(@Parameter(hidden = true) @AuthenticationPrincipal String steamid) {
-        return recommendations.similar(steamid);
+    public SimilarDto similar(@Parameter(hidden = true) @AuthenticationPrincipal String steamid) {
+        return SimilarDto.from(recommendations.similar(steamid));
     }
 }

@@ -1,6 +1,7 @@
 package io.github.lidtol.steambacklog.service;
 
 import io.github.lidtol.steambacklog.dto.DurationDto;
+import io.github.lidtol.steambacklog.model.OwnedGame;
 import io.github.lidtol.steambacklog.repository.AppMinutes;
 import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
 import java.util.ArrayList;
@@ -34,6 +35,11 @@ public class DurationService {
 
     DurationService(OwnedGameRepository owned) {
         this.owned = owned;
+    }
+
+    /** Estimación para los juegos de la biblioteca guardada de un perfil. */
+    public Map<Long, DurationDto> forLibrary(String steamid) {
+        return estimate(owned.findBySteamid(steamid).stream().map(OwnedGame::getAppid).toList());
     }
 
     /** Estimación para cada appid del que haya datos suficientes (los demás no aparecen). */

@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.lidtol.steambacklog.controller.SteamController;
 import io.github.lidtol.steambacklog.exception.ApiException;
-import io.github.lidtol.steambacklog.steam.SteamSource.Game;
+import io.github.lidtol.steambacklog.dto.GameDto;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,7 +34,7 @@ class OfflineProfileTests {
 
     @Test
     void devuelveLaBibliotecaYRechazaPerfilesPrivados() {
-        List<Game> games = api.games(MEOW, MEOW);
+        List<GameDto> games = api.games(MEOW, MEOW);
         assertThat(games).hasSize(18).anyMatch(g -> g.name().equals("Hades") && g.minutes() == 7200);
         // última partida inventada: los jugados tienen fecha (como mucho de hace dos años) y los no jugados, 0
         long twoYearsAgo = java.time.Instant.now().minus(java.time.Duration.ofDays(731)).getEpochSecond();
