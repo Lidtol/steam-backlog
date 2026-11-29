@@ -90,7 +90,8 @@
               [title]="s[1] + ': ' + n"
               [style.flex-grow]="n"
               [style.background]="'var(--' + s[0] + ')'"
-            ></span>
+              ><b>{{ n }}</b></span
+            >
           }
         }
       </div>
@@ -98,7 +99,7 @@
         @for (s of statuses; track s[0]) {
           <li>
             <i [style.background]="'var(--' + s[0] + ')'"></i>{{ s[1] }}
-            {{ backlog.counts()[s[0]] }}
+            <b>{{ backlog.counts()[s[0]] }}</b>
           </li>
         }
       </ul>

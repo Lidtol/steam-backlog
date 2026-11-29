@@ -1,0 +1,136 @@
+/* Diálogo «Repasar mis juegos»: una tarjeta cada vez y respuestas rápidas debajo. */
+
+.rv-count {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 0 0 0.75rem;
+}
+
+.rv-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: 26rem;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.rv-card img {
+  width: 100%;
+  aspect-ratio: 460 / 215;
+  object-fit: cover;
+  background: var(--img-bg);
+}
+
+.rv-card strong {
+  padding: 0.5rem 0.85rem 0;
+  font: 800 var(--step-1) / 1.2 var(--display);
+}
+
+.rv-card span {
+  color: var(--muted);
+  font-size: 0.85rem;
+  padding: 0 0.85rem 0.85rem;
+}
+
+.rv-question {
+  text-align: center;
+  font: 800 var(--step-1) / 1.3 var(--display);
+  color: var(--strong);
+  margin: 1.25rem 0 0.75rem;
+}
+
+.rv-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.rv-options button {
+  min-width: 9rem;
+}
+
+.rv-options small {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.rv-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+/* ─── DESLIZAR LA TARJETA ───
+   La tarjeta sigue al dedo sin transición; solo se anima al salir (o apartarse, con «No») y al volver a su sitio. */
+
+.rv-card {
+  position: relative;
+}
+
+.rv-swipable {
+  cursor: grab;
+  touch-action: pan-y; /* el desplazamiento vertical sigue siendo del navegador; el horizontal, nuestro */
+  user-select: none;
+}
+
+.rv-swipable:active {
+  cursor: grabbing;
+}
+
+/* Mientras la tarjeta sale, sin barras de desplazamiento: si no, asomarían un instante al
+   salirse del diálogo. «hidden» y no «clip», para no perder la posición si el diálogo está bajado. */
+#review.rv-animating {
+  overflow: hidden;
+}
+
+.rv-leaving {
+  transition: transform 0.25s ease-in; /* igual que LEAVE_MS en review.ts */
+}
+
+.rv-returning {
+  transition: transform 0.2s ease-out;
+}
+
+/* Sello que dice qué vas a responder, del color del estado que se guardará (--stamp).
+   Con .rv-card delante para ganar a «.rv-card span», que es el texto de la tarjeta. */
+.rv-card .rv-stamp {
+  position: absolute;
+  top: 1rem;
+  z-index: 1;
+  padding: 0.15rem 0.9rem;
+  border-radius: var(--radius-control);
+  background: var(--stamp);
+  color: var(--status-ink);
+  font: 800 var(--step-2) / 1.2 var(--display);
+  pointer-events: none;
+}
+
+/* Va en la parte de la tarjeta que se sigue viendo: si sale por la derecha, a la izquierda. */
+.rv-card .rv-at-left {
+  left: 1rem;
+  transform: rotate(-10deg);
+}
+
+.rv-card .rv-at-right {
+  right: 1rem;
+  transform: rotate(10deg);
+}
+
+.rv-card .rv-at-center {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.rv-swipe-hint {
+  margin: 0.75rem 0 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}

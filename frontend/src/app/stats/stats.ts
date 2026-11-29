@@ -31,6 +31,7 @@ interface Series {
 @Component({
   selector: 'app-stats',
   templateUrl: './stats.html',
+  styleUrl: './stats.css',
 })
 export class Stats {
   private readonly api = inject(Api);

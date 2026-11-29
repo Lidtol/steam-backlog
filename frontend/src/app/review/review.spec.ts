@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Backlog } from '../backlog';
-import { Review } from './review';
+import { Review, swipeDecision } from './review';
 
 describe('Review', () => {
   let http: HttpTestingController;
@@ -68,6 +68,69 @@ describe('Review', () => {
     req.flush({});
     expect(review.current().appid).toBe(3);
     http.match((r) => r.url === '/api/games/status'); // el estado que deduce el servidor no hace falta aquí
+    http.verify();
+  });
+
+  it('deslizar decide por la distancia: a la derecha sí, a la izquierda no, poco no cuenta', () => {
+    expect(swipeDecision(150)).toBe('si');
+    expect(swipeDecision(-150)).toBe('no');
+    expect(swipeDecision(40)).toBeNull();
+    expect(swipeDecision(-40)).toBeNull();
+  });
+
+  // Un arrastre con el dedo o el ratón: los métodos solo leen la X y el puntero.
+  const pointer = (clientX: number) => ({
+    clientX,
+    pointerId: 1,
+    currentTarget: { setPointerCapture() {} },
+  });
+
+  it('soltar la tarjeta antes del umbral la devuelve a su sitio sin responder', () => {
+    const review = create();
+    review.start();
+    review.onDown(pointer(200));
+    review.onMove(pointer(240));
+    review.onUp(pointer(240));
+    expect(review.current().appid).toBe(1);
+    expect(review.dragX()).toBe(0);
+    expect(review.askWhy()).toBe(false);
+  });
+
+  it('deslizar o pulsar las flechas responde, con animación, a las dos preguntas', () => {
+    vi.useFakeTimers();
+    try {
+      const backlog = TestBed.inject(Backlog);
+      const review = create();
+      review.start();
+
+      // a la derecha con el dedo: me lo he pasado (tras la animación de salida)
+      review.onDown(pointer(100));
+      review.onMove(pointer(260));
+      review.onUp(pointer(260));
+      vi.advanceTimersByTime(300); // lo que tarda la tarjeta en salir, sin disparar otros temporizadores
+      expect(backlog.saved.status[1]).toBe('pasado');
+      http.expectOne('/api/status?appid=1').flush({});
+
+      // flecha izquierda: no me lo he pasado; mientras la tarjeta se aparta, aún no pregunta
+      review.onKey(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+      expect(review.stamp().text).toBe('No');
+      expect(review.askWhy()).toBe(false);
+      vi.advanceTimersByTime(300);
+      expect(review.current().appid).toBe(3);
+      expect(review.askWhy()).toBe(true);
+
+      // pregunta del motivo: ← jugando, ↓ abandonado, → sin final; ↓ guarda «abandonado»
+      review.onKey(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+      review.onKey(new KeyboardEvent('keydown', { key: 'ArrowRight' })); // durante la animación no cuenta
+      expect(review.stamp().text).toBe('Abandonado');
+      vi.advanceTimersByTime(300);
+      expect(backlog.saved.status[3]).toBe('abandonado');
+      http.expectOne('/api/status?appid=3').flush({});
+      expect(review.current()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+    http.match((r) => r.url === '/api/games/status');
     http.verify();
   });
 });

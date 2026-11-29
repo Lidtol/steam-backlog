@@ -42,6 +42,7 @@ function savedSort(): Sort {
   selector: 'app-root',
   imports: [Picker, Similar, Review, Stats],
   templateUrl: './app.html',
+  styleUrl: './app.css',
 })
 export class App {
   protected readonly backlog = inject(Backlog);
