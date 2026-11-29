@@ -1,6 +1,9 @@
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { Api, Game, Scored } from '../api';
-import { Backlog, CANDIDATE } from '../backlog';
+import { EnrichmentWatcher } from '../enrichment';
+import { CANDIDATE } from '../games';
+import { LibraryStore } from '../library-store';
+import { SyncService } from '../sync';
 import { OwnLibrary } from '../own-library/own-library';
 import { rank } from './rank';
 
@@ -21,7 +24,9 @@ export const TOP = 16;
 })
 export class Picker implements OnDestroy {
   protected readonly top = TOP;
-  protected readonly backlog = inject(Backlog);
+  protected readonly store = inject(LibraryStore);
+  private readonly sync = inject(SyncService);
+  private readonly watcher = inject(EnrichmentWatcher);
   private readonly api = inject(Api);
 
   protected readonly view = signal<'setup' | 'duel'>('setup');
@@ -36,19 +41,16 @@ export class Picker implements OnDestroy {
   private choose: ((g: Game) => void) | null = null;
   private stop: ((reason: unknown) => void) | null = null;
 
-  protected readonly candidates = computed(() => {
-    this.backlog.version();
-    return this.backlog.candidates();
-  });
+  protected readonly candidates = this.store.candidates;
 
   /** Juegos de tu biblioteca que aún esperan etiquetas del servidor (0 si ya no queda ninguno). */
-  protected readonly pendingTags = computed(() => this.backlog.enrichment()?.pending ?? 0);
+  protected readonly pendingTags = computed(() => this.watcher.enrichment()?.pending ?? 0);
 
   protected readonly topTags = computed(() => {
-    this.backlog.version();
+    const tags = this.store.tags();
     const counts: Record<string, number> = {};
     this.candidates().forEach((g) =>
-      (this.backlog.saved.tags[g.appid] || []).forEach((t) => (counts[t] = (counts[t] || 0) + 1)),
+      (tags[g.appid] || []).forEach((t) => (counts[t] = (counts[t] || 0) + 1)),
     );
     return Object.entries(counts)
       .filter(([t]) => !HIDE.has(t))
@@ -57,11 +59,11 @@ export class Picker implements OnDestroy {
   });
 
   protected readonly queue = computed(() => {
-    this.backlog.version();
-    const games = this.backlog.games();
-    return this.backlog.saved.queue
+    const games = this.store.games();
+    return this.store
+      .queue()
       .map((id) => games.find((g) => g.appid === id))
-      .filter((g): g is Game => !!g && CANDIDATE.includes(this.backlog.statusOf(g)));
+      .filter((g): g is Game => !!g && CANDIDATE.includes(this.store.statusOf(g)));
   });
 
   /** Si sales a otra pantalla a media partida, el torneo se para y la cola se queda como iba. */
@@ -78,16 +80,16 @@ export class Picker implements OnDestroy {
   }
 
   protected async startRun(tag: string) {
-    const saved = this.backlog.saved;
-    let pool = this.candidates().filter((g) => !tag || (saved.tags[g.appid] || []).includes(tag));
+    const tags = this.store.tags();
+    let pool = this.candidates().filter((g) => !tag || (tags[g.appid] || []).includes(tag));
     shuffle(pool); // orden aleatorio para que los primeros duelos no dependan del orden de la lista
     const of = pool.length;
     const scored = await this.byAffinity(pool);
     if (scored) pool = scored.slice(0, TOP);
     this.pool.set({ size: pool.length, of, scored: !!scored });
     shuffle(pool); // el torneo no depende del orden, pero así los primeros duelos no son siempre los mismos
-    saved.queue = [];
-    saved.queueTag = tag;
+    this.store.queue.set([]);
+    this.store.queueTag.set(tag);
     this.view.set('duel');
     let n = 0;
     const ask = (a: Game, b: Game) => {
@@ -98,18 +100,16 @@ export class Picker implements OnDestroy {
       });
     };
     try {
-      const record = (a: Game, b: Game, w: Game) =>
-        this.backlog.recordDuel(a.appid, b.appid, w.appid);
-      for await (const g of rank(pool, ask, saved.duels, record)) {
-        saved.queue.push(g.appid);
-        this.backlog.persist();
+      const record = (a: Game, b: Game, w: Game) => this.sync.recordDuel(a.appid, b.appid, w.appid);
+      // rank va apuntando las respuestas en su copia de los duelos; las del store las pone recordDuel
+      for await (const g of rank(pool, ask, { ...this.store.duels() }, record)) {
+        this.store.queue.update((q) => [...q, g.appid]);
       }
     } catch (e) {
       if (e !== STOP) throw e;
     } finally {
       this.choose = this.stop = null;
       this.duel.set(null);
-      this.backlog.persist();
       this.view.set('setup');
     }
   }
@@ -141,7 +141,7 @@ export class Picker implements OnDestroy {
 
   /** "≈ 26 h para pasarlo · te quedan ~11" si se conoce la duración. */
   protected cardDuration(g: Game) {
-    const d = this.backlog.durations()[g.appid];
+    const d = this.store.durations()[g.appid];
     if (!d) return '';
     const left = Math.round(d.hours - g.minutes / 60);
     return (
@@ -150,7 +150,7 @@ export class Picker implements OnDestroy {
   }
 
   protected cardTags(g: Game) {
-    return (this.backlog.saved.tags[g.appid] || []).slice(0, 3).join(', ');
+    return (this.store.tags()[g.appid] || []).slice(0, 3).join(', ');
   }
 
   /** "Te encaja por: Roguelike, Deckbuilding" si el servidor ha dado motivos. */

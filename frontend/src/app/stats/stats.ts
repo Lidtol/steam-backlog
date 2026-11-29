@@ -10,7 +10,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { Api, Stats as StatsData } from '../api';
-import { Backlog } from '../backlog';
+import { LibraryStore } from '../library-store';
+import { Snapshots } from '../snapshots';
 import { OwnLibrary } from '../own-library/own-library';
 
 /**
@@ -38,7 +39,8 @@ interface Series {
 })
 export class Stats {
   private readonly api = inject(Api);
-  protected readonly backlog = inject(Backlog);
+  protected readonly store = inject(LibraryStore);
+  private readonly snapshots = inject(Snapshots);
   private readonly chart = viewChild<ElementRef<HTMLElement>>('chart');
   /** Ancho del gráfico en píxeles. */
   protected readonly W = signal(600);
@@ -54,7 +56,7 @@ export class Stats {
   constructor() {
     // en cuanto tu biblioteca esté cargada (al recargar en /estadisticas tarda un momento): la foto de hoy sale de ella
     effect(() => {
-      if (this.backlog.editable()) untracked(() => void this.refresh());
+      if (this.store.editable()) untracked(() => void this.refresh());
     });
     if (typeof ResizeObserver === 'undefined') return; // p. ej. en los tests (jsdom): se queda en 600 px
     const resize = new ResizeObserver(([entry]) => {
@@ -73,7 +75,7 @@ export class Stats {
     this.loading.set(true);
     this.error.set('');
     try {
-      await this.backlog.saveSnapshot(); // que la foto de hoy esté al día antes de pintarla
+      await this.snapshots.save(); // que la foto de hoy esté al día antes de pintarla
       this.data.set(await this.api.get<StatsData>('/api/stats'));
     } catch (err) {
       this.error.set((err as Error).message);

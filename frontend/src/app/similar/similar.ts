@@ -1,6 +1,6 @@
 import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { Api, SimilarResult, Suggestion, SuggestionSource } from '../api';
-import { Backlog } from '../backlog';
+import { LibraryStore } from '../library-store';
 import { OwnLibrary } from '../own-library/own-library';
 
 /**
@@ -23,7 +23,7 @@ let last: { steamid: string; result: SimilarResult } | null = null;
 })
 export class Similar {
   private readonly api = inject(Api);
-  protected readonly backlog = inject(Backlog);
+  protected readonly store = inject(LibraryStore);
 
   protected readonly loading = signal(false);
   protected readonly error = signal('');
@@ -32,18 +32,18 @@ export class Similar {
   constructor() {
     // en cuanto tu biblioteca esté cargada (al recargar en /descubrir tarda un momento), salvo que ya se calculara
     effect(() => {
-      if (this.backlog.editable() && last?.steamid !== this.backlog.steamid)
+      if (this.store.editable() && last?.steamid !== this.store.steamid())
         untracked(() => void this.refresh());
     });
   }
 
   protected async refresh() {
-    const steamid = this.backlog.steamid;
+    const steamid = this.store.steamid();
     this.loading.set(true);
     this.error.set('');
     try {
       const result = await this.api.get<SimilarResult>('/api/recommendations/similar');
-      if (steamid !== this.backlog.steamid) return;
+      if (steamid !== this.store.steamid()) return;
       this.result.set(result);
       last = { steamid, result };
     } catch (err) {

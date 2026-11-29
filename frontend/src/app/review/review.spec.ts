@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Backlog } from '../backlog';
+import { LibraryStore } from '../library-store';
 import { Review, swipeDecision } from './review';
 
 describe('Review', () => {
@@ -45,24 +46,24 @@ describe('Review', () => {
   });
 
   it('guarda "pasado" o el motivo de no habérselo pasado, y se puede deshacer', () => {
-    const backlog = TestBed.inject(Backlog);
+    const store = TestBed.inject(LibraryStore);
     const review = create();
     review.start();
 
     review.finished();
-    expect(backlog.saved.status[1]).toBe('pasado');
+    expect(store.status()[1]).toBe('pasado');
     http.expectOne('/api/status?appid=1').flush({});
 
     review.notFinished();
     expect(review.askWhy()).toBe(true);
     review.answer('sin_final');
-    expect(backlog.saved.status[3]).toBe('sin_final');
+    expect(store.status()[3]).toBe('sin_final');
     http.expectOne('/api/status?appid=3').flush({});
     expect(review.current()).toBeNull();
     expect(review.answered()).toBe(2);
 
     review.undo(); // el juego 3 vuelve a no tener estado
-    expect(backlog.saved.status[3]).toBeUndefined();
+    expect(store.status()[3]).toBeUndefined();
     const req = http.expectOne('/api/status?appid=3');
     expect(req.request.body).toEqual({ status: '' });
     req.flush({});
@@ -99,7 +100,7 @@ describe('Review', () => {
   it('deslizar o pulsar las flechas responde, con animación, a las dos preguntas', () => {
     vi.useFakeTimers();
     try {
-      const backlog = TestBed.inject(Backlog);
+      const store = TestBed.inject(LibraryStore);
       const review = create();
       review.start();
 
@@ -108,7 +109,7 @@ describe('Review', () => {
       review.onMove(pointer(260));
       review.onUp(pointer(260));
       vi.advanceTimersByTime(300); // lo que tarda la tarjeta en salir, sin disparar otros temporizadores
-      expect(backlog.saved.status[1]).toBe('pasado');
+      expect(store.status()[1]).toBe('pasado');
       http.expectOne('/api/status?appid=1').flush({});
 
       // flecha izquierda: no me lo he pasado; mientras la tarjeta se aparta, aún no pregunta
@@ -124,7 +125,7 @@ describe('Review', () => {
       review.onKey(new KeyboardEvent('keydown', { key: 'ArrowRight' })); // durante la animación no cuenta
       expect(review.stamp().text).toBe('Abandonado');
       vi.advanceTimersByTime(300);
-      expect(backlog.saved.status[3]).toBe('abandonado');
+      expect(store.status()[3]).toBe('abandonado');
       http.expectOne('/api/status?appid=3').flush({});
       expect(review.current()).toBeNull();
     } finally {

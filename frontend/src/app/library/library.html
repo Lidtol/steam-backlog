@@ -1,4 +1,4 @@
-<h1 tabindex="-1">{{ backlog.editable() ? 'Tu biblioteca' : 'Biblioteca' }}</h1>
+<h1 tabindex="-1">{{ store.editable() ? 'Tu biblioteca' : 'Biblioteca' }}</h1>
 
 <!-- Con sesión, tu biblioteca se carga sola: el formulario solo sirve para mirar la de otra persona. -->
 @if (auth.steamid()) {
@@ -19,10 +19,10 @@
       aria-label="Perfil de Steam"
       placeholder="SteamID64, URL de perfil o nombre de usuario"
       required
-      [value]="backlog.editable() ? '' : backlog.lastQuery"
+      [value]="store.editable() ? '' : store.lastQuery()"
     />
-    <button class="primary" [disabled]="backlog.loading()" [attr.aria-busy]="backlog.loading()">
-      @if (backlog.loading()) {
+    <button class="primary" [disabled]="store.loading()" [attr.aria-busy]="store.loading()">
+      @if (store.loading()) {
         <span class="spinner" aria-hidden="true"></span>Cargando…
       } @else {
         Cargar biblioteca
@@ -32,7 +32,7 @@
 </ng-template>
 
 @if (!loaded()) {
-  @if (backlog.loading()) {
+  @if (store.loading()) {
     <div class="skeleton" aria-hidden="true">
       <span class="sk-title"></span>
       <span class="sk-bar"></span>
@@ -68,21 +68,21 @@
       <button
         type="button"
         class="ghost"
-        [disabled]="backlog.loading()"
-        (click)="load(backlog.lastQuery)"
+        [disabled]="store.loading()"
+        (click)="load(store.lastQuery())"
       >
-        {{ backlog.loading() ? 'Actualizando…' : 'Actualizar' }}
+        {{ store.loading() ? 'Actualizando…' : 'Actualizar' }}
       </button>
     </p>
-    @if (backlog.syncError(); as err) {
+    @if (sync.syncError(); as err) {
       <p id="sync" role="alert">
         {{ err }}. Tus cambios siguen guardados en este navegador.
-        <button type="button" class="ghost" (click)="backlog.sync()">Reintentar</button>
+        <button type="button" class="ghost" (click)="sync.sync()">Reintentar</button>
       </p>
     }
     <div id="bar" role="img" aria-label="Reparto de la biblioteca por estado">
       @for (s of statuses; track s[0]) {
-        @if (backlog.counts()[s[0]]; as n) {
+        @if (store.counts()[s[0]]; as n) {
           <span
             [title]="s[1] + ': ' + n"
             [style.flex-grow]="n"
@@ -96,11 +96,11 @@
       @for (s of statuses; track s[0]) {
         <li>
           <i [style.background]="'var(--' + s[0] + ')'"></i>{{ s[1] }}
-          <b>{{ backlog.counts()[s[0]] }}</b>
+          <b>{{ store.counts()[s[0]] }}</b>
         </li>
       }
     </ul>
-    @if (backlog.editable()) {
+    @if (store.editable()) {
       <div class="ctas">
         <a class="button primary cta" routerLink="/que-jugar"
           >¿Qué juego me apetece pasarme ahora?</a
@@ -124,7 +124,7 @@
       </p>
     }
     <div class="actions">
-      @if (backlog.editable()) {
+      @if (store.editable()) {
         <button type="button" (click)="review.open()">
           Repasar mis juegos{{ toReview() ? ' (' + toReview() + ')' : '' }}
         </button>
@@ -219,41 +219,41 @@
             <td class="status" [style.--status]="'var(--' + row.status + ')'">
               <select
                 [attr.aria-label]="'Estado de ' + row.game.name"
-                [disabled]="!backlog.editable()"
+                [disabled]="!store.editable()"
                 (change)="setStatus(row.game, $any($event.target).value)"
               >
                 @for (s of statuses; track s[0]) {
                   <option [value]="s[0]" [selected]="s[0] === row.status">{{ s[1] }}</option>
                 }
               </select>
-              @if (row.stale && backlog.editable()) {
+              @if (row.stale && store.editable()) {
                 <div class="sug">
                   No lo abres desde {{ row.lastPlayed }}. ¿Lo has dejado?
-                  <button type="button" (click)="backlog.setStatus(row.game.appid, 'abandonado')">
+                  <button type="button" (click)="sync.setStatus(row.game.appid, 'abandonado')">
                     Marcar abandonado
                   </button>
                   <button
                     type="button"
                     class="ghost"
                     aria-label="Descartar sugerencia"
-                    (click)="backlog.dismissStale(row.game)"
+                    (click)="store.dismissStale(row.game)"
                   >
                     ✕
                   </button>
                 </div>
               }
-              @if (row.suggestion && backlog.editable()) {
+              @if (row.suggestion && store.editable()) {
                 @let hint = row.suggestion;
                 <div class="sug">
                   Parece un juego sin final{{ hint.reason ? ' (' + hint.reason + ')' : '' }}
-                  <button type="button" (click)="backlog.setStatus(row.game.appid, 'sin_final')">
+                  <button type="button" (click)="sync.setStatus(row.game.appid, 'sin_final')">
                     Marcar sin final
                   </button>
                   <button
                     type="button"
                     class="ghost"
                     aria-label="Descartar sugerencia"
-                    (click)="backlog.dismissSuggestion(row.game.appid)"
+                    (click)="sync.dismissSuggestion(row.game.appid)"
                   >
                     ✕
                   </button>

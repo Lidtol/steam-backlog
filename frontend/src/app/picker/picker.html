@@ -1,6 +1,6 @@
 <h1 tabindex="-1">¿Qué juego me apetece pasarme ahora?</h1>
 
-@if (!backlog.editable()) {
+@if (!store.editable()) {
   <app-own-library />
 } @else {
   @if (view() === 'setup') {
@@ -76,7 +76,7 @@
 
   @if (queue().length) {
     <section id="pk-queue">
-      <h3>Tu cola{{ backlog.saved.queueTag ? ' · ' + backlog.saved.queueTag : '' }}</h3>
+      <h3>Tu cola{{ store.queueTag() ? ' · ' + store.queueTag() : '' }}</h3>
       <ol id="pk-list">
         @for (g of queue(); track g.appid) {
           <li>
