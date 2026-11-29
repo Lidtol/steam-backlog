@@ -44,6 +44,14 @@ export class Auth {
     this.forget();
   }
 
+  /**
+   * El servidor ya no reconoce la sesión (ha caducado o se cerró en otra pestaña). No se borra nada de este
+   * navegador: los cambios sin guardar siguen ahí para cuando vuelvas a entrar.
+   */
+  expire() {
+    this.me.set({ steamid: null, name: null });
+  }
+
   private forget() {
     clearLocalData();
     this.me.set({ steamid: null, name: null });

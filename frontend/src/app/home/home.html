@@ -1,0 +1,36 @@
+<h1 tabindex="-1">Tu backlog de Steam</h1>
+
+<p class="lead">
+  Mira cuántos juegos te has pasado, marca en qué estado está cada uno y deja que la app te ayude a
+  elegir el siguiente.
+</p>
+
+<div class="doors">
+  <a class="door primary" routerLink="/que-jugar">
+    <strong>¿Qué juego hoy?</strong>
+    <span>Duelos de dos en dos entre los juegos de tu biblioteca que más encajan contigo.</span>
+  </a>
+  <a class="door" routerLink="/descubrir">
+    <strong>Descubrir</strong>
+    <span>Juegos que no tienes y que juegan perfiles parecidos al tuyo.</span>
+  </a>
+</div>
+
+@if (auth.me() && !auth.steamid()) {
+  <section class="intro">
+    <p>
+      Para guardar estados y pedir recomendaciones tienes que
+      <button type="button" class="primary" (click)="auth.login()">Iniciar sesión con Steam</button>
+      (no vemos tu contraseña: inicias sesión en la propia web de Steam).
+    </p>
+    <p class="examples">
+      O <a routerLink="/biblioteca">mira cualquier biblioteca pública</a> sin iniciar sesión, en
+      modo lectura. Tu perfil y los detalles de juego tienen que ser públicos en Steam.
+    </p>
+  </section>
+} @else if (auth.steamid()) {
+  <p class="more">
+    También puedes <a routerLink="/biblioteca">repasar tu biblioteca</a> o ver tus
+    <a routerLink="/estadisticas">estadísticas</a>.
+  </p>
+}

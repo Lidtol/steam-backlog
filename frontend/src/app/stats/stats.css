@@ -1,4 +1,4 @@
-/* Diálogo de estadísticas: cifras, gráfica de evolución y barras.
+/* Pantalla /estadisticas: cifras, gráfica de evolución y barras.
    Los colores de las gráficas solo se usan aquí, así que se declaran en el propio componente. */
 
 :host {

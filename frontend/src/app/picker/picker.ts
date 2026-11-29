@@ -1,6 +1,7 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { Api, Game, Scored } from '../api';
 import { Backlog, CANDIDATE } from '../backlog';
+import { OwnLibrary } from '../own-library/own-library';
 import { rank } from './rank';
 
 const HIDE = new Set(['Singleplayer', 'Multiplayer']); // etiquetas demasiado generales para elegir ánimo
@@ -10,18 +11,18 @@ export const TOP = 16;
 
 /**
  * ¿Qué juego me apetece pasarme ahora? El servidor puntúa los candidatos (etiquetas, horas, reseñas y duelos
- * anteriores) y los mejores se ordenan con duelos de dos en dos.
+ * anteriores) y los mejores se ordenan con duelos de dos en dos. Es la pantalla /que-jugar.
  */
 @Component({
   selector: 'app-picker',
+  imports: [OwnLibrary],
   templateUrl: './picker.html',
   styleUrl: './picker.css',
 })
-export class Picker {
+export class Picker implements OnDestroy {
   protected readonly top = TOP;
   protected readonly backlog = inject(Backlog);
   private readonly api = inject(Api);
-  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   protected readonly view = signal<'setup' | 'duel'>('setup');
   protected readonly progress = signal('');
@@ -63,13 +64,9 @@ export class Picker {
       .filter((g): g is Game => !!g && CANDIDATE.includes(this.backlog.statusOf(g)));
   });
 
-  open() {
-    this.view.set('setup');
-    this.dialog().nativeElement.showModal();
-  }
-
-  protected close() {
-    this.dialog().nativeElement.close();
+  /** Si sales a otra pantalla a media partida, el torneo se para y la cola se queda como iba. */
+  ngOnDestroy() {
+    this.stopRun();
   }
 
   protected stopRun() {

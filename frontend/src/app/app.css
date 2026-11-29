@@ -1,5 +1,5 @@
-/* Pantalla principal: cabecera, resumen, filtros y la tabla de la biblioteca.
-   Con la encapsulación de Angular, estas reglas no se escapan a los diálogos. */
+/* Lo que se ve en todas las pantallas: la marca, la sesión, la navegación, los avisos y el pie.
+   Lo de cada pantalla va en su componente. */
 
 /* ─── TÍTULO Y SESIÓN ─── */
 
@@ -11,14 +11,13 @@
   gap: 0.5rem 1rem;
 }
 
-h1 {
-  font: 800 clamp(var(--step-3), 7vw, var(--step-5)) / 1.05 var(--display);
-  letter-spacing: -0.5px;
-  margin: 0 0 1.5rem;
+.brand {
+  font: 800 var(--step-2) / 1.1 var(--display);
   color: var(--strong);
+  text-decoration: none;
 }
 
-h1::after {
+.brand::after {
   content: ' ♡';
   color: var(--accent);
 }
@@ -36,364 +35,52 @@ h1::after {
   color: var(--ink);
 }
 
-/* ─── FORMULARIOS ─── */
+/* ─── NAVEGACIÓN ───
+   Pestañas sencillas: la pantalla en la que estás se marca con el color de acento y aria-current. */
 
-form,
-.filters,
-.actions {
-  display: flex;
-  gap: 0.65rem;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-form input {
-  flex: 1 1 18rem;
-}
-
-#msg {
-  margin: 0.6rem 0 0;
-  font-size: 0.9rem;
-  color: var(--error);
-  font-weight: 800;
-}
-
-#msg:empty {
-  display: none;
-}
-
-/* ─── ESTADOS: INTRO, CARGA, SIN RESULTADOS ─── */
-
-.intro {
-  margin-top: 2rem;
-  padding: 1.5rem;
-  max-width: 40rem; /* menos de 80 caracteres por línea */
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
-
-.intro p {
-  margin: 0 0 0.75rem;
-}
-
-.intro p:last-child {
-  margin-bottom: 0;
-}
-
-.examples {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.examples code {
-  display: inline-block;
-  margin: 0.15rem 0.3rem 0.15rem 0;
-  padding: 0.1rem 0.5rem;
-  background: var(--accent-soft);
-  color: var(--ink);
-  border-radius: 6px;
-  font-size: 0.85rem;
-}
-
-.skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin-top: 2.5rem;
-}
-
-.skeleton span {
-  display: block;
-  border-radius: var(--radius-control);
-  background: linear-gradient(90deg, var(--line) 30%, var(--surface) 50%, var(--line) 70%);
-  background-size: 300% 100%;
-  animation: shimmer 1.4s ease-in-out infinite;
-}
-
-.sk-title {
-  width: 60%;
-  height: 2rem;
-}
-
-/* Mismo alto que la barra de verdad, para que no salte al terminar de cargar. */
-.sk-bar {
-  height: 2.25rem;
-  margin-bottom: 1.5rem;
-}
-
-.sk-row {
-  height: 3.2rem;
-}
-
-@keyframes shimmer {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: 0 0;
-  }
-}
-
-.empty {
-  margin-top: 1.25rem;
-  padding: 2rem 1rem;
-  text-align: center;
-  color: var(--muted);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
-}
-
-.empty p {
-  margin: 0 0 1rem;
-}
-
-.cap {
-  color: var(--muted);
-  font-size: 0.85rem;
-  text-align: center;
-  margin: 1rem 0 0;
-}
-
-/* ─── RESUMEN: LA BARRA ES LA PROTAGONISTA ───
-   Es lo primero que quieres saber al cargar tu biblioteca, así que es lo único grande y con
-   animación propia. El resto de la página se queda tranquilo a su alrededor. */
-
-#headline {
-  font: 800 var(--step-3) / 1.2 var(--display);
-  color: var(--strong);
-  margin: 2.5rem 0 0.25rem;
-}
-
-#cached {
-  margin: 0 0 1.25rem;
-  color: var(--muted);
-}
-
-#bar {
-  display: flex;
-  height: 2.25rem;
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-  background: var(--line);
-  gap: 3px;
-  animation: bar-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-/* Se rellena de izquierda a derecha una sola vez, al cargar la biblioteca. */
-@keyframes bar-in {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-
-#bar > span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  overflow: hidden;
-  container-type: inline-size;
-  transition: flex-grow 0.4s ease;
-}
-
-#bar b {
-  color: var(--status-ink);
-  font-size: 0.85rem;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-}
-
-/* La cifra solo se ve si cabe entera: un número cortado confunde más que no ponerlo. */
-@container (max-width: 2rem) {
-  #bar b {
-    display: none;
-  }
-}
-
-/* Leyenda como pegatinas: cada estado con su punto de color y su cifra. */
-#legend {
+nav ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.25rem 0.5rem;
   list-style: none;
-  padding: 0;
-  margin: 1rem 0 2rem;
-}
-
-#legend li {
-  display: flex;
-  align-items: center;
-  padding: 0.2rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-#legend i {
-  display: inline-block;
-  width: 0.65rem;
-  height: 0.65rem;
-  border-radius: 50%;
-  margin-right: 0.4rem;
-}
-
-#legend b {
-  margin-left: 0.35rem;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-/* ─── ACCIONES Y FILTROS ───
-   Acción principal sola, acciones por lotes secundarias y filtros pegados a la tabla. */
-
-.ctas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-}
-
-.cta {
-  font-size: 1.05rem;
-  padding: 0.85rem 1.4rem;
-}
-
-#sync {
-  margin: -0.5rem 0 1.25rem;
-  padding: 0.4rem 0.75rem;
-  border-radius: 8px;
-  background: var(--accent-soft);
-  color: var(--error);
-  font-size: 0.85rem;
-}
-
-#sync button {
-  font-size: 0.85rem;
-  color: var(--ink);
-}
-
-.readonly {
   margin: 1rem 0 0;
-  padding: 0.75rem 1rem;
-  border-radius: 12px;
-  background: var(--accent-soft);
-  color: var(--ink);
-  font-size: 0.9rem;
-}
-
-.actions button {
-  font-size: 0.9rem;
-  padding: 0.5rem 0.9rem;
-}
-
-/* Enriquecimiento en segundo plano: discreta, sin robar protagonismo a la biblioteca. */
-.enrichment {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin-top: 0.7rem;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-.enrichment progress {
-  flex: 0 0 9rem;
-  height: 0.4rem;
-  border: none;
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-  background: var(--line);
-  accent-color: var(--accent);
-}
-
-.enrichment progress::-webkit-progress-bar {
-  background: var(--line);
-}
-
-.enrichment progress::-webkit-progress-value {
-  background: var(--accent);
-}
-
-.enrichment progress::-moz-progress-bar {
-  background: var(--accent);
-}
-
-.filters {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  margin-top: 2rem;
-  padding: 0.75rem 0;
-  background: var(--paper);
+  padding: 0 0 0.5rem;
   border-bottom: 1px solid var(--line);
 }
 
-.filters input {
-  flex: 1 1 14rem;
+nav a {
+  display: inline-block;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+  font-weight: 800;
+  text-decoration: none;
 }
 
-.filters + table {
-  margin-top: 0.75rem;
+nav a:hover {
+  background: var(--accent-soft);
+  color: var(--ink);
 }
 
-/* ─── TABLA DE LA BIBLIOTECA ─── */
+nav a.active {
+  background: var(--accent-soft);
+  color: var(--strong);
+}
 
-td.game {
+/* ─── AVISO GENERAL (sesión caducada, vas muy rápido...) ─── */
+
+#notice {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--error);
+  font-size: 0.9rem;
   font-weight: 800;
-}
-
-td.game img {
-  width: 96px;
-  aspect-ratio: 184 / 69; /* la proporción de la cápsula de Steam: sin recortar la portada */
-  object-fit: cover;
-  border-radius: 8px;
-  background: var(--img-bg);
-}
-
-.when {
-  white-space: nowrap;
-}
-
-/* El estado de cada fila es una pastilla teñida con su color: se lee de un vistazo al bajar
-   por la tabla, igual que la barra de arriba. */
-td.status select {
-  padding: 0.35rem 0.8rem;
-  border-radius: var(--radius-pill);
-  border-color: color-mix(in srgb, var(--status, var(--line)) 75%, var(--surface));
-  background: color-mix(in srgb, var(--status, var(--line)) 30%, var(--surface));
-  font-size: 0.85rem;
-  font-weight: 800;
-}
-
-td.status select:disabled {
-  opacity: 0.75;
-  cursor: not-allowed;
-}
-
-/* ─── SUGERENCIAS ─── */
-
-.sug {
-  font-size: 0.8rem;
-  color: var(--muted);
-  margin-top: 0.4rem;
-}
-
-/* Angular quita los espacios entre etiquetas: separación explícita donde antes la daba el HTML. */
-.sug button {
-  margin-left: 0.4rem;
-  padding: 0.25rem 0.65rem;
-  font-size: 0.8rem;
-  border-radius: 8px;
 }
 
 /* ─── PRIVACIDAD: AVISO Y BORRAR MIS DATOS ─── */
@@ -416,85 +103,4 @@ td.status select:disabled {
   justify-content: flex-end;
   gap: 0.65rem;
   margin-top: 1.25rem;
-}
-
-/* ─── MÓVILES ─── */
-
-@media (max-width: 36rem) {
-  /* La tabla se convierte en tarjetas: nombre arriba, horas, logros y estado debajo. */
-  table,
-  tbody {
-    display: block;
-    background: none;
-    border: none;
-    box-shadow: none;
-    border-radius: 0;
-    overflow: visible;
-  }
-
-  thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-  }
-
-  tbody tr {
-    display: grid;
-    grid-template-columns: auto auto 1fr;
-    align-items: center;
-    gap: 0.4rem 1rem;
-    margin-bottom: 0.75rem;
-    padding: 0.85rem;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-  }
-
-  td {
-    padding: 0;
-    border: none;
-    font-size: 0.85rem;
-  }
-
-  td.game {
-    grid-column: 1 / -1;
-    font-size: 1rem;
-  }
-
-  td.game img {
-    width: 72px;
-  }
-
-  td[data-label]::before {
-    content: attr(data-label) ' ';
-    color: var(--muted);
-    font-size: 0.75rem;
-  }
-
-  td[data-label]:empty {
-    display: none;
-  }
-
-  td.num {
-    text-align: left;
-  }
-
-  td.status {
-    /* En su propia línea y a la derecha: la pastilla no cabe junto a una fecha larga y se saldría
-       de la tarjeta. Así todas las tarjetas quedan iguales, tengan o no logros y duración. */
-    grid-column: 1 / -1;
-    justify-self: end;
-    text-align: right;
-  }
-
-  td.status .sug {
-    text-align: left;
-  }
-
-  .filters {
-    margin-top: 1.5rem;
-  }
 }

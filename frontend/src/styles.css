@@ -106,7 +106,8 @@ main {
 
 input,
 select,
-button {
+button,
+.button {
   font: inherit;
   padding: 0.7rem 1rem;
   border: 1px solid var(--line);
@@ -129,9 +130,12 @@ select:focus {
 
 /* ─── BOTONES ───
    Por defecto: secundario (solo borde).
-   .primary: acción principal. .ghost: iconos y acciones mínimas. */
+   .primary: acción principal. .ghost: iconos y acciones mínimas.
+   .button: un enlace que lleva a otra pantalla, con aspecto de botón. Sigue siendo un enlace (se
+   puede abrir en otra pestaña y el lector de pantalla dice «enlace»), porque navega, no hace nada. */
 
-button {
+button,
+.button {
   background: var(--surface);
   color: var(--ink);
   border-color: var(--border);
@@ -139,13 +143,20 @@ button {
   cursor: pointer;
 }
 
-button:hover:not(:disabled) {
+button:hover:not(:disabled),
+.button:hover {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
 
-button:active:not(:disabled) {
+button:active:not(:disabled),
+.button:active {
   transform: scale(0.97);
+}
+
+.button {
+  display: inline-block;
+  text-decoration: none;
 }
 
 button:disabled {
@@ -262,6 +273,21 @@ tbody tr:hover {
 .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+/* ─── TÍTULO DE CADA PANTALLA ───
+   Un h1 por pantalla. Lleva tabindex="-1" para que la app le pueda pasar el foco al navegar (así el
+   lector de pantalla anuncia dónde estás), pero sin el anillo de foco: no es algo que se pulse. */
+
+h1 {
+  font: 800 clamp(var(--step-2), 6vw, var(--step-4)) / 1.1 var(--display);
+  letter-spacing: -0.5px;
+  margin: 2rem 0 1.25rem;
+  color: var(--strong);
+}
+
+h1:focus {
+  outline: none;
 }
 
 /* ─── DIÁLOGOS ─── */

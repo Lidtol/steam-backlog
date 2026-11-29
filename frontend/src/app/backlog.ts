@@ -250,16 +250,27 @@ export class Backlog implements OnDestroy {
     clearTimeout(this.statesTimer);
   }
 
+  /**
+   * Hay una biblioteca descargándose de Steam. Está aquí y no en una pantalla porque la tuya la carga la app al
+   * entrar, y tanto la biblioteca como qué jugar o las estadísticas tienen que poder decir «cargando».
+   */
+  readonly loading = signal(false);
+
   async load(q: string) {
-    const { steamid } = await this.api.get<{ steamid: string }>('/api/resolve', { q });
-    const games = await this.api.get<Game[]>('/api/games', { steamid });
-    const last: LastLoad = { q, steamid, games, at: Date.now() };
+    this.loading.set(true);
     try {
-      localStorage.setItem(LAST, JSON.stringify(last));
-    } catch {
-      // sin espacio o almacenamiento bloqueado: se usa igual, solo que no sobrevivirá a la recarga
+      const { steamid } = await this.api.get<{ steamid: string }>('/api/resolve', { q });
+      const games = await this.api.get<Game[]>('/api/games', { steamid });
+      const last: LastLoad = { q, steamid, games, at: Date.now() };
+      try {
+        localStorage.setItem(LAST, JSON.stringify(last));
+      } catch {
+        // sin espacio o almacenamiento bloqueado: se usa igual, solo que no sobrevivirá a la recarga
+      }
+      this.apply(last);
+    } finally {
+      this.loading.set(false);
     }
-    this.apply(last);
   }
 
   /** Recupera la última biblioteca descargada, para no perderla al recargar la página. */
