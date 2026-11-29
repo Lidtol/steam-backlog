@@ -1,6 +1,8 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { Game } from '../api';
-import { Backlog, Status, ago } from '../backlog';
+import { Status, ago } from '../games';
+import { LibraryStore } from '../library-store';
+import { SyncService } from '../sync';
 
 /** Respuesta dada a un juego, para poder deshacerla. `previous`: estado manual que tenía antes (si tenía). */
 interface Answer {
@@ -64,7 +66,8 @@ export function swipeDecision(dx: number): Swipe | null {
   styleUrl: './review.css',
 })
 export class Review {
-  protected readonly backlog = inject(Backlog);
+  private readonly store = inject(LibraryStore);
+  private readonly sync = inject(SyncService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   /** Juegos de esta ronda (se fija al abrir, para que no cambie mientras respondes). */
@@ -112,14 +115,10 @@ export class Review {
   /** Cuántos has clasificado en esta ronda (los saltados no cuentan). */
   protected readonly answered = computed(() => this.answers().length);
   /** Los que siguen sin clasificar (los saltados de esta ronda y cualquier otro). */
-  protected readonly remaining = computed(() => {
-    this.backlog.version();
-    return this.backlog.toReview().length;
-  });
+  protected readonly remaining = computed(() => this.store.toReview().length);
 
   /** Pista con lo que ya se sabe del juego actual. */
   protected readonly hint = computed(() => {
-    this.backlog.version();
     const g = this.current();
     if (!g) return '';
     const when = ago(g.lastPlayed);
@@ -129,8 +128,8 @@ export class Review {
   });
 
   private achievementHint(g: Game) {
-    const a = this.backlog.achievements(g.appid);
-    const store = this.backlog.endless(g.appid);
+    const a = this.store.achievements(g.appid);
+    const store = this.store.endless(g.appid);
     if (store) return `Parece un juego sin final${store.reason ? ` (${store.reason})` : ''}.`;
     if (a && a.total > 0 && a.unlocked === a.total) return 'Tienes todos los logros.';
     if (a && a.total > 0) return `Logros: ${a.unlocked}/${a.total}.`;
@@ -144,7 +143,7 @@ export class Review {
 
   /** Prepara una ronda nueva con los juegos que faltan por clasificar. */
   start() {
-    this.queue.set(this.backlog.toReview());
+    this.queue.set(this.store.toReview());
     this.index.set(0);
     this.askWhy.set(false);
     this.answers.set([]);
@@ -168,9 +167,9 @@ export class Review {
     if (!game) return;
     this.answers.update((list) => [
       ...list,
-      { game, previous: this.backlog.saved.status[game.appid] },
+      { game, previous: this.store.status()[game.appid] },
     ]);
-    this.backlog.setStatus(game.appid, status);
+    this.sync.setStatus(game.appid, status);
     this.next();
   }
 
@@ -277,8 +276,8 @@ export class Review {
     const last = this.answers().at(-1);
     if (!last) return;
     this.answers.update((list) => list.slice(0, -1));
-    if (last.previous) this.backlog.setStatus(last.game.appid, last.previous);
-    else this.backlog.clearStatus(last.game.appid);
+    if (last.previous) this.sync.setStatus(last.game.appid, last.previous);
+    else this.sync.clearStatus(last.game.appid);
     // vuelve a la posición de ese juego (puede haber saltados entre medias)
     this.index.set(this.queue().indexOf(last.game));
   }

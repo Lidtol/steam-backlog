@@ -6,7 +6,7 @@
   juegas. Cuantos más perfiles parecidos encuentro, más caso les hago.
 </p>
 
-@if (!backlog.editable()) {
+@if (!store.editable()) {
   <app-own-library />
 } @else if (loading()) {
   <p class="sim-status" role="status">

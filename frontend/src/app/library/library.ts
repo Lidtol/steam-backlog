@@ -3,17 +3,11 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Game } from '../api';
 import { Auth } from '../auth';
-import {
-  Backlog,
-  SORTS,
-  SORT_OPTIONS,
-  STATUSES,
-  Sort,
-  Status,
-  aboutTime,
-  ago,
-  sortGames,
-} from '../backlog';
+import { Backlog } from '../backlog';
+import { EnrichmentWatcher } from '../enrichment';
+import { SORTS, SORT_OPTIONS, STATUSES, Sort, Status, aboutTime, ago, sortGames } from '../games';
+import { LibraryStore } from '../library-store';
+import { SyncService } from '../sync';
 import { Review } from '../review/review';
 
 /**
@@ -43,14 +37,17 @@ function savedSort(): Sort {
   styleUrl: './library.css',
 })
 export class Library {
-  protected readonly backlog = inject(Backlog);
+  private readonly backlog = inject(Backlog);
+  protected readonly store = inject(LibraryStore);
+  protected readonly sync = inject(SyncService);
+  private readonly watcher = inject(EnrichmentWatcher);
   protected readonly auth = inject(Auth);
   protected readonly statuses = STATUSES;
 
   protected readonly msg = signal('');
-  protected readonly loaded = computed(() => this.backlog.loadedAt() !== null);
+  protected readonly loaded = computed(() => this.store.loadedAt() !== null);
   protected readonly loadedAt = computed(() => {
-    const at = this.backlog.loadedAt();
+    const at = this.store.loadedAt();
     return at === null
       ? ''
       : new Date(at).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
@@ -65,27 +62,24 @@ export class Library {
    * mientras no se sabe).
    */
   protected readonly enriching = computed(() => {
-    const e = this.backlog.enrichment();
+    const e = this.watcher.enrichment();
     if (!e || e.pending === 0) return null;
     const total = e.pending + e.done + e.failed;
-    const eta = this.backlog.enrichmentEta();
+    const eta = this.watcher.eta();
     return { done: e.done + e.failed, total, eta: eta === null ? '' : aboutTime(eta) };
   });
 
   /** Juegos con horas sin estado confirmado, para el botón "Repasar mis juegos". */
-  protected readonly toReview = computed(() => {
-    this.backlog.version();
-    return this.backlog.toReview().length;
-  });
+  protected readonly toReview = computed(() => this.store.toReview().length);
 
   /** Hay sesión pero la biblioteca cargada es de otra persona. */
   protected readonly othersLibrary = computed(
-    () => !!this.auth.steamid() && this.loaded() && !this.backlog.editable(),
+    () => !!this.auth.steamid() && this.loaded() && !this.store.editable(),
   );
 
   protected readonly summary = computed(() => {
-    const counts = this.backlog.counts();
-    const withEnd = this.backlog.games().length - counts.sin_final;
+    const counts = this.store.counts();
+    const withEnd = this.store.games().length - counts.sin_final;
     const pct = withEnd ? Math.round((counts.pasado / withEnd) * 100) : 0;
     return (
       `${counts.pasado} pasados de ${withEnd} juegos con final (${pct} %)` +
@@ -98,19 +92,18 @@ export class Library {
    * {@link maxRows}: si no, en una biblioteca grande solo se ordenarían los 300 más jugados.
    */
   protected readonly matches = computed(() => {
-    this.backlog.version();
     const term = this.search().toLowerCase();
     const filter = this.filter();
-    const found = this.backlog
+    const found = this.store
       .games()
       .filter(
         (g) =>
-          g.name.toLowerCase().includes(term) && (!filter || this.backlog.statusOf(g) === filter),
+          g.name.toLowerCase().includes(term) && (!filter || this.store.statusOf(g) === filter),
       );
-    const durations = this.backlog.durations();
+    const durations = this.store.durations();
     return sortGames(found, this.sort(), (g) => ({
-      status: this.backlog.statusOf(g),
-      ach: this.backlog.achievements(g.appid),
+      status: this.store.statusOf(g),
+      ach: this.store.achievements(g.appid),
       duration: durations[g.appid]?.hours ?? null,
     }));
   });
@@ -128,19 +121,18 @@ export class Library {
   protected readonly maxRows = 300;
 
   protected readonly rows = computed(() => {
-    this.backlog.version();
     return this.matches()
       .slice(0, this.maxRows)
       .map((g) => {
-        const hint = this.backlog.endless(g.appid);
+        const hint = this.store.endless(g.appid);
         return {
           game: g,
-          ach: this.backlog.achievements(g.appid),
-          status: this.backlog.statusOf(g),
-          suggestion: !this.backlog.saved.status[g.appid] ? hint : null,
-          stale: this.backlog.isStale(g),
+          ach: this.store.achievements(g.appid),
+          status: this.store.statusOf(g),
+          suggestion: !this.store.status()[g.appid] ? hint : null,
+          stale: this.store.isStale(g),
           lastPlayed: ago(g.lastPlayed),
-          duration: this.backlog.durations()[g.appid] ?? null,
+          duration: this.store.durations()[g.appid] ?? null,
         };
       });
   });
@@ -156,7 +148,7 @@ export class Library {
   }
 
   protected setStatus(g: Game, status: string) {
-    this.backlog.setStatus(g.appid, status as Status);
+    this.sync.setStatus(g.appid, status as Status);
   }
 
   protected clearFilters() {

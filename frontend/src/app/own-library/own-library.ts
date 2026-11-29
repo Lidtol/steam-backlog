@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Backlog } from '../backlog';
+import { LibraryStore } from '../library-store';
 
 /**
  * Lo que enseñan qué jugar, descubrir y estadísticas mientras tu biblioteca no está cargada: al recargar en una de
@@ -11,7 +11,7 @@ import { Backlog } from '../backlog';
   selector: 'app-own-library',
   imports: [RouterLink],
   template: `
-    @if (backlog.loading()) {
+    @if (store.loading()) {
       <p class="sim-status" role="status">
         <span class="spinner" aria-hidden="true"></span>Cargando tu biblioteca de Steam…
       </p>
@@ -24,5 +24,5 @@ import { Backlog } from '../backlog';
   `,
 })
 export class OwnLibrary {
-  protected readonly backlog = inject(Backlog);
+  protected readonly store = inject(LibraryStore);
 }

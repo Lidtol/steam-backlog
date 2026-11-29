@@ -1,6 +1,6 @@
 <h1 tabindex="-1">Estadísticas</h1>
 
-@if (!backlog.editable()) {
+@if (!store.editable()) {
   <app-own-library />
 } @else if (loading() && !data()) {
   <p class="sim-status" role="status">

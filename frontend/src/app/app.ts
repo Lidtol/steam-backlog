@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter, skip } from 'rxjs';
 import { Auth } from './auth';
 import { Backlog } from './backlog';
+import { LibraryStore } from './library-store';
 import { Notices } from './notices';
 
 /** Mensajes para cuando Steam devuelve a la app sin haber iniciado sesión (?login=...). */
@@ -23,7 +24,8 @@ const LOGIN_ERRORS: Record<string, string> = {
   styleUrl: './app.css',
 })
 export class App {
-  protected readonly backlog = inject(Backlog);
+  private readonly backlog = inject(Backlog);
+  private readonly store = inject(LibraryStore);
   protected readonly auth = inject(Auth);
   protected readonly notices = inject(Notices);
 
@@ -69,8 +71,8 @@ export class App {
     await this.auth.ready;
     const me = this.auth.steamid();
     try {
-      if (me && this.backlog.steamid !== me) await this.backlog.load(me);
-      if (this.backlog.loadedAt() !== null) void this.backlog.loadDurations();
+      if (me && this.store.steamid() !== me) await this.backlog.load(me);
+      if (this.store.loadedAt() !== null) void this.backlog.loadDurations();
     } catch (err) {
       this.notices.show((err as Error).message);
     }
