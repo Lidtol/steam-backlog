@@ -1,8 +1,12 @@
 name: CI
 
+# En cada push a una rama de trabajo, no solo al abrir una PR: así se sabe si algo se ha roto antes de abrirla.
+# No hay trigger de pull_request a propósito: la PR enseña el resultado del push de su último commit (es el mismo
+# commit), y con los dos se ejecutaría todo dos veces. main no se prueba aquí porque solo recibe merges de PR ya
+# probadas.
 on:
-  pull_request:
-    branches: [main]
+  push:
+    branches-ignore: [main]
 
 jobs:
   check:
@@ -28,6 +32,16 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
-      - name: Backend (tests y empaquetado)
+      - name: Backend (tests, cobertura y empaquetado)
         working-directory: backend
         run: ./mvnw -B verify
+
+      # El informe de JaCoCo (se descarga desde la ejecución y se abre index.html). Solo si todo ha ido bien: si falla
+      # algún test, Maven para antes de la fase verify y el informe no llega a generarse.
+      - name: Subir el informe de cobertura
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-backend
+          path: backend/target/site/jacoco/
+          if-no-files-found: error
+          retention-days: 14

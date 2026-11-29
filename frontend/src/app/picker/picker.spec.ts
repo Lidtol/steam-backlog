@@ -15,8 +15,8 @@ describe('Picker', () => {
     { appid: 3, name: 'Poco', minutes: 60 },
   ];
 
-  /** Tu biblioteca, ya sincronizada con el servidor y con el enriquecimiento terminado. */
-  async function mine(saved: object) {
+  /** Tu biblioteca, ya sincronizada con el servidor (con esos estados) y con el enriquecimiento terminado. */
+  async function mine(saved: object, status: Record<number, string> = { 2: 'pasado' }) {
     localStorage.setItem('sb:last', JSON.stringify({ q: 'yo', steamid: '123', games, at: 1 }));
     localStorage.setItem('sb:123', JSON.stringify(saved));
     TestBed.configureTestingModule({
@@ -26,7 +26,7 @@ describe('Picker', () => {
     TestBed.inject(Backlog); // en la app la carga App al arrancar
     http.expectOne('/api/auth/me').flush({ steamid: '123', name: 'Yo' });
     await flush();
-    http.expectOne('/api/state').flush({ status: { 2: 'pasado' }, duels: {} });
+    http.expectOne('/api/state').flush({ status, duels: {} });
     await flush();
     http.expectOne('/api/library/enrichment').flush({ pending: 0, done: 3, failed: 0 });
     await flush();
@@ -74,5 +74,15 @@ describe('Picker', () => {
     expect(saved.queueTag).toBe('');
     expect(saved.duels).toEqual({ '1|3': b.appid });
     expect(picker.queue().map((g: { appid: number }) => g.appid)).toEqual([b.appid, a.appid]);
+  });
+
+  it('sin candidatos lo explica y no deja empezar un torneo', async () => {
+    const done = { 1: 'pasado', 2: 'pasado', 3: 'abandonado' };
+    await mine({ status: done }, done);
+    const fixture = TestBed.createComponent(Picker);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('No hay juegos candidatos');
+    expect([...el.querySelectorAll('button')].some((b) => b.textContent?.startsWith('Libre'))).toBe(false);
   });
 });
