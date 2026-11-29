@@ -5,6 +5,8 @@ import io.github.lidtol.steambacklog.model.AchievementProgress;
 import io.github.lidtol.steambacklog.model.OwnedGame;
 import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
 import io.github.lidtol.steambacklog.repository.ProfileRepository;
+import io.github.lidtol.steambacklog.steam.GameCatalog;
+import io.github.lidtol.steambacklog.steam.GameCatalog.Known;
 import io.github.lidtol.steambacklog.steam.SteamSource;
 import io.github.lidtol.steambacklog.steam.SteamSource.Game;
 import java.time.Duration;
@@ -40,15 +42,17 @@ public class LibraryService {
     private final TransactionTemplate tx;
     private final EnrichmentService enrichment;
     private final AchievementService achievements;
+    private final GameCatalog catalog;
 
     LibraryService(SteamSource steam, ProfileRepository profiles, OwnedGameRepository owned, TransactionTemplate tx,
-                   EnrichmentService enrichment, AchievementService achievements) {
+                   EnrichmentService enrichment, AchievementService achievements, GameCatalog catalog) {
         this.steam = steam;
         this.profiles = profiles;
         this.owned = owned;
         this.tx = tx;
         this.enrichment = enrichment;
         this.achievements = achievements;
+        this.catalog = catalog;
     }
 
     /**
@@ -101,6 +105,14 @@ public class LibraryService {
         download(steamid, true).filter(list -> !list.isEmpty())
                 .orElseThrow(() -> new ApiException(403, "Biblioteca vacía o privada. " + SteamSource.PRIVATE));
         return owned.findBySteamid(steamid);
+    }
+
+    /**
+     * Etiquetas y datos de la tienda de los juegos de la biblioteca guardada (solo los que ya se conocen). No la
+     * descarga si falta, a diferencia de {@link #library}: el frontend la pide mientras se completa en segundo plano.
+     */
+    public Map<Long, Known> catalog(String steamid) {
+        return catalog.known(owned.findBySteamid(steamid).stream().map(OwnedGame::getAppid).toList());
     }
 
     /**

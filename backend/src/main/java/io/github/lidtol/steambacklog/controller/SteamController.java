@@ -1,15 +1,17 @@
 package io.github.lidtol.steambacklog.controller;
 
+import io.github.lidtol.steambacklog.dto.AchievementsDto;
+import io.github.lidtol.steambacklog.dto.GameDto;
 import io.github.lidtol.steambacklog.dto.LibraryStatusDto;
+import io.github.lidtol.steambacklog.dto.StoreInfoDto;
 import io.github.lidtol.steambacklog.dto.SteamIdResponse;
 import io.github.lidtol.steambacklog.dto.TagsResponse;
 import io.github.lidtol.steambacklog.exception.ApiException;
 import io.github.lidtol.steambacklog.service.LibraryService;
 import io.github.lidtol.steambacklog.service.StatusService;
 import io.github.lidtol.steambacklog.steam.SteamSource;
-import io.github.lidtol.steambacklog.steam.SteamSource.Achievements;
-import io.github.lidtol.steambacklog.steam.SteamSource.Game;
-import io.github.lidtol.steambacklog.steam.SteamSource.StoreInfo;
+import io.github.lidtol.steambacklog.validation.AppId;
+import io.github.lidtol.steambacklog.validation.SteamId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -32,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class SteamController {
 
     private static final Pattern PROFILE_URL = Pattern.compile("steamcommunity\\.com/profiles/(\\d{17})");
+    private static final Pattern STEAMID = Pattern.compile(SteamId.REGEXP);
     private static final Pattern VANITY_URL = Pattern.compile("steamcommunity\\.com/id/([^/?#]+)");
 
     private final SteamSource steam;
@@ -50,7 +53,7 @@ public class SteamController {
         q = q.trim();
         Matcher profile = PROFILE_URL.matcher(q);
         if (profile.find()) return new SteamIdResponse(profile.group(1));
-        if (Checks.STEAMID.matcher(q).matches()) return new SteamIdResponse(q);
+        if (STEAMID.matcher(q).matches()) return new SteamIdResponse(q);
         Matcher vanityUrl = VANITY_URL.matcher(q);
         String vanity = vanityUrl.find() ? vanityUrl.group(1) : q;
         if (vanity.isEmpty()) throw new ApiException(400, "Escribe un SteamID64, una URL de perfil o un nombre de usuario.");
@@ -63,11 +66,12 @@ public class SteamController {
     @Operation(summary = "Biblioteca de un perfil",
             description = "Minutos jugados y última partida de cada juego. Además de devolverla, la guarda en la base "
                     + "de datos para los recomendadores, las duraciones y las estadísticas.")
-    public List<Game> games(@Parameter(example = "76561198000000001") @RequestParam(defaultValue = "") String steamid,
-                            @Parameter(hidden = true) @AuthenticationPrincipal String me) {
-        Checks.steamId(steamid);
+    public List<GameDto> games(
+            @Parameter(example = "76561198000000001") @RequestParam(defaultValue = "") @SteamId String steamid,
+            @Parameter(hidden = true) @AuthenticationPrincipal String me) {
         return libraries.download(steamid, steamid.equals(me))
-                .orElseThrow(() -> new ApiException(403, "Biblioteca vacía o privada. " + SteamSource.PRIVATE));
+                .orElseThrow(() -> new ApiException(403, "Biblioteca vacía o privada. " + SteamSource.PRIVATE))
+                .stream().map(GameDto::from).toList();
     }
 
     @GetMapping("/games/status")
@@ -75,28 +79,27 @@ public class SteamController {
             description = "El estado que deduce el servidor por horas y logros, sin el elegido a mano (es privado), y "
                     + "los logros ya consultados. Los logros se piden a Steam en segundo plano al cargar la biblioteca: "
                     + "pending dice cuántos faltan.")
-    public LibraryStatusDto status(@Parameter(example = "76561198000000001") @RequestParam(defaultValue = "") String steamid) {
-        Checks.steamId(steamid);
+    public LibraryStatusDto status(
+            @Parameter(example = "76561198000000001") @RequestParam(defaultValue = "") @SteamId String steamid) {
         return statuses.library(steamid);
     }
 
     @GetMapping("/achievements")
     @Operation(summary = "Logros de un perfil en un juego")
-    public Achievements achievements(@RequestParam(defaultValue = "") String steamid,
-                                     @RequestParam(defaultValue = "") String appid) {
-        Checks.steamId(steamid);
-        return steam.achievements(steamid, Checks.appId(appid));
+    public AchievementsDto achievements(@RequestParam(defaultValue = "") @SteamId String steamid,
+                                        @RequestParam(defaultValue = "") @AppId String appid) {
+        return AchievementsDto.from(steam.achievements(steamid, appid));
     }
 
     @GetMapping("/storeinfo")
     @Operation(summary = "¿Es un juego sin final?", description = "Lo deduce de las categorías de la tienda (MMO, solo multijugador...).")
-    public StoreInfo storeInfo(@Parameter(example = "730") @RequestParam(defaultValue = "") String appid) {
-        return steam.storeInfo(Checks.appId(appid));
+    public StoreInfoDto storeInfo(@Parameter(example = "730") @RequestParam(defaultValue = "") @AppId String appid) {
+        return StoreInfoDto.from(steam.storeInfo(appid));
     }
 
     @GetMapping("/tags")
     @Operation(summary = "Etiquetas de la tienda", description = "De más a menos votada, como mucho 10.")
-    public TagsResponse tags(@Parameter(example = "1145360") @RequestParam(defaultValue = "") String appid) {
-        return new TagsResponse(steam.tags(Checks.appId(appid)));
+    public TagsResponse tags(@Parameter(example = "1145360") @RequestParam(defaultValue = "") @AppId String appid) {
+        return new TagsResponse(steam.tags(appid));
     }
 }

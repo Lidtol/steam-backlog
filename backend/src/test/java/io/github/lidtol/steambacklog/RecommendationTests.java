@@ -7,17 +7,20 @@ import static org.awaitility.Awaitility.await;
 import io.github.lidtol.steambacklog.controller.RecommendationController;
 import io.github.lidtol.steambacklog.controller.StateController;
 import io.github.lidtol.steambacklog.controller.SteamController;
+import io.github.lidtol.steambacklog.dto.BacklogGameDto;
 import io.github.lidtol.steambacklog.dto.DuelBody;
+import io.github.lidtol.steambacklog.dto.GameDto;
+import io.github.lidtol.steambacklog.dto.SimilarDto;
 import io.github.lidtol.steambacklog.dto.StateDto;
 import io.github.lidtol.steambacklog.dto.StatusBody;
+import io.github.lidtol.steambacklog.dto.SuggestionDto;
 import io.github.lidtol.steambacklog.exception.ApiException;
-import io.github.lidtol.steambacklog.recommend.BacklogScorer.Scored;
 import io.github.lidtol.steambacklog.recommend.HybridScorer;
-import io.github.lidtol.steambacklog.recommend.HybridScorer.Suggestion;
+import io.github.lidtol.steambacklog.model.OwnedGame;
 import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
+import io.github.lidtol.steambacklog.repository.ProfileRepository;
 import io.github.lidtol.steambacklog.service.EnrichmentService;
 import io.github.lidtol.steambacklog.steam.GameCatalog;
-import io.github.lidtol.steambacklog.steam.SteamSource;
 import io.github.lidtol.steambacklog.steam.SteamSource.StoreInfo;
 import java.time.Duration;
 import java.util.List;
@@ -50,6 +53,9 @@ class RecommendationTests {
     OwnedGameRepository owned;
 
     @Autowired
+    ProfileRepository profiles;
+
+    @Autowired
     SteamController api;
 
     @Autowired
@@ -75,7 +81,10 @@ class RecommendationTests {
 
     @Test
     void alMezclarConLoDelNavegadorGanaElServidor() {
-        String user = "76561198000000098";
+        String user = "76561198000000091"; // uno que no use otro test: la base se comparte
+        profiles.ensure(user);
+        // solo se mezclan juegos de su biblioteca: tiene todos, para probar aquí solo la mezcla (lo ajeno, en ValidationTests)
+        List.of(1L, 2L, 3L, 4L, 5L).forEach(appid -> owned.save(new OwnedGame(user, appid, "Juego " + appid, 0, 0)));
         state.setStatus(user, "1", new StatusBody("pasado"));
         StateDto merged = state.merge(user, new StateDto(
                 Map.of(1L, "abandonado", 2L, "jugando", 3L, "inventado"),
@@ -93,8 +102,8 @@ class RecommendationTests {
     void ordenaElBacklogPorAfinidad() {
         api.games(MEOW, MEOW);
         EnrichmentWait.untilDone(enrichment, MEOW); // las etiquetas llegan en segundo plano
-        List<Scored> out = recommendations.backlog(MEOW, 0, false);
-        List<Long> ids = out.stream().map(Scored::appid).toList();
+        List<BacklogGameDto> out = recommendations.backlog(MEOW, 0, false);
+        List<Long> ids = out.stream().map(BacklogGameDto::appid).toList();
         // Hades II se parece a Hades (120 h) y Monster Train a Slay the Spire y Balatro; Portal 2 no se parece a nada
         assertThat(ids.indexOf(1145350L)).isLessThan(ids.indexOf(620L));
         assertThat(ids.indexOf(1102190L)).isLessThan(ids.indexOf(620L));
@@ -106,7 +115,7 @@ class RecommendationTests {
         var result = recommendations.similar(MEOW);
         assertThat(result.neighbors()).isPositive();
         List<Long> ids = ids(result);
-        List<Long> mine = api.games(MEOW, MEOW).stream().map(SteamSource.Game::appid).toList();
+        List<Long> mine = api.games(MEOW, MEOW).stream().map(GameDto::appid).toList();
         assertThat(ids).isNotEmpty().doesNotContainAnyElementsOf(mine);
         // PixelRogue (el más parecido) le ha echado 300 h a Isaac
         assertThat(ids.subList(0, 5)).contains(250900L);
@@ -125,9 +134,9 @@ class RecommendationTests {
         assertThat(result.weight()).isZero();
         assertThat(result.games()).hasSizeGreaterThanOrEqualTo(10);
 
-        List<Long> mine = api.games(NUEVO, NUEVO).stream().map(SteamSource.Game::appid).toList();
+        List<Long> mine = api.games(NUEVO, NUEVO).stream().map(GameDto::appid).toList();
         List<String> stardew = catalog.tags(413150).orElseThrow();
-        for (Suggestion s : result.games().subList(0, 10)) {
+        for (SuggestionDto s : result.games().subList(0, 10)) {
             assertThat(mine).doesNotContain(s.appid());
             assertThat(s.source()).isEqualTo(HybridScorer.CONTENT);
             assertThat(s.players()).isZero();
@@ -153,7 +162,7 @@ class RecommendationTests {
                 recommendations.similar(MEOW).games().stream().filter(g -> g.appid() == 250900L)
                         .anyMatch(g -> !g.because().isEmpty()));
         List<String> mine = owned.findBySteamid(MEOW).stream().map(g -> g.getName()).toList();
-        Suggestion isaac = recommendations.similar(MEOW).games().stream()
+        SuggestionDto isaac = recommendations.similar(MEOW).games().stream()
                 .filter(g -> g.appid() == 250900L).findFirst().orElseThrow();
         assertThat(isaac.because()).hasSizeBetween(1, 2).isSubsetOf(mine);
     }
@@ -188,13 +197,13 @@ class RecommendationTests {
         assertThat(catalog.notGames(List.of(999001L, 999002L, 999003L))).containsExactly(999001L);
     }
 
-    private static List<Long> ids(HybridScorer.Result result) {
-        return result.games().stream().map(Suggestion::appid).toList();
+    private static List<Long> ids(SimilarDto result) {
+        return result.games().stream().map(SuggestionDto::appid).toList();
     }
 
     /** Los que ha jugado algún perfil parecido. */
-    private static List<Long> fromNeighbors(HybridScorer.Result result) {
-        return result.games().stream().filter(g -> g.players() > 0).map(Suggestion::appid).toList();
+    private static List<Long> fromNeighbors(SimilarDto result) {
+        return result.games().stream().filter(g -> g.players() > 0).map(SuggestionDto::appid).toList();
     }
 
     @Test

@@ -6,13 +6,17 @@ import io.github.lidtol.steambacklog.model.AchievementProgress;
 import io.github.lidtol.steambacklog.model.Duel;
 import io.github.lidtol.steambacklog.model.EndlessDismissed;
 import io.github.lidtol.steambacklog.model.GameStatus;
+import io.github.lidtol.steambacklog.model.OwnedGame;
 import io.github.lidtol.steambacklog.repository.DuelRepository;
 import io.github.lidtol.steambacklog.repository.EndlessDismissedRepository;
 import io.github.lidtol.steambacklog.repository.GameStatusRepository;
+import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
 import io.github.lidtol.steambacklog.repository.ProfileRepository;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,13 +32,15 @@ public class StateService {
     private final DuelRepository duels;
     private final ProfileRepository profiles;
     private final EndlessDismissedRepository dismissed;
+    private final OwnedGameRepository owned;
 
     StateService(GameStatusRepository statuses, DuelRepository duels, ProfileRepository profiles,
-                 EndlessDismissedRepository dismissed) {
+                 EndlessDismissedRepository dismissed, OwnedGameRepository owned) {
         this.statuses = statuses;
         this.duels = duels;
         this.profiles = profiles;
         this.dismissed = dismissed;
+        this.owned = owned;
     }
 
     @Transactional(readOnly = true)
@@ -59,27 +65,35 @@ public class StateService {
      * Sube lo que el navegador tenga y el servidor no (lo que se guardó en localStorage antes de existir la base de
      * datos, o cambios que no llegaron). Si ya hay algo guardado para ese juego o duelo, gana el servidor.
      * Devuelve el estado completo tras mezclar.
+     * <p>
+     * Solo se guardan juegos de su biblioteca guardada: los demás se ignoran, igual que los estados que no existen
+     * (puede ser un juego que ya no tiene, que sigue en la caché del navegador). Si no hay biblioteca guardada no se
+     * puede saber cuáles son suyos, y en vez de ignorarlo todo se responde 409: el frontend conserva lo suyo y vuelve
+     * a sincronizar después de descargar la biblioteca.
      */
     @Transactional
     public StateDto merge(String steamid, StateDto local) {
+        Set<Long> mine = owned.findBySteamid(steamid).stream().map(OwnedGame::getAppid).collect(Collectors.toSet());
+        if (mine.isEmpty()) throw new ApiException(409, "Carga tu biblioteca antes de sincronizar.");
         StateDto current = state(steamid);
         profiles.ensure(steamid);
         if (local.status() != null) {
             local.status().forEach((appid, status) -> {
-                if (!current.status().containsKey(appid) && GameStatus.VALUES.contains(status)) {
+                if (mine.contains(appid) && !current.status().containsKey(appid) && GameStatus.VALUES.contains(status)) {
                     statuses.save(new GameStatus(steamid, appid, status));
                 }
             });
         }
         if (local.dismissed() != null) {
-            local.dismissed().stream().filter(appid -> !current.dismissed().contains(appid)).distinct()
+            local.dismissed().stream()
+                    .filter(appid -> mine.contains(appid) && !current.dismissed().contains(appid)).distinct()
                     .forEach(appid -> dismissed.save(new EndlessDismissed(steamid, appid)));
         }
         if (local.duels() != null) {
             local.duels().forEach((key, winner) -> {
                 if (current.duels().containsKey(key)) return;
                 Duel d = parseDuel(steamid, key, winner);
-                if (d != null) duels.save(d);
+                if (d != null && mine.contains(d.getAppA()) && mine.contains(d.getAppB())) duels.save(d);
             });
         }
         return state(steamid);

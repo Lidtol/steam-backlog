@@ -1,16 +1,22 @@
 package io.github.lidtol.steambacklog.exception;
 
 import io.github.lidtol.steambacklog.dto.ApiError;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.ErrorResponse;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /**
@@ -50,6 +56,29 @@ class ApiExceptionHandler {
     }
 
     /**
+     * Un parámetro de la URL que no cumple su anotación (@SteamId, @AppId, @DecimalMin...). El mensaje es el de la
+     * anotación, ya en español. Si hay varios errores se enseña el primero (ordenados, para que sea siempre el mismo):
+     * con uno ya se sabe qué corregir.
+     */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    ResponseEntity<ApiError> invalidParameter(HandlerMethodValidationException e) {
+        return error(400, first(e.getAllErrors().stream().map(MessageSourceResolvable::getDefaultMessage).toList()));
+    }
+
+    /** Un cuerpo JSON con @Valid que no cumple sus anotaciones (@Size, @Positive...). */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ResponseEntity<ApiError> invalidBody(MethodArgumentNotValidException e) {
+        return error(400, first(e.getBindingResult().getAllErrors().stream()
+                .map(MessageSourceResolvable::getDefaultMessage).toList()));
+    }
+
+    /** La misma validación hecha fuera de un controlador (un servicio con @Validated). */
+    @ExceptionHandler(ConstraintViolationException.class)
+    ResponseEntity<ApiError> constraintViolation(ConstraintViolationException e) {
+        return error(400, first(e.getConstraintViolations().stream().map(ConstraintViolation::getMessage).toList()));
+    }
+
+    /**
      * Casi siempre, dos peticiones a la vez guardando lo mismo (dos pestañas, un doble clic) que chocan con una
      * restricción única. Es un conflicto, no un fallo del servidor: recargar lo resuelve. El mensaje de la base de
      * datos (tablas, columnas, SQL) se queda en el log.
@@ -75,6 +104,11 @@ class ApiExceptionHandler {
         }
         log.error("Error inesperado", e);
         return error(500, "Algo ha fallado en el servidor. Inténtalo de nuevo en un rato.");
+    }
+
+    private static String first(List<String> messages) {
+        return messages.stream().filter(m -> m != null && !m.isBlank()).sorted().findFirst()
+                .orElse("Los datos enviados no son válidos.");
     }
 
     private static String expected(Class<?> type) {
