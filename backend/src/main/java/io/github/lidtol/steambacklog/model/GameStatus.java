@@ -36,7 +36,7 @@ public class GameStatus {
     private long appid;
 
     /** Con su texto de siempre en la columna: ver {@link Status}. */
-    @Convert(converter = Status.Column.class)
+    @Convert(converter = StatusConverter.class)
     @Column(length = 20, nullable = false)
     private Status status;
 

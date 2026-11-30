@@ -38,7 +38,7 @@ class StatusTests {
 
     @Test
     void enLaBaseDeDatosSeGuardaComoTexto() {
-        Status.Column column = new Status.Column();
+        StatusConverter column = new StatusConverter();
         for (Status s : Status.values()) {
             assertThat(column.convertToDatabaseColumn(s)).isEqualTo(s.value());
             assertThat(column.convertToEntityAttribute(s.value())).isEqualTo(s);
