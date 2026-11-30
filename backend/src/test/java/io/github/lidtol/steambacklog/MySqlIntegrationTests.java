@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import io.github.lidtol.steambacklog.service.EnrichmentService;
+import io.github.lidtol.steambacklog.service.LibraryService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -46,6 +47,9 @@ class MySqlIntegrationTests {
 
     @Autowired
     EnrichmentService enrichment;
+
+    @Autowired
+    LibraryService libraries;
 
     @Autowired
     MockMvc mvc;
@@ -124,5 +128,27 @@ class MySqlIntegrationTests {
         mvc.perform(get("/api/recommendations/backlog").param("short", "true").with(authentication(as(MEOW))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].appid").exists());
+    }
+
+    /**
+     * Lo mismo que {@link LibraryConcurrencyTests}, pero en MySQL, que bloquea distinto que H2 (bloqueos de huecos en
+     * los índices, interbloqueos que H2 no tiene): las descargas simultáneas del mismo perfil no pueden fallar ni con
+     * un perfil nuevo ni con uno que ya tiene juegos.
+     */
+    @Test
+    void descargasSimultaneasDelMismoPerfilEnMySql() throws Exception {
+        String withGames = "76561198000000007";
+        int games = libraries.download(withGames, false).orElseThrow().size();
+        for (int round = 0; round < LibraryConcurrencyTests.ROUNDS; round++) {
+            String fresh = "765611980000007%02d".formatted(round);
+            assertThat(Concurrently.run(LibraryConcurrencyTests.THREADS, () -> libraries.download(fresh, false)))
+                    .isEmpty();
+            assertThat(Concurrently.run(LibraryConcurrencyTests.THREADS, () -> libraries.download(withGames, false)))
+                    .isEmpty();
+            assertThat(jdbc.queryForObject("select count(*) from profile where steamid = ?", Integer.class, fresh))
+                    .isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from owned_game where steamid = ?", Integer.class,
+                    withGames)).isEqualTo(games);
+        }
     }
 }
