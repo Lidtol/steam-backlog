@@ -12,6 +12,7 @@ import io.github.lidtol.steambacklog.repository.EndlessDismissedRepository;
 import io.github.lidtol.steambacklog.repository.GameStatusRepository;
 import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
 import io.github.lidtol.steambacklog.repository.ProfileRepository;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class StateService {
+
+    private static final String NO_LIBRARY = "Carga tu biblioteca antes de guardar cambios.";
 
     private final GameStatusRepository statuses;
     private final DuelRepository duels;
@@ -153,7 +156,7 @@ public class StateService {
      */
     private Set<Long> library(String steamid) {
         Set<Long> mine = owned.appids(steamid);
-        if (mine.isEmpty()) throw new ApiException(409, "Carga tu biblioteca antes de guardar cambios.");
+        if (mine.isEmpty()) throw new ApiException(409, NO_LIBRARY);
         return mine;
     }
 
@@ -161,12 +164,18 @@ public class StateService {
      * La misma regla que al mezclar, pero aquí el cambio lo pide el usuario juego a juego: en vez de ignorarlo en
      * silencio se le dice que no es suyo (404). Sin esto, con una sesión cualquiera se podían guardar estados, duelos y
      * descartes de cualquier appid, sin límite: filas que no corresponden a nada de su biblioteca.
+     * <p>
+     * Se pregunta solo por esos juegos (en «Repasar mis juegos» esto pasa en cada clic): en el caso normal es una
+     * consulta que devuelve una fila, tenga la biblioteca 10 juegos o 1000. Solo si no están todos se mira si hay
+     * biblioteca, para responder 409 (no hay ninguna guardada) o 404 (ese juego no es suyo) como al mezclar.
      */
     private void requireOwned(String steamid, long... appids) {
-        Set<Long> mine = library(steamid);
-        for (long appid : appids) {
-            if (!mine.contains(appid)) throw new ApiException(404, "Ese juego no está en tu biblioteca.");
-        }
+        boolean all = appids.length == 1
+                ? owned.existsBySteamidAndAppid(steamid, appids[0])
+                : owned.countBySteamidAndAppidIn(steamid, Arrays.stream(appids).boxed().toList()) == appids.length;
+        if (all) return;
+        if (!owned.existsBySteamid(steamid)) throw new ApiException(409, NO_LIBRARY);
+        throw new ApiException(404, "Ese juego no está en tu biblioteca.");
     }
 
     /** "a|b" con a &lt; b y ganador a o b; null si no es válido. */

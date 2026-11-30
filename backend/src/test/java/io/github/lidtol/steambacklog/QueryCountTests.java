@@ -16,11 +16,13 @@ import io.github.lidtol.steambacklog.service.DurationService;
 import io.github.lidtol.steambacklog.service.EnrichmentService;
 import io.github.lidtol.steambacklog.service.LibraryService;
 import io.github.lidtol.steambacklog.service.RecommendationService;
+import io.github.lidtol.steambacklog.service.StateService;
 import io.github.lidtol.steambacklog.service.StatsService;
 import io.github.lidtol.steambacklog.service.StatusService;
 import io.github.lidtol.steambacklog.steam.GameCatalog;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -69,6 +71,9 @@ class QueryCountTests {
     EnrichmentService enrichment;
 
     @Autowired
+    StateService state;
+
+    @Autowired
     EntityManagerFactory emf;
 
     @BeforeEach
@@ -84,6 +89,36 @@ class QueryCountTests {
         stats.clear();
         action.run();
         return stats.getPrepareStatementCount();
+    }
+
+    /** Filas que devuelven las consultas: lo que crece al cargar de más, aunque siga siendo una sola consulta. */
+    private long rows(Runnable action) {
+        Statistics stats = emf.unwrap(SessionFactory.class).getStatistics();
+        stats.clear();
+        action.run();
+        return Arrays.stream(stats.getQueries()).mapToLong(q -> stats.getQueryStatistics(q).getExecutionRowCount()).sum();
+    }
+
+    /**
+     * Para cambiar el estado de un juego basta con saber si ese juego es suyo: no hace falta traer todos los appid de
+     * su biblioteca, que en «Repasar mis juegos» se hacía en cada clic.
+     */
+    @Test
+    void cambiarUnEstadoNoCargaLaBibliotecaEntera() {
+        long small = rowsToSetStatus(NUEVO);
+        long big = rowsToSetStatus(MEOW);
+        assertThat(big).isEqualTo(small);
+    }
+
+    /** Lo que cuesta poner un juego suyo como pendiente; después lo deja como estaba. */
+    private long rowsToSetStatus(String steamid) {
+        long appid = libraries.library(steamid).getFirst().getAppid();
+        Status before = state.manualStatuses(steamid).get(appid);
+        try {
+            return rows(() -> state.setStatus(steamid, appid, Status.PENDIENTE.value()));
+        } finally {
+            state.setStatus(steamid, appid, before == null ? "" : before.value());
+        }
     }
 
     @Test
