@@ -108,7 +108,7 @@ Todo es determinista: los recomendadores no usan azar y los perfiles generados s
 
 Cómo leerlo:
 
-- Con solo los 6 perfiles a mano, cada perfil tiene 5 vecinos: **empata** con el baseline en Hit y gana por poco en Recall. Con tan pocos, cada perfil mueve la cifra un 17 %, así que no demuestra nada ni a favor ni en contra.
+- Con solo los 6 perfiles a mano, cada perfil tiene 5 vecinos: el **colaborativo solo** (SimilarScorer) **empata** con el baseline en Hit y gana por poco en Recall; el híbrido, gracias al respaldo por contenido, sí le gana en las dos. Con tan pocos, cada perfil mueve la cifra un 17 %, así que no demuestra nada ni a favor ni en contra.
 - Los **perfiles generados** (`TasteProfiles`) parten de 6 grupos de gustos (roguelikes, souls, cozy, coop, metroidvania y RPG). Cada perfil juega muchas horas a la mayoría de los juegos de su grupo y además tiene ruido: a veces un segundo gusto, tres superventas que tiene casi todo el mundo (más probables cuantas más reseñas tienen) y un par de juegos comprados sin abrir. Unos 7 perfiles generados juegan menos de 5 juegos y no se evalúan.
 - La fila del medio es la más honesta: los juegos ocultos los eligió una persona, no el generador, y los generados solo sirven de vecinos.
 
