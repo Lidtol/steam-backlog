@@ -63,4 +63,25 @@ class StoreClientTimeoutTests {
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(502));
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
     }
+
+    /** Lo importante del timeout: que la cola no se quede ocupada y la siguiente petición sí se atienda. */
+    @Test
+    void trasUnTimeoutLaColaSigue() throws Exception {
+        HttpServer ok = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        ok.createContext("/", exchange -> {
+            byte[] body = "{}".getBytes();
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        ok.start();
+        try {
+            StoreClient store = new StoreClient(http);
+            assertThatThrownBy(() -> store.get("http://127.0.0.1:" + silent.getAddress().getPort() + "/", Map.of()))
+                    .isInstanceOf(ApiException.class);
+            assertThat(store.get("http://127.0.0.1:" + ok.getAddress().getPort() + "/", Map.of()).body()).isEqualTo("{}");
+        } finally {
+            ok.stop(0);
+        }
+    }
 }

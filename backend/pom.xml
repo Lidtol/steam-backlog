@@ -16,6 +16,7 @@
 	<properties>
 		<java.version>21</java.version>
 		<springdoc.version>3.2.0</springdoc.version>
+		<jacoco.version>0.8.16</jacoco.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -104,6 +105,44 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+			</plugin>
+			<!--
+				Cobertura de los tests: ./mvnw verify deja el informe en target/site/jacoco/index.html (la CI lo sube
+				como artefacto). De momento sin umbral mínimo: primero ver dónde estamos.
+				No se mide lo que no tiene lógica propia (los DTO, la clase main y la configuración que solo declara
+				beans o propiedades). RateLimiter, RateLimitFilter y PublicUrlCheck están en config/ pero sí deciden
+				cosas, así que se miden.
+			-->
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>${jacoco.version}</version>
+				<configuration>
+					<excludes>
+						<exclude>io/github/lidtol/steambacklog/SteamBacklogApplication*</exclude>
+						<exclude>io/github/lidtol/steambacklog/dto/**</exclude>
+						<exclude>io/github/lidtol/steambacklog/config/SecurityConfig*</exclude>
+						<exclude>io/github/lidtol/steambacklog/config/OpenApiConfig*</exclude>
+						<exclude>io/github/lidtol/steambacklog/config/SchedulingConfig*</exclude>
+						<exclude>io/github/lidtol/steambacklog/config/RateLimitProperties*</exclude>
+					</excludes>
+				</configuration>
+				<executions>
+					<!-- engancha el agente a los tests (añade -javaagent a argLine de surefire) -->
+					<execution>
+						<id>prepare-agent</id>
+						<goals>
+							<goal>prepare-agent</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>report</id>
+						<phase>verify</phase>
+						<goals>
+							<goal>report</goal>
+						</goals>
+					</execution>
+				</executions>
 			</plugin>
 		</plugins>
 	</build>

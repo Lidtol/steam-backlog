@@ -1,0 +1,13 @@
+{
+  "playerstats": {
+    "steamID": "76561198000000001",
+    "gameName": "Hades",
+    "achievements": [
+      {"apiname": "AchFirstEscape", "achieved": 1, "unlocktime": 1700000000},
+      {"apiname": "AchAllWeapons", "achieved": 1, "unlocktime": 1700100000},
+      {"apiname": "AchTrueEnding", "achieved": 0, "unlocktime": 0},
+      {"apiname": "AchFullProphecy", "achieved": 0, "unlocktime": 0}
+    ],
+    "success": true
+  }
+}

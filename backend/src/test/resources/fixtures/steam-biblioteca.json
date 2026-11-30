@@ -1,0 +1,10 @@
+{
+  "response": {
+    "game_count": 3,
+    "games": [
+      {"appid": 1145360, "name": "Hades", "playtime_forever": 3120, "img_icon_url": "abc", "has_community_visible_stats": true, "rtime_last_played": 1730000000},
+      {"appid": 620, "name": "Portal 2", "playtime_forever": 610, "img_icon_url": "def", "has_community_visible_stats": true, "rtime_last_played": 1600000000},
+      {"appid": 440, "name": "Team Fortress 2", "playtime_forever": 0, "img_icon_url": "ghi", "rtime_last_played": 0}
+    ]
+  }
+}
