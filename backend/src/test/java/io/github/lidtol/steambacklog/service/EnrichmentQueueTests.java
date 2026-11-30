@@ -93,8 +93,6 @@ class EnrichmentQueueTests {
         @Override public StoreInfo storeInfo(String appid) { return new StoreInfo(false, null, null); }
         @Override public List<String> tags(String appid) { return List.of(); }
         @Override public List<String> friends(String steamid) { return List.of(); }
-        @Override public Optional<List<String>> knownTags(String appid) { return Optional.empty(); }
-        @Override public Optional<Reviews> knownReviews(String appid) { return Optional.empty(); }
     }
 
     private Store store;

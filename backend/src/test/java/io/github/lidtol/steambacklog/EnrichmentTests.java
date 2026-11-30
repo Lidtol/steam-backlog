@@ -10,6 +10,7 @@ import io.github.lidtol.steambacklog.controller.SteamController;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer.Scored;
 import io.github.lidtol.steambacklog.service.EnrichmentService;
 import io.github.lidtol.steambacklog.service.RecommendationService;
+import io.github.lidtol.steambacklog.steam.GameCatalog;
 import io.github.lidtol.steambacklog.steam.SteamSource;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +48,9 @@ class EnrichmentTests {
     SteamSource steam;
 
     @Autowired
+    GameCatalog catalog;
+
+    @Autowired
     NamedParameterJdbcTemplate jdbc;
 
     @Autowired
@@ -61,14 +65,14 @@ class EnrichmentTests {
         List<Long> appids = steam.ownedGames(SOULS).orElseThrow().stream().map(SteamSource.Game::appid).toList();
         // Se empieza sin nada de la tienda (la base H2 se comparte con otros tests que pueden haberlos pedido)
         jdbc.update("delete from game where appid in (:ids)", Map.of("ids", appids));
-        assertThat(appids).allMatch(id -> steam.knownTags(String.valueOf(id)).isEmpty());
+        assertThat(appids).allMatch(id -> catalog.tags(id).isEmpty());
 
         api.games(SOULS, SOULS); // solo cargar la biblioteca, como hace el navegador
 
         EnrichmentWait.untilDone(enrichment, SOULS);
         assertThat(enrichment.progress(SOULS).done()).isEqualTo(appids.size());
-        assertThat(appids).allMatch(id -> steam.knownTags(String.valueOf(id)).isPresent());
-        assertThat(steam.knownReviews(String.valueOf(appids.getFirst()))).isPresent();
+        assertThat(appids).allMatch(id -> catalog.tags(id).isPresent());
+        assertThat(catalog.reviews(appids.getFirst())).isPresent();
         List<Scored> scored = recommendations.backlog(SOULS, 0, false);
         assertThat(scored).isNotEmpty().anyMatch(s -> s.affinity() > 0);
     }

@@ -18,7 +18,7 @@ import io.github.lidtol.steambacklog.service.LibraryService;
 import io.github.lidtol.steambacklog.service.RecommendationService;
 import io.github.lidtol.steambacklog.service.StatsService;
 import io.github.lidtol.steambacklog.service.StatusService;
-import io.github.lidtol.steambacklog.steam.SteamSource;
+import io.github.lidtol.steambacklog.steam.GameCatalog;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.Instant;
 import java.util.HashMap;
@@ -60,7 +60,7 @@ class QueryCountTests {
     DuelRepository duels;
 
     @Autowired
-    SteamSource steam;
+    GameCatalog catalog;
 
     @Autowired
     StatsService stats;
@@ -93,7 +93,7 @@ class QueryCountTests {
         assertThat(big).isEqualTo(small);
     }
 
-    /** Lo mismo que salía pidiendo las etiquetas y las reseñas juego a juego, como se hacía antes. */
+    /** Lo mismo que sale pidiendo al catálogo las etiquetas y las reseñas juego a juego, como se hacía antes. */
     @Test
     void elResultadoEsElMismoQueJuegoAJuego() {
         List<OwnedGame> library = libraries.library(MEOW);
@@ -101,8 +101,8 @@ class QueryCountTests {
         Map<Long, DurationDto> duration = durations.estimate(library.stream().map(OwnedGame::getAppid).toList());
         List<Item> items = library.stream()
                 .map(g -> new Item(g.getAppid(), g.getMinutes(), status.get(g.getAppid()),
-                        steam.knownTags(String.valueOf(g.getAppid())).orElse(null),
-                        steam.knownReviews(String.valueOf(g.getAppid())).orElse(null),
+                        catalog.tags(g.getAppid()).orElse(null),
+                        catalog.reviews(g.getAppid()).orElse(null),
                         g.getLastPlayed(),
                         duration.containsKey(g.getAppid()) ? duration.get(g.getAppid()).hours() : null))
                 .toList();
@@ -137,7 +137,7 @@ class QueryCountTests {
         Map<String, Integer> games = new HashMap<>();
         for (OwnedGame g : libraries.library(MEOW)) {
             if (g.getMinutes() <= 0) continue;
-            for (String tag : steam.knownTags(String.valueOf(g.getAppid())).orElse(List.of())) {
+            for (String tag : catalog.tags(g.getAppid()).orElse(List.of())) {
                 if (List.of("Singleplayer", "Multiplayer", "Indie", "Casual").contains(tag)) continue;
                 minutes.merge(tag, g.getMinutes(), Long::sum);
                 games.merge(tag, 1, Integer::sum);
