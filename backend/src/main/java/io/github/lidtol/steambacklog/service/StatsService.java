@@ -64,8 +64,12 @@ public class StatsService {
      * Guarda la foto de hoy: juegos por estado y horas, todo calculado aquí con la biblioteca guardada. Antes los
      * números los mandaba el frontend, que era quien sabía de logros; ahora el estado lo decide el servidor y la foto
      * no depende de lo que diga el navegador.
+     * <p>
+     * Sin {@code @Transactional} a propósito, como {@link StateService#saveDuel}: si dos pestañas la guardan a la
+     * vez, el insert de la segunda choca con uk_library_snapshot. Dentro de una transacción del método, ese fallo la
+     * dejaría marcada como rollback-only y al terminar saltaría un UnexpectedRollbackException (un 500) aunque aquí
+     * se capture. Así cada consulta y el save van en su propia transacción y el choque se puede ignorar de verdad.
      */
-    @Transactional
     public void saveToday(String steamid) {
         List<OwnedGame> library = owned.findBySteamid(steamid);
         if (library.isEmpty()) throw new ApiException(409, "No hay ninguna biblioteca guardada. Vuelve a cargarla.");
