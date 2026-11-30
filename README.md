@@ -12,8 +12,35 @@ Carga tu biblioteca de Steam y mira de un vistazo cuántos juegos tienes, cuánt
 - Cada juego muestra **cuándo lo jugaste por última vez** (`rtime_last_played`) y su **duración estimada**. Si un juego lleva más de 6 meses en «jugando» sin abrirlo, la app te pregunta si lo has abandonado.
 - **Estadísticas:** cómo evoluciona tu backlog (se guarda una foto al día), horas por etiqueta y juegos por año de última partida.
 - Los estados, las respuestas a los duelos, las bibliotecas cargadas y el historial se guardan en MySQL. El navegador guarda una copia en `localStorage` para arrancar al instante y no perder cambios si el servidor no responde (se suben en la siguiente sincronización).
+- Los datos de la tienda (etiquetas, reseñas, tipo) y los logros se van rellenando **en segundo plano** después de cargar una biblioteca, empezando por tus juegos. Se guardan en un catálogo compartido en la base de datos, así que cada juego se pide a Steam una sola vez.
+
+## Arquitectura
+
+```
+Navegador (Angular)  ──/api──▶  Spring Boot  ──▶  API web y tienda de Steam (o el Steam falso en modo offline)
+                                    │
+                                    ▼
+                              MySQL (H2 en modo offline y en los tests), esquema con Flyway
+```
+
+- **Backend** en capas: los controladores validan la petición (Bean Validation) y llaman a los servicios, los servicios tienen la lógica y los repositorios de Spring Data JPA hablan con la base de datos. Los algoritmos de recomendación están en `recommend/` como código puro, sin Spring, para poder probarlos solos. Steam se usa a través de la interfaz `SteamSource`, que es la real o la falsa según el perfil (`offline`).
+- **Frontend**: Angular con componentes *standalone* y *signals*. Hay una ruta por pantalla (`/biblioteca`, `/que-jugar`, `/descubrir`, `/estadisticas`). Un *guard* protege las que piden sesión. Un interceptor recoge todos los errores de la API en un solo sitio: si la sesión caduca (401) vuelve a la portada, y si te pasas del límite (429) te dice cuánto esperar. El estado de la biblioteca está en servicios (`Backlog`, `LibraryStore`, `SyncService`, `EnrichmentWatcher`, `Snapshots`), no en los componentes.
+- **Desarrollo**: `ng serve` en el puerto 4200 redirige `/api` al backend del 3000. **Producción**: Spring Boot sirve también el Angular compilado, así que web y API van por el mismo origen y la cookie de sesión no necesita CORS.
 
 ## Recomendaciones
+
+### En resumen
+
+| Técnica | Para qué | Dónde |
+|---|---|---|
+| **TF-IDF** | Cada juego es un vector de sus etiquetas; las que tiene casi todo (Indie) pesan poco | `TfIdf`, `TasteProfile` |
+| **Bradley-Terry** (regresión logística) | Aprender qué te apetece de tus respuestas a los duelos | `BacklogScorer` |
+| **Límite inferior de Wilson** | Calidad según las reseñas sin fiarse de porcentajes con pocas reseñas | `BacklogScorer.wilson` |
+| **MMR** (*Maximal Marginal Relevance*) | Que la lista no sean diez juegos casi iguales | `Mmr` |
+| **Filtrado colaborativo con *shrinkage*** | Recomendar lo que juegan perfiles parecidos al tuyo, sin fiarse de los que tienen pocos juegos en común: parecido × `comunes / (comunes + 3)` | `SimilarScorer` |
+| **Híbrido** | Mezclar el colaborativo con uno por contenido según cuántos vecinos tienes | `HybridScorer`, `ContentScorer` |
+
+Cómo se mide que el recomendador acierta: [Cómo sé que funciona](#cómo-sé-que-funciona). Cómo se publica la web: [Despliegue](#despliegue).
 
 ### «¿Qué juego me apetece pasarme ahora?»
 Recomendación por contenido sobre tu propio backlog (`GET /api/recommendations/backlog`):
@@ -30,7 +57,7 @@ Un recomendador **híbrido** (`GET /api/recommendations/similar`): junta el filt
 **Colaborativo** (`SimilarScorer`), filtrado basado en usuarios:
 
 1. Se compara tu biblioteca con la de tus **amigos de Steam** y la de los demás perfiles cargados en la app que han jugado **al menos 2 de tus juegos** (`app.similar.min-common-games`). Ese filtro lo hace la base de datos con un índice, así que no se cargan todas las bibliotecas en cada consulta.
-2. Cada perfil es un vector de `log(1 + horas) × IDF` por juego, con IDF = `ln(perfiles / perfiles que lo tienen)`: compartir Counter-Strike no dice nada de dos personas; compartir Hollow Knight, sí. El parecido es el coseno, con penalización si hay pocos juegos en común.
+2. Cada perfil es un vector de `log(1 + horas) × IDF` por juego, con IDF = `ln(perfiles / perfiles que lo tienen)`: compartir Counter-Strike no dice nada de dos personas; compartir Hollow Knight, sí. El parecido es el coseno multiplicado por `comunes / (comunes + 3)` (*shrinkage*): dos perfiles con un solo juego en común pueden salir idénticos por casualidad, así que con pocos juegos compartidos el parecido se encoge hacia 0.
 3. Si un vecino usa la app y ha marcado un juego, **abandonado** cuenta como no jugado y **pasado** vale ×1,5.
 4. Con los 20 perfiles más parecidos se puntúan los juegos que **no tienes**: pesan más los vecinos muy parecidos y los juegos a los que les han echado más horas, y menos (otra vez el IDF) los que tiene todo el mundo. Fuera lo que la tienda dice que no es un juego (demos, DLC, bandas sonoras...).
 
@@ -136,6 +163,13 @@ Ojo con lo que el híbrido tiene a favor aquí: el catálogo falso solo tiene 57
 - Lo público de Steam (bibliotecas, logros, etiquetas, duraciones) no pide sesión. Estados, duelos, recomendaciones y estadísticas exigen haber iniciado sesión y **siempre usan el SteamID de la sesión**, nunca uno que venga en la petición.
 - La sesión va en una cookie `HttpOnly` y `SameSite=Lax`. Las peticiones que cambian datos llevan además un **token CSRF** (cookie `XSRF-TOKEN` → cabecera `X-XSRF-TOKEN`, que Angular añade solo).
 - El inicio de sesión lleva un valor aleatorio (`state`) guardado en la sesión, para que nadie pueda colarte su cuenta con un enlace, y el identificador de sesión cambia al iniciarla.
+- Los parámetros se validan con anotaciones (`@SteamId`, `@AppId`, `@Valid`). Todos los errores salen con el mismo JSON y el mensaje en español: `{ "error": "...", "retryAfter": n }` (`retryAfter` solo cuando toca esperar).
+- **Límite de peticiones por IP** (cubo de fichas): 10 por minuto a las rutas que llaman a Steam y 120 por minuto al resto de la API. Al pasarse, responde `429` con la cabecera `Retry-After`. Sin esto, cualquiera podría gastar la cuota diaria de la clave de Steam pidiendo bibliotecas sin parar.
+
+## Privacidad
+
+- Desde la app puedes **borrar todos tus datos** (`DELETE /api/me`): se borra tu perfil y la base de datos borra en cascada tu biblioteca, estados, duelos, historial y logros. Al cerrar sesión también se limpia la copia del navegador.
+- Los perfiles de terceros (tus amigos o bibliotecas que alguien consultó) no han dado permiso, así que **caducan**: si nunca han iniciado sesión y nadie los consulta en 30 días (`app.retention.days`), se borran solos cada noche.
 
 ## Estructura del backend
 
@@ -145,18 +179,19 @@ service/      lógica: bibliotecas, estados, recomendaciones, duraciones, estad�
 repository/   Spring Data JPA        model/  entidades        dto/  lo que entra y sale por la API
 steam/        Steam real o falso     auth/   inicio de sesión con Steam (OpenID)
 recommend/    algoritmos de recomendación, sin Spring
-config/       seguridad y OpenAPI    exception/  errores de la API
+config/       seguridad, OpenAPI y límite de peticiones   exception/  errores de la API
+validation/   anotaciones @SteamId y @AppId
 resources/db/migration/   migraciones de Flyway (V1, V2...)
 ```
 
-Para cambiar el esquema, añade un `V5__lo_que_sea.sql` en `db/migration`: nunca edites una migración ya aplicada. Una base de datos creada antes de usar Flyway se marca como versión 1 sin tocarla y recibe el resto de migraciones.
+Para cambiar el esquema, crea una migración nueva con el número siguiente al último (`V<n>__lo_que_sea.sql`) en `db/migration`: nunca edites una migración ya aplicada, porque Flyway comprueba su checksum y la app no arrancaría. Una base de datos creada antes de usar Flyway se marca como versión 1 sin tocarla y recibe el resto de migraciones.
 
 ## Requisitos
 
-- Java 21 y Node.js 20.6 o superior
+- Java 21 y Node.js 22.22 o 24.15 o superior (lo que pide Angular 22; la CI usa Node 24)
 - MySQL 8 (no hace falta en modo offline)
 - Docker, solo para los tests contra MySQL (`MySqlIntegrationTests`, con Testcontainers). Sin Docker se saltan; en GitHub Actions se ejecutan siempre.
-- Una [clave de API de Steam](https://steamcommunity.com/dev/apikey)
+- Una [clave de API de Steam](https://steamcommunity.com/dev/apikey) (tampoco hace falta en modo offline)
 - Perfil de Steam con **detalles de juego en público** (y la lista de amigos pública para las recomendaciones de perfiles parecidos)
 
 ## Puesta en marcha
@@ -181,7 +216,18 @@ Abre http://localhost:4200.
 
 ### Modo offline
 
-`./dev.sh --offline` usa un Steam falso (`backend/src/main/resources/fake-steam`) y una base de datos H2 en memoria: no hace falta ni clave, ni red, ni MySQL. Al arrancar se carga en la base de datos todo el catálogo falso, como un servidor que ya lleva tiempo en marcha: así `nuevo`, que no tiene amigos ni vecinos, recibe recomendaciones por contenido. «Iniciar sesión con Steam» abre una página para elegir una cuenta de prueba. Cuentas de prueba: `meowtester`, `soulsenjoyer`, `coopsquad`, `pixelrogue`, `cozycorner`, `metroidmaker`, `privado`, `nuevo`.
+`./dev.sh --offline` (en Windows: `.\dev.ps1 -Offline`) usa un Steam falso (`backend/src/main/resources/fake-steam`) y una base de datos H2 en memoria: no hace falta ni clave, ni red, ni MySQL. Al arrancar se carga en la base de datos todo el catálogo falso, como un servidor que ya lleva tiempo en marcha: así `nuevo`, que no tiene amigos ni vecinos, recibe recomendaciones por contenido. «Iniciar sesión con Steam» abre una página para elegir una cuenta de prueba. Cuentas de prueba: `meowtester`, `soulsenjoyer`, `coopsquad`, `pixelrogue`, `cozycorner`, `metroidmaker`, `privado`, `nuevo`.
+
+Con `--build` (`-Build` en Windows) se compila el Angular y lo sirve el propio backend en http://127.0.0.1:3000, como en producción.
+
+### Tests
+
+```bash
+cd backend && ./mvnw verify          # tests, cobertura de JaCoCo (target/site/jacoco) y .jar; en Windows: .\mvnw.cmd verify
+cd frontend && npx ng test --watch=false
+```
+
+Los tests del backend usan el perfil `offline` y H2. Los de MySQL (`MySqlIntegrationTests`) se saltan si no hay Docker. La CI de GitHub Actions lo pasa todo (front, back y build) en cada push a una rama que no sea `main`.
 
 ## Despliegue
 
