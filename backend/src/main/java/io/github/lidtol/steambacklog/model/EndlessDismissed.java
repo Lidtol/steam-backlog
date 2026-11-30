@@ -14,7 +14,7 @@ import jakarta.persistence.ManyToOne;
  * con todos los logros vuelve a contar como pasado aunque el catálogo diga que no tiene final.
  */
 @Entity
-@IdClass(AchievementProgress.Key.class)
+@IdClass(SteamAppKey.class)
 public class EndlessDismissed {
 
     @Id

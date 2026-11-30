@@ -2,11 +2,11 @@ package io.github.lidtol.steambacklog.service;
 
 import io.github.lidtol.steambacklog.dto.StateDto;
 import io.github.lidtol.steambacklog.exception.ApiException;
-import io.github.lidtol.steambacklog.model.AchievementProgress;
 import io.github.lidtol.steambacklog.model.Duel;
 import io.github.lidtol.steambacklog.model.EndlessDismissed;
 import io.github.lidtol.steambacklog.model.GameStatus;
 import io.github.lidtol.steambacklog.model.Status;
+import io.github.lidtol.steambacklog.model.SteamAppKey;
 import io.github.lidtol.steambacklog.repository.DuelRepository;
 import io.github.lidtol.steambacklog.repository.EndlessDismissedRepository;
 import io.github.lidtol.steambacklog.repository.GameStatusRepository;
@@ -128,7 +128,7 @@ public class StateService {
     public void dismissEndless(String steamid, long appid) {
         requireOwned(steamid, appid);
         profiles.ensure(steamid);
-        if (!dismissed.existsById(new AchievementProgress.Key(steamid, appid))) {
+        if (!dismissed.existsById(new SteamAppKey(steamid, appid))) {
             dismissed.save(new EndlessDismissed(steamid, appid));
         }
     }
