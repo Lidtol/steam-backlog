@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import io.github.lidtol.steambacklog.model.Status;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -206,5 +208,15 @@ class ValidationTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value(
                         "Estado no válido: tiene que ser sin_tocar, pendiente, jugando, pasado, abandonado o sin_final."));
+    }
+
+    /** La lista del mensaje sale del enum: si se añade un estado, el mensaje lo nombra sin tocar nada más. */
+    @Test
+    void elMensajeNombraTodosLosEstados() throws Exception {
+        String error = mvc.perform(put("/api/status").param("appid", "620").with(authentication(as(MEOW))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"regular\"}"))
+                .andExpect(status().isBadRequest())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        for (Status s : Status.values()) assertThat(error).contains(s.value());
     }
 }
