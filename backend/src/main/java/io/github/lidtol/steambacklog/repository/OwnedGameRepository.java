@@ -1,6 +1,7 @@
 package io.github.lidtol.steambacklog.repository;
 
 import io.github.lidtol.steambacklog.model.OwnedGame;
+import io.github.lidtol.steambacklog.model.Status;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
@@ -34,9 +35,9 @@ public interface OwnedGameRepository extends JpaRepository<OwnedGame, Long> {
     @Query("""
             select new io.github.lidtol.steambacklog.repository.AppMinutes(o.appid, o.minutes)
             from OwnedGame o, GameStatus s
-            where s.steamid = o.steamid and s.appid = o.appid and s.status = 'pasado'
+            where s.steamid = o.steamid and s.appid = o.appid and s.status = :status
               and o.minutes > 0 and o.appid in :appids""")
-    List<AppMinutes> finishedMinutes(Collection<Long> appids);
+    List<AppMinutes> finishedMinutes(Collection<Long> appids, Status status);
 
     /** Horas de quien lo ha jugado al menos {@code minMinutes} minutos, para cuando nadie lo ha marcado como pasado. */
     @Query("""

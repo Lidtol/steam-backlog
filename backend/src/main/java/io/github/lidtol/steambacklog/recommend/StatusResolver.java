@@ -1,5 +1,7 @@
 package io.github.lidtol.steambacklog.recommend;
 
+import io.github.lidtol.steambacklog.model.Status;
+
 /**
  * Decide en qué estado está un juego. Es el único sitio que lo decide: lo usan los recomendadores, las estadísticas, la
  * foto diaria y lo que se le manda al frontend. Las reglas son las que tenía {@code statusOf} en backlog.ts, sin
@@ -23,11 +25,11 @@ public final class StatusResolver {
      * @param endless   el catálogo dice que parece un juego sin final
      * @param dismissed el usuario ha descartado esa sugerencia
      */
-    public static String resolve(String manual, long minutes, Integer unlocked, Integer total, boolean endless,
+    public static Status resolve(Status manual, long minutes, Integer unlocked, Integer total, boolean endless,
                                  boolean dismissed) {
-        if (manual != null && !manual.isEmpty()) return manual;
+        if (manual != null) return manual;
         boolean allAchievements = total != null && total > 0 && unlocked != null && unlocked.equals(total);
-        if (allAchievements && !(endless && !dismissed)) return "pasado";
-        return minutes == 0 ? "sin_tocar" : "pendiente";
+        if (allAchievements && !(endless && !dismissed)) return Status.PASADO;
+        return minutes == 0 ? Status.SIN_TOCAR : Status.PENDIENTE;
     }
 }

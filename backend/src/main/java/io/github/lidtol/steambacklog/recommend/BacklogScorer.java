@@ -1,9 +1,11 @@
 package io.github.lidtol.steambacklog.recommend;
 
+import io.github.lidtol.steambacklog.model.Status;
 import io.github.lidtol.steambacklog.steam.SteamSource.Reviews;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,10 +35,10 @@ public final class BacklogScorer {
      * Juego de la biblioteca. {@code tags} y {@code reviews} son null si no se conocen. {@code lastPlayed}: segundos
      * desde 1970 (0 si nunca o no se sabe). {@code duration}: horas que se tarda en pasarlo, null si no se sabe.
      */
-    public record Item(long appid, long minutes, String status, List<String> tags, Reviews reviews,
+    public record Item(long appid, long minutes, Status status, List<String> tags, Reviews reviews,
                        long lastPlayed, Double duration) {
 
-        public Item(long appid, long minutes, String status, List<String> tags, Reviews reviews) {
+        public Item(long appid, long minutes, Status status, List<String> tags, Reviews reviews) {
             this(appid, minutes, status, tags, reviews, 0, null);
         }
     }
@@ -49,7 +51,7 @@ public final class BacklogScorer {
      */
     public record Scored(long appid, double score, double affinity, List<String> reasons, Double duration) {}
 
-    public static final Set<String> CANDIDATE = Set.of("sin_tocar", "pendiente", "jugando");
+    public static final Set<Status> CANDIDATE = EnumSet.of(Status.SIN_TOCAR, Status.PENDIENTE, Status.JUGANDO);
 
     static final double W_AFFINITY = 0.5;
     static final double W_DUELS = 0.2;
@@ -95,7 +97,7 @@ public final class BacklogScorer {
             double score = W_AFFINITY * affinity
                     + W_DUELS * Math.tanh(Sparse.dot(duelWeights, v))
                     + W_QUALITY * (it.reviews() == null ? UNKNOWN_QUALITY : wilson(it.reviews()))
-                    + W_PLAYING * (it.status().equals("jugando") ? 1 : 0)
+                    + W_PLAYING * (it.status() == Status.JUGANDO ? 1 : 0)
                     + W_RECENT * decay(it.lastPlayed(), now, RECENT_HALF_LIFE_DAYS)
                     + (preferShort ? W_SHORT * shortness(it) : 0)
                     + explore * random.nextDouble();

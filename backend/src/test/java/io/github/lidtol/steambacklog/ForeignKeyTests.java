@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.model.Status;
 import io.github.lidtol.steambacklog.service.LibraryService;
 import io.github.lidtol.steambacklog.service.StateService;
 import org.junit.jupiter.api.Test;
@@ -71,5 +72,24 @@ class ForeignKeyTests {
         assertThat(count("game_status", MEOW)).isZero();
         assertThat(count("achievement_progress", MEOW)).isZero();
         assertThat(count("endless_dismissed", MEOW)).isZero();
+    }
+
+    /**
+     * En el código el estado es un enum, pero en la columna sigue el mismo texto de siempre: sin migración, y lo que ya
+     * estaba guardado se sigue leyendo.
+     */
+    @Test
+    void elEstadoSeGuardaConElTextoDeSiempre() {
+        library.download(MEOW, true);
+        try {
+            state.setStatus(MEOW, 620, "sin_final");
+            assertThat(jdbc.queryForObject("select status from game_status where steamid = ? and appid = 620",
+                    String.class, MEOW)).isEqualTo("sin_final");
+
+            jdbc.update("insert into game_status (steamid, appid, status) values (?, 413150, 'abandonado')", MEOW);
+            assertThat(state.manualStatuses(MEOW)).containsEntry(413150L, Status.ABANDONADO);
+        } finally {
+            jdbc.update("delete from game_status where steamid = ?", MEOW);
+        }
     }
 }

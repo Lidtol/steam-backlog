@@ -1,5 +1,7 @@
 package io.github.lidtol.steambacklog.recommend;
 
+import io.github.lidtol.steambacklog.model.Status;
+
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -13,7 +15,7 @@ import java.util.Map;
 public final class TasteProfile {
 
     /** Un juego tuyo: horas, estado (null si no se sabe) y última partida en segundos desde 1970 (0 si no se sabe). */
-    public record Game(long appid, long minutes, String status, long lastPlayed) {}
+    public record Game(long appid, long minutes, Status status, long lastPlayed) {}
 
     /** En cuántos días pierde la mitad de su peso en el perfil un juego que no abres. */
     static final double HALF_LIFE_DAYS = 180;
@@ -28,11 +30,10 @@ public final class TasteProfile {
     public static double weight(Game g, Instant now) {
         if (g.minutes() <= 0) return 0;
         double w = Math.log1p(g.minutes() / 60.0) * (0.5 + 0.5 * decay(g.lastPlayed(), now, HALF_LIFE_DAYS));
-        String status = g.status() == null ? "" : g.status();
-        return switch (status) {
-            case "pasado" -> 1.5 * w;
-            case "abandonado" -> -w;
-            default -> w;
+        return switch (g.status()) {
+            case PASADO -> 1.5 * w;
+            case ABANDONADO -> -w;
+            case null, default -> w;
         };
     }
 

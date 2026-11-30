@@ -58,24 +58,25 @@ public class LibrarySnapshot {
     }
 
     /** {@code counts}: estado → número de juegos (los estados que falten cuentan 0). */
-    public void update(Map<String, Integer> counts, long minutes) {
-        sinTocar = counts.getOrDefault("sin_tocar", 0);
-        pendiente = counts.getOrDefault("pendiente", 0);
-        jugando = counts.getOrDefault("jugando", 0);
-        pasado = counts.getOrDefault("pasado", 0);
-        abandonado = counts.getOrDefault("abandonado", 0);
-        sinFinal = counts.getOrDefault("sin_final", 0);
+    public void update(Map<Status, Integer> counts, long minutes) {
+        sinTocar = counts.getOrDefault(Status.SIN_TOCAR, 0);
+        pendiente = counts.getOrDefault(Status.PENDIENTE, 0);
+        jugando = counts.getOrDefault(Status.JUGANDO, 0);
+        pasado = counts.getOrDefault(Status.PASADO, 0);
+        abandonado = counts.getOrDefault(Status.ABANDONADO, 0);
+        sinFinal = counts.getOrDefault(Status.SIN_FINAL, 0);
         this.minutes = minutes;
     }
 
+    /** Estado (con su texto, para el JSON) → número de juegos. */
     public Map<String, Integer> counts() {
         return Map.of(
-                "sin_tocar", sinTocar,
-                "pendiente", pendiente,
-                "jugando", jugando,
-                "pasado", pasado,
-                "abandonado", abandonado,
-                "sin_final", sinFinal);
+                Status.SIN_TOCAR.value(), sinTocar,
+                Status.PENDIENTE.value(), pendiente,
+                Status.JUGANDO.value(), jugando,
+                Status.PASADO.value(), pasado,
+                Status.ABANDONADO.value(), abandonado,
+                Status.SIN_FINAL.value(), sinFinal);
     }
 
     public LocalDate getTakenOn() {

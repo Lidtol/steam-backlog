@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 import io.github.lidtol.steambacklog.dto.DurationDto;
 import io.github.lidtol.steambacklog.dto.StatsResponse.TagHours;
 import io.github.lidtol.steambacklog.model.OwnedGame;
+import io.github.lidtol.steambacklog.model.Status;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer.DuelResult;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer.Item;
@@ -96,7 +97,7 @@ class QueryCountTests {
     @Test
     void elResultadoEsElMismoQueJuegoAJuego() {
         List<OwnedGame> library = libraries.library(MEOW);
-        Map<Long, String> status = statuses.statuses(MEOW, library);
+        Map<Long, Status> status = statuses.statuses(MEOW, library);
         Map<Long, DurationDto> duration = durations.estimate(library.stream().map(OwnedGame::getAppid).toList());
         List<Item> items = library.stream()
                 .map(g -> new Item(g.getAppid(), g.getMinutes(), status.get(g.getAppid()),

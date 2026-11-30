@@ -2,6 +2,7 @@ package io.github.lidtol.steambacklog.service;
 
 import io.github.lidtol.steambacklog.dto.DurationDto;
 import io.github.lidtol.steambacklog.model.OwnedGame;
+import io.github.lidtol.steambacklog.model.Status;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer.DuelResult;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer.Item;
@@ -81,7 +82,7 @@ public class RecommendationService {
      */
     public List<Scored> backlog(String steamid, double explore, boolean preferShort) {
         List<OwnedGame> library = libraries.library(steamid);
-        Map<Long, String> status = statuses.statuses(steamid, library);
+        Map<Long, Status> status = statuses.statuses(steamid, library);
         List<Long> appids = library.stream().map(OwnedGame::getAppid).toList();
         Map<Long, DurationDto> duration = durations.estimate(appids);
         // Etiquetas y reseñas de toda la biblioteca de una vez: juego a juego eran dos consultas por juego
@@ -115,9 +116,9 @@ public class RecommendationService {
      */
     public HybridScorer.Result similar(String steamid) {
         List<OwnedGame> library = libraries.library(steamid);
-        Map<Long, String> status = statuses.statuses(steamid, library);
+        Map<Long, Status> status = statuses.statuses(steamid, library);
         Set<Long> abandoned = status.entrySet().stream()
-                .filter(e -> e.getValue().equals("abandonado"))
+                .filter(e -> e.getValue() == Status.ABANDONADO)
                 .map(Map.Entry::getKey)
                 .collect(Collectors.toSet());
         List<Played> mine = library.stream().map(g -> played(g, null)).toList();
@@ -128,7 +129,7 @@ public class RecommendationService {
         Map<String, List<OwnedGame>> neighbors = libraries.neighbors(steamid, liked, minCommonGames);
 
         // Estados que los vecinos que usan la app han elegido a mano: los abandonos no cuentan como positivos
-        Map<String, Map<Long, String>> marked = new HashMap<>();
+        Map<String, Map<Long, Status>> marked = new HashMap<>();
         if (!neighbors.isEmpty()) {
             gameStatuses.findBySteamidIn(neighbors.keySet()).forEach(st ->
                     marked.computeIfAbsent(st.getSteamid(), k -> new HashMap<>()).put(st.getAppid(), st.getStatus()));
@@ -136,7 +137,7 @@ public class RecommendationService {
         Map<String, List<Played>> others = new HashMap<>();
         Set<Long> candidates = new HashSet<>();
         neighbors.forEach((id, games) -> {
-            Map<Long, String> theirs = marked.getOrDefault(id, Map.of());
+            Map<Long, Status> theirs = marked.getOrDefault(id, Map.of());
             others.put(id, games.stream().map(g -> played(g, theirs.get(g.getAppid()))).toList());
             games.forEach(g -> candidates.add(g.getAppid()));
         });
@@ -179,7 +180,7 @@ public class RecommendationService {
         return result;
     }
 
-    private static Played played(OwnedGame g, String status) {
+    private static Played played(OwnedGame g, Status status) {
         return new Played(g.getAppid(), g.getName(), g.getMinutes(), status);
     }
 }

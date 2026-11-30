@@ -13,6 +13,7 @@ import io.github.lidtol.steambacklog.dto.GameStateDto;
 import io.github.lidtol.steambacklog.dto.LibraryStatusDto;
 import io.github.lidtol.steambacklog.dto.StateDto;
 import io.github.lidtol.steambacklog.dto.StatsResponse;
+import io.github.lidtol.steambacklog.model.Status;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer.Scored;
 import io.github.lidtol.steambacklog.service.EnrichmentService;
 import io.github.lidtol.steambacklog.service.RecommendationService;
@@ -96,10 +97,10 @@ class AchievementTests {
 
         LibraryStatusDto lib = api.status(MEOW);
         assertThat(lib.pending()).isZero();
-        assertThat(lib.games().get(HADES)).isEqualTo(new GameStateDto("pasado", 35, 35));
-        assertThat(lib.games().get(CELESTE).status()).isEqualTo("pendiente"); // 15 h: logros a medias
+        assertThat(lib.games().get(HADES)).isEqualTo(new GameStateDto(Status.PASADO, 35, 35));
+        assertThat(lib.games().get(CELESTE).status()).isEqualTo(Status.PENDIENTE); // 15 h: logros a medias
         assertThat(lib.games().get(CELESTE).unlocked()).isLessThan(lib.games().get(CELESTE).total());
-        assertThat(lib.games().get(620L)).isEqualTo(new GameStateDto("sin_tocar", null, null)); // sin jugar: no se pregunta
+        assertThat(lib.games().get(620L)).isEqualTo(new GameStateDto(Status.SIN_TOCAR, null, null)); // sin jugar: no se pregunta
     }
 
     /**
@@ -115,7 +116,7 @@ class AchievementTests {
 
         Map<Long, String> manual = state.state(MEOW).status();
         long frontend = api.status(MEOW).games().entrySet().stream()
-                .map(e -> manual.getOrDefault(e.getKey(), e.getValue().status()))
+                .map(e -> manual.getOrDefault(e.getKey(), e.getValue().status().value())) // como el frontend: en texto
                 .filter("pasado"::equals)
                 .count();
 
@@ -148,12 +149,12 @@ class AchievementTests {
         api.games(COOP, COOP);
         EnrichmentWait.untilDone(enrichment, COOP);
         jdbc.update("update achievement_progress set unlocked = total where steamid = ? and appid = ?", COOP, CS2);
-        assertThat(api.status(COOP).games().get(CS2).status()).isEqualTo("pendiente");
+        assertThat(api.status(COOP).games().get(CS2).status()).isEqualTo(Status.PENDIENTE);
 
         // ...hasta que el usuario dice que sí tiene final
         mvc.perform(put("/api/dismissed").param("appid", "730").with(authentication(as(COOP))).with(csrf()))
                 .andExpect(status().isNoContent());
-        assertThat(api.status(COOP).games().get(CS2).status()).isEqualTo("pasado");
+        assertThat(api.status(COOP).games().get(CS2).status()).isEqualTo(Status.PASADO);
         assertThat(state.state(COOP).dismissed()).containsExactly(CS2);
         mvc.perform(put("/api/dismissed").param("appid", "730").with(csrf())).andExpect(status().isUnauthorized());
     }
