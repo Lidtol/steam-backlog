@@ -67,6 +67,9 @@ class RecommendationTests {
     @Test
     void guardaEstadosYDuelos() {
         String user = "76561198000000099";
+        profiles.ensure(user);
+        // solo se guardan estados y duelos de juegos de su biblioteca (lo ajeno, en ValidationTests)
+        List.of(620L, 413150L).forEach(appid -> owned.save(new OwnedGame(user, appid, "Juego " + appid, 0, 0)));
         state.setStatus(user, "620", new StatusBody("pasado"));
         state.setStatus(user, "620", new StatusBody("abandonado")); // se actualiza, no se duplica
         state.setStatus(user, "413150", new StatusBody("jugando"));

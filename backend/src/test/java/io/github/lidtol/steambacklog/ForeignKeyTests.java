@@ -3,6 +3,7 @@ package io.github.lidtol.steambacklog;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.lidtol.steambacklog.exception.ApiException;
 import io.github.lidtol.steambacklog.service.LibraryService;
 import io.github.lidtol.steambacklog.service.StateService;
 import org.junit.jupiter.api.Test;
@@ -32,17 +33,21 @@ class ForeignKeyTests {
         return jdbc.queryForObject("select count(*) from " + table + " where steamid = ?", Integer.class, steamid);
     }
 
+    /**
+     * Antes, guardar un estado de un perfil sin biblioteca lo daba de alta. Ahora solo se guarda lo de juegos de su
+     * biblioteca: sin ella se responde 409 y no se crea nada, ni siquiera el perfil.
+     */
     @Test
-    void guardarAlgoDeUnPerfilSinCargarLoDaDeAlta() {
+    void sinBibliotecaNoSeGuardaNadaNiSeDaDeAlta() {
         String user = "76561198000000097";
-        state.setStatus(user, 620, "pasado");
-        state.saveDuel(user, 620, 413150, 620);
+        assertThatThrownBy(() -> state.setStatus(user, 620, "pasado"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(409));
+        assertThatThrownBy(() -> state.saveDuel(user, 620, 413150, 620))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(409));
 
-        assertThat(count("profile", user)).isEqualTo(1);
-        assertThat(count("game_status", user)).isEqualTo(1);
-        assertThat(count("duel", user)).isEqualTo(1);
-        // nunca se ha descargado su biblioteca
-        assertThat(jdbc.queryForObject("select library_at from profile where steamid = ?", Object.class, user)).isNull();
+        assertThat(count("profile", user)).isZero();
+        assertThat(count("game_status", user)).isZero();
+        assertThat(count("duel", user)).isZero();
     }
 
     @Test
