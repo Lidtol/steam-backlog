@@ -57,7 +57,7 @@ public class StateController {
     @Operation(summary = "Cambia el estado de un juego", description = "Un estado vacío lo borra: vuelve a deducirse por horas y logros. Solo juegos de tu "
             + "biblioteca guardada (404 si no es tuyo, 409 si aún no hay ninguna); borrar se puede siempre.")
     public StatusBody setStatus(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
-                                @RequestParam(defaultValue = "") @AppId String appid, @RequestBody StatusBody body) {
+                                @RequestParam(defaultValue = "") @AppId String appid, @Valid @RequestBody StatusBody body) {
         return new StatusBody(state.setStatus(steamid, Long.parseLong(appid), body.status()));
     }
 

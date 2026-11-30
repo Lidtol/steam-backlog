@@ -107,6 +107,7 @@ public class StateService {
         if (value.isEmpty()) {
             existing.ifPresent(statuses::delete);
         } else {
+            // ya lo valida @ValidStatus en el controlador; se repite por si el servicio se llama desde otro sitio
             if (!GameStatus.VALUES.contains(value)) throw new ApiException(400, "Estado no válido: " + value);
             requireOwned(steamid, appid);
             profiles.ensure(steamid);

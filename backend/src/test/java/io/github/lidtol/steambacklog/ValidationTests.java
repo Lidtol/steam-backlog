@@ -197,4 +197,14 @@ class ValidationTests {
         assertThat(jdbc.queryForObject("select count(*) from profile where steamid = ?", Integer.class, sinBiblioteca))
                 .isZero();
     }
+
+    /** El estado se comprueba con la anotación del cuerpo, antes de llegar al servicio. */
+    @Test
+    void unEstadoInventadoDaUn400() throws Exception {
+        mvc.perform(put("/api/status").param("appid", "620").with(authentication(as(MEOW))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"regular\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(
+                        "Estado no válido: tiene que ser sin_tocar, pendiente, jugando, pasado, abandonado o sin_final."));
+    }
 }
