@@ -49,9 +49,20 @@ public class GameCatalog {
     }
 
     public Optional<Reviews> reviews(long appid) {
-        return games.findById(appid)
-                .filter(g -> g.getReviewsPositive() != null && g.getReviewsNegative() != null)
-                .map(g -> new Reviews(g.getReviewsPositive(), g.getReviewsNegative()));
+        return games.findById(appid).flatMap(GameCatalog::reviews);
+    }
+
+    /** Reseñas de varios juegos en una consulta. Los que no las tienen no salen. */
+    public Map<Long, Reviews> reviewsOf(Collection<Long> appids) {
+        Map<Long, Reviews> out = new HashMap<>();
+        if (appids.isEmpty()) return out;
+        for (Game g : games.findAllById(appids)) reviews(g).ifPresent(r -> out.put(g.getAppid(), r));
+        return out;
+    }
+
+    private static Optional<Reviews> reviews(Game g) {
+        if (g.getReviewsPositive() == null || g.getReviewsNegative() == null) return Optional.empty();
+        return Optional.of(new Reviews(g.getReviewsPositive(), g.getReviewsNegative()));
     }
 
     /** Vacío si aún no se ha preguntado a la tienda por este juego. */
