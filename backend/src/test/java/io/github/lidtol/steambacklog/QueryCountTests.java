@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import io.github.lidtol.steambacklog.dto.DurationDto;
+import io.github.lidtol.steambacklog.dto.StatsResponse.TagHours;
 import io.github.lidtol.steambacklog.model.OwnedGame;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer.DuelResult;
@@ -14,10 +15,12 @@ import io.github.lidtol.steambacklog.service.DurationService;
 import io.github.lidtol.steambacklog.service.EnrichmentService;
 import io.github.lidtol.steambacklog.service.LibraryService;
 import io.github.lidtol.steambacklog.service.RecommendationService;
+import io.github.lidtol.steambacklog.service.StatsService;
 import io.github.lidtol.steambacklog.service.StatusService;
 import io.github.lidtol.steambacklog.steam.SteamSource;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -30,12 +33,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
- * El backlog carga del catálogo las etiquetas y las reseñas de todos los juegos de una vez. Antes eran dos consultas
- * por juego: con 500 juegos, unas 1000 en cada recomendación.
+ * Lo que recorre la biblioteca entera (el backlog, las estadísticas) carga del catálogo las etiquetas y las reseñas de
+ * todos los juegos de una vez. Antes eran una o dos consultas por juego: con 500 juegos, cientos en cada petición.
  */
 @SpringBootTest(properties = {"steam.api-key=", "spring.jpa.properties.hibernate.generate_statistics=true"})
 @ActiveProfiles("offline")
-class BacklogQueriesTests {
+class QueryCountTests {
 
     private static final String MEOW = "76561198000000001"; // 18 juegos
     private static final String NUEVO = "76561198000000005"; // 2 juegos
@@ -57,6 +60,9 @@ class BacklogQueriesTests {
 
     @Autowired
     SteamSource steam;
+
+    @Autowired
+    StatsService stats;
 
     @Autowired
     EnrichmentService enrichment;
@@ -114,5 +120,39 @@ class BacklogQueriesTests {
         for (int i = 0; i < actual.size(); i++) {
             assertThat(actual.get(i).affinity()).isCloseTo(expected.get(i).affinity(), within(1e-6));
         }
+    }
+
+    @Test
+    void lasEstadisticasTampocoCrecenConLaBiblioteca() {
+        long small = queries(() -> stats.stats(NUEVO));
+        long big = queries(() -> stats.stats(MEOW));
+        assertThat(big).isEqualTo(small);
+    }
+
+    /** Las horas por etiqueta, igual que pidiendo las etiquetas juego a juego. */
+    @Test
+    void lasHorasPorEtiquetaSonLasMismasQueJuegoAJuego() {
+        Map<String, Long> minutes = new HashMap<>();
+        Map<String, Integer> games = new HashMap<>();
+        for (OwnedGame g : libraries.library(MEOW)) {
+            if (g.getMinutes() <= 0) continue;
+            for (String tag : steam.knownTags(String.valueOf(g.getAppid())).orElse(List.of())) {
+                if (List.of("Singleplayer", "Multiplayer", "Indie", "Casual").contains(tag)) continue;
+                minutes.merge(tag, g.getMinutes(), Long::sum);
+                games.merge(tag, 1, Integer::sum);
+            }
+        }
+
+        List<TagHours> actual = stats.stats(MEOW).hoursByTag();
+
+        assertThat(actual).isNotEmpty();
+        for (TagHours t : actual) {
+            assertThat(t.hours()).as(t.tag()).isEqualTo(Math.round(minutes.get(t.tag()) / 6.0) / 10.0);
+            assertThat(t.games()).as(t.tag()).isEqualTo(games.get(t.tag()));
+        }
+        // son las que más horas suman: ninguna de las que se quedan fuera tiene más que la última
+        long last = minutes.get(actual.getLast().tag());
+        minutes.keySet().removeAll(actual.stream().map(TagHours::tag).toList());
+        assertThat(minutes.values()).allMatch(m -> m <= last);
     }
 }
