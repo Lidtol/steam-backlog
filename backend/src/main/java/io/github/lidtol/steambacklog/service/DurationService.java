@@ -2,6 +2,7 @@ package io.github.lidtol.steambacklog.service;
 
 import io.github.lidtol.steambacklog.dto.DurationDto;
 import io.github.lidtol.steambacklog.model.OwnedGame;
+import io.github.lidtol.steambacklog.model.Status;
 import io.github.lidtol.steambacklog.repository.AppMinutes;
 import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
 import java.util.ArrayList;
@@ -44,7 +45,7 @@ public class DurationService {
 
     /** Estimación para cada appid del que haya datos suficientes (los demás no aparecen). */
     public Map<Long, DurationDto> estimate(Collection<Long> appids) {
-        Map<Long, List<Long>> finished = group(appids, (chunk, x) -> owned.finishedMinutes(chunk));
+        Map<Long, List<Long>> finished = group(appids, (chunk, x) -> owned.finishedMinutes(chunk, Status.PASADO));
         Map<Long, List<Long>> played = group(appids, owned::playedMinutes);
         Map<Long, DurationDto> out = new HashMap<>();
         for (long appid : appids) {

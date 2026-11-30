@@ -6,6 +6,7 @@ import io.github.lidtol.steambacklog.model.AchievementProgress;
 import io.github.lidtol.steambacklog.model.EndlessDismissed;
 import io.github.lidtol.steambacklog.model.Game;
 import io.github.lidtol.steambacklog.model.OwnedGame;
+import io.github.lidtol.steambacklog.model.Status;
 import io.github.lidtol.steambacklog.recommend.StatusResolver;
 import io.github.lidtol.steambacklog.repository.AchievementProgressRepository;
 import io.github.lidtol.steambacklog.repository.EndlessDismissedRepository;
@@ -44,9 +45,9 @@ public class StatusService {
 
     /** appid → estado de cada juego de la biblioteca, con el elegido a mano. Lo usan recomendadores y estadísticas. */
     @Transactional(readOnly = true)
-    public Map<Long, String> statuses(String steamid, List<OwnedGame> library) {
-        Map<Long, String> manual = state.manualStatuses(steamid);
-        Map<Long, String> out = new HashMap<>();
+    public Map<Long, Status> statuses(String steamid, List<OwnedGame> library) {
+        Map<Long, Status> manual = state.manualStatuses(steamid);
+        Map<Long, Status> out = new HashMap<>();
         resolve(steamid, library, (g, a, endless, gone) -> out.put(g.getAppid(), StatusResolver.resolve(
                 manual.get(g.getAppid()), g.getMinutes(), unlocked(a), total(a), endless, gone)));
         return out;

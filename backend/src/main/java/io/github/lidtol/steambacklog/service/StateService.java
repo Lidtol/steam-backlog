@@ -6,6 +6,7 @@ import io.github.lidtol.steambacklog.model.AchievementProgress;
 import io.github.lidtol.steambacklog.model.Duel;
 import io.github.lidtol.steambacklog.model.EndlessDismissed;
 import io.github.lidtol.steambacklog.model.GameStatus;
+import io.github.lidtol.steambacklog.model.Status;
 import io.github.lidtol.steambacklog.repository.DuelRepository;
 import io.github.lidtol.steambacklog.repository.EndlessDismissedRepository;
 import io.github.lidtol.steambacklog.repository.GameStatusRepository;
@@ -44,7 +45,7 @@ public class StateService {
     @Transactional(readOnly = true)
     public StateDto state(String steamid) {
         Map<Long, String> status = new HashMap<>();
-        statuses.findBySteamid(steamid).forEach(s -> status.put(s.getAppid(), s.getStatus()));
+        statuses.findBySteamid(steamid).forEach(s -> status.put(s.getAppid(), s.getStatus().value()));
         Map<String, Long> duelMap = new HashMap<>();
         duels.findBySteamid(steamid).forEach(d -> duelMap.put(d.key(), d.getWinner()));
         List<Long> gone = dismissed.findBySteamid(steamid).stream().map(EndlessDismissed::getAppid).sorted().toList();
@@ -53,8 +54,8 @@ public class StateService {
 
     /** Estados elegidos a mano (appid → estado). */
     @Transactional(readOnly = true)
-    public Map<Long, String> manualStatuses(String steamid) {
-        Map<Long, String> out = new HashMap<>();
+    public Map<Long, Status> manualStatuses(String steamid) {
+        Map<Long, Status> out = new HashMap<>();
         statuses.findBySteamid(steamid).forEach(s -> out.put(s.getAppid(), s.getStatus()));
         return out;
     }
@@ -76,8 +77,8 @@ public class StateService {
         profiles.ensure(steamid);
         if (local.status() != null) {
             local.status().forEach((appid, status) -> {
-                if (mine.contains(appid) && !current.status().containsKey(appid) && GameStatus.VALUES.contains(status)) {
-                    statuses.save(new GameStatus(steamid, appid, status));
+                if (mine.contains(appid) && !current.status().containsKey(appid)) {
+                    Status.from(status).ifPresent(s -> statuses.save(new GameStatus(steamid, appid, s)));
                 }
             });
         }
@@ -108,10 +109,10 @@ public class StateService {
             existing.ifPresent(statuses::delete);
         } else {
             // ya lo valida @ValidStatus en el controlador; se repite por si el servicio se llama desde otro sitio
-            if (!GameStatus.VALUES.contains(value)) throw new ApiException(400, "Estado no válido: " + value);
+            Status chosen = Status.from(value).orElseThrow(() -> new ApiException(400, "Estado no válido: " + value));
             requireOwned(steamid, appid);
             profiles.ensure(steamid);
-            existing.ifPresentOrElse(s -> s.setStatus(value), () -> statuses.save(new GameStatus(steamid, appid, value)));
+            existing.ifPresentOrElse(s -> s.setStatus(chosen), () -> statuses.save(new GameStatus(steamid, appid, chosen)));
         }
         return value;
     }

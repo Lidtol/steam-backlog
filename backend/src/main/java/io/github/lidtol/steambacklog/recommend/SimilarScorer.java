@@ -1,5 +1,6 @@
 package io.github.lidtol.steambacklog.recommend;
 
+import io.github.lidtol.steambacklog.model.Status;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -34,7 +35,7 @@ import java.util.function.Predicate;
 public final class SimilarScorer {
 
     /** {@code status}: el que ha elegido a mano en la app (null si no lo ha marcado o no la usa). */
-    public record Played(long appid, String name, long minutes, String status) {
+    public record Played(long appid, String name, long minutes, Status status) {
 
         public Played(long appid, String name, long minutes) {
             this(appid, name, minutes, null);
@@ -193,8 +194,8 @@ public final class SimilarScorer {
 
     /** Lo que dice de sus gustos que un perfil haya jugado un juego, según las horas y el estado que le haya dado. */
     static double rating(Played p) {
-        if (p.minutes() <= 0 || "abandonado".equals(p.status())) return 0;
-        return rating(p.minutes()) * ("pasado".equals(p.status()) ? FINISHED_BONUS : 1);
+        if (p.minutes() <= 0 || p.status() == Status.ABANDONADO) return 0;
+        return rating(p.minutes()) * (p.status() == Status.PASADO ? FINISHED_BONUS : 1);
     }
 
     /** ln(perfiles / perfiles que lo tienen): 0 si lo tiene todo el mundo. */

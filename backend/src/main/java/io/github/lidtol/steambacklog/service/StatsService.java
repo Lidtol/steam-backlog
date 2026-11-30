@@ -8,6 +8,7 @@ import io.github.lidtol.steambacklog.dto.StatsResponse.YearCount;
 import io.github.lidtol.steambacklog.exception.ApiException;
 import io.github.lidtol.steambacklog.model.LibrarySnapshot;
 import io.github.lidtol.steambacklog.model.OwnedGame;
+import io.github.lidtol.steambacklog.model.Status;
 import io.github.lidtol.steambacklog.repository.LibrarySnapshotRepository;
 import io.github.lidtol.steambacklog.repository.LibraryTotals;
 import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
@@ -17,6 +18,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -73,7 +75,7 @@ public class StatsService {
     public void saveToday(String steamid) {
         List<OwnedGame> library = owned.findBySteamid(steamid);
         if (library.isEmpty()) throw new ApiException(409, "No hay ninguna biblioteca guardada. Vuelve a cargarla.");
-        Map<String, Integer> counts = new HashMap<>();
+        Map<Status, Integer> counts = new EnumMap<>(Status.class);
         statuses.statuses(steamid, library).values().forEach(s -> counts.merge(s, 1, Integer::sum));
         LibraryTotals totals = owned.totals(steamid);
         profiles.ensure(steamid);
