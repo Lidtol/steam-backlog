@@ -84,6 +84,11 @@ public class LibraryService {
         tx.executeWithoutResult(s -> {
             // primero el perfil: los juegos apuntan a él (clave foránea) y se insertan en cuanto se guardan
             profiles.ensure(steamid);
+            // Dos descargas del mismo perfil a la vez (dos pestañas, o un amigo que se refresca mientras alguien lo
+            // consulta) se turnan aquí: si no, las dos borrarían y luego insertarían los mismos juegos, y la segunda
+            // chocaría con uk_owned_game. Es un bloqueo de la base de datos, así que vale aunque haya varias
+            // instancias de la app; la llamada a Steam va antes, fuera de la transacción, y la espera es corta.
+            profiles.lock(steamid);
             profiles.markLibrary(steamid, Instant.now());
             games.ifPresent(list -> {
                 owned.deleteAllOf(steamid);
