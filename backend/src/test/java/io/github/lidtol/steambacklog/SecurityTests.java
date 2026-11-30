@@ -80,6 +80,7 @@ class SecurityTests {
 
     @Test
     void cadaUnoSoloTocaLoSuyo() throws Exception {
+        mvc.perform(get("/api/games").param("steamid", COOP)).andExpect(status().isOk()); // tiene Counter-Strike 2
         mvc.perform(put("/api/status").param("appid", "730").with(authentication(as(COOP))).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"sin_final\"}"))
                 .andExpect(status().isOk());

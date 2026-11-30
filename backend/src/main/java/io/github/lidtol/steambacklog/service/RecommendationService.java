@@ -18,7 +18,7 @@ import io.github.lidtol.steambacklog.repository.DuelRepository;
 import io.github.lidtol.steambacklog.repository.GameStatusRepository;
 import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
 import io.github.lidtol.steambacklog.steam.GameCatalog;
-import io.github.lidtol.steambacklog.steam.SteamSource;
+import io.github.lidtol.steambacklog.steam.SteamSource.Reviews;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -44,7 +44,6 @@ public class RecommendationService {
     private final LibraryService libraries;
     private final StatusService statuses;
     private final DurationService durations;
-    private final SteamSource steam;
     private final DuelRepository duels;
     private final GameStatusRepository gameStatuses;
     private final OwnedGameRepository owned;
@@ -54,7 +53,7 @@ public class RecommendationService {
     private final double hybridK;
     private final long minReviews;
 
-    RecommendationService(LibraryService libraries, StatusService statuses, DurationService durations, SteamSource steam,
+    RecommendationService(LibraryService libraries, StatusService statuses, DurationService durations,
                           DuelRepository duels, GameStatusRepository gameStatuses, OwnedGameRepository owned,
                           GameCatalog catalog, EnrichmentService enrichment,
                           @Value("${app.similar.min-common-games:" + SimilarScorer.MIN_COMMON_GAMES + "}") int minCommonGames,
@@ -63,7 +62,6 @@ public class RecommendationService {
         this.libraries = libraries;
         this.statuses = statuses;
         this.durations = durations;
-        this.steam = steam;
         this.duels = duels;
         this.gameStatuses = gameStatuses;
         this.owned = owned;
@@ -84,14 +82,18 @@ public class RecommendationService {
     public List<Scored> backlog(String steamid, double explore, boolean preferShort) {
         List<OwnedGame> library = libraries.library(steamid);
         Map<Long, String> status = statuses.statuses(steamid, library);
-        Map<Long, DurationDto> duration = durations.estimate(library.stream().map(OwnedGame::getAppid).toList());
+        List<Long> appids = library.stream().map(OwnedGame::getAppid).toList();
+        Map<Long, DurationDto> duration = durations.estimate(appids);
+        // Etiquetas y reseñas de toda la biblioteca de una vez: juego a juego eran dos consultas por juego
+        Map<Long, List<String>> tags = catalog.tagsOf(appids);
+        Map<Long, Reviews> reviews = catalog.reviewsOf(appids);
         List<Item> items = library.stream()
                 .map(g -> new Item(
                         g.getAppid(),
                         g.getMinutes(),
                         status.get(g.getAppid()),
-                        steam.knownTags(String.valueOf(g.getAppid())).orElse(null),
-                        steam.knownReviews(String.valueOf(g.getAppid())).orElse(null),
+                        tags.get(g.getAppid()),
+                        reviews.get(g.getAppid()),
                         g.getLastPlayed(),
                         duration.containsKey(g.getAppid()) ? duration.get(g.getAppid()).hours() : null))
                 .toList();

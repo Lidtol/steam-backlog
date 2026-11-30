@@ -89,9 +89,12 @@ class PrivacyTests {
 
     @Test
     void borrarMiCuentaNoDejaNingunaFilaConMiSteamid() throws Exception {
-        // algo en cada tabla: la biblioteca y los logros los pondría la descarga de Steam, el resto la app
-        state.setStatus(ME, 620, "jugando");
+        // algo en cada tabla: el perfil, la biblioteca y los logros los pondría la descarga de Steam, el resto la app
+        // (que solo guarda estados y duelos de juegos de la biblioteca: por eso va primero)
+        jdbc.update("insert into profile (steamid) values (?)", ME);
         jdbc.update("insert into owned_game (steamid, appid, name, minutes) values (?, 620, 'Portal 2', 90)", ME);
+        jdbc.update("insert into owned_game (steamid, appid, name, minutes) values (?, 413150, 'Stardew Valley', 0)", ME);
+        state.setStatus(ME, 620, "jugando");
         jdbc.update("""
                 insert into achievement_progress (steamid, appid, minutes, state, priority, updated_at)
                 values (?, 620, 90, 'pending', 0, current_timestamp)""", ME);

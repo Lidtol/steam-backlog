@@ -3,6 +3,7 @@ package io.github.lidtol.steambacklog.repository;
 import io.github.lidtol.steambacklog.model.OwnedGame;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -12,6 +13,10 @@ public interface OwnedGameRepository extends JpaRepository<OwnedGame, Long> {
     List<OwnedGame> findBySteamid(String steamid);
 
     List<OwnedGame> findBySteamidIn(Collection<String> steamids);
+
+    /** Solo los appid de su biblioteca guardada: para saber qué juegos son suyos no hace falta cargar las filas. */
+    @Query("select o.appid from OwnedGame o where o.steamid = :steamid")
+    Set<Long> appids(String steamid);
 
     /** Borrado en bloque (el derivado deleteBySteamid cargaría y borraría las filas una a una). */
     @Modifying

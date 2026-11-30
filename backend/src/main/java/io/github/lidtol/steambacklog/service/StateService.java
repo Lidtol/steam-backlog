@@ -6,7 +6,6 @@ import io.github.lidtol.steambacklog.model.AchievementProgress;
 import io.github.lidtol.steambacklog.model.Duel;
 import io.github.lidtol.steambacklog.model.EndlessDismissed;
 import io.github.lidtol.steambacklog.model.GameStatus;
-import io.github.lidtol.steambacklog.model.OwnedGame;
 import io.github.lidtol.steambacklog.repository.DuelRepository;
 import io.github.lidtol.steambacklog.repository.EndlessDismissedRepository;
 import io.github.lidtol.steambacklog.repository.GameStatusRepository;
@@ -16,7 +15,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,8 +71,7 @@ public class StateService {
      */
     @Transactional
     public StateDto merge(String steamid, StateDto local) {
-        Set<Long> mine = owned.findBySteamid(steamid).stream().map(OwnedGame::getAppid).collect(Collectors.toSet());
-        if (mine.isEmpty()) throw new ApiException(409, "Carga tu biblioteca antes de sincronizar.");
+        Set<Long> mine = library(steamid);
         StateDto current = state(steamid);
         profiles.ensure(steamid);
         if (local.status() != null) {
@@ -99,7 +96,10 @@ public class StateService {
         return state(steamid);
     }
 
-    /** Cambia el estado de un juego. Un estado vacío lo borra (vuelve a deducirse por horas y logros). */
+    /**
+     * Cambia el estado de un juego de su biblioteca. Un estado vacío lo borra (vuelve a deducirse por horas y logros);
+     * eso se deja hacer con cualquier juego, porque solo quita algo suyo y así puede limpiar uno que ya no tiene.
+     */
     @Transactional
     public String setStatus(String steamid, long appid, String status) {
         String value = status == null ? "" : status;
@@ -107,7 +107,9 @@ public class StateService {
         if (value.isEmpty()) {
             existing.ifPresent(statuses::delete);
         } else {
+            // ya lo valida @ValidStatus en el controlador; se repite por si el servicio se llama desde otro sitio
             if (!GameStatus.VALUES.contains(value)) throw new ApiException(400, "Estado no válido: " + value);
+            requireOwned(steamid, appid);
             profiles.ensure(steamid);
             existing.ifPresentOrElse(s -> s.setStatus(value), () -> statuses.save(new GameStatus(steamid, appid, value)));
         }
@@ -120,6 +122,7 @@ public class StateService {
      */
     @Transactional
     public void dismissEndless(String steamid, long appid) {
+        requireOwned(steamid, appid);
         profiles.ensure(steamid);
         if (!dismissed.existsById(new AchievementProgress.Key(steamid, appid))) {
             dismissed.save(new EndlessDismissed(steamid, appid));
@@ -130,6 +133,7 @@ public class StateService {
     public void saveDuel(String steamid, long a, long b, long winner) {
         Duel d = parseDuel(steamid, Math.min(a, b) + "|" + Math.max(a, b), winner);
         if (d == null) throw new ApiException(400, "Duelo no válido: el ganador debe ser uno de los dos juegos.");
+        requireOwned(steamid, a, b);
         profiles.ensure(steamid); // fuera del try: si fallara, no debe confundirse con un duelo repetido
         try {
             duels.findBySteamidAndAppAAndAppB(steamid, d.getAppA(), d.getAppB())
@@ -139,6 +143,28 @@ public class StateService {
                     }, () -> duels.save(d));
         } catch (DataIntegrityViolationException e) {
             // otra petición lo guardó a la vez: ya está
+        }
+    }
+
+    /**
+     * Appids de su biblioteca guardada. Si no hay ninguna no se puede saber qué juegos son suyos: 409, y el frontend
+     * conserva el cambio en el navegador hasta que la descargue.
+     */
+    private Set<Long> library(String steamid) {
+        Set<Long> mine = owned.appids(steamid);
+        if (mine.isEmpty()) throw new ApiException(409, "Carga tu biblioteca antes de guardar cambios.");
+        return mine;
+    }
+
+    /**
+     * La misma regla que al mezclar, pero aquí el cambio lo pide el usuario juego a juego: en vez de ignorarlo en
+     * silencio se le dice que no es suyo (404). Sin esto, con una sesión cualquiera se podían guardar estados, duelos y
+     * descartes de cualquier appid, sin límite: filas que no corresponden a nada de su biblioteca.
+     */
+    private void requireOwned(String steamid, long... appids) {
+        Set<Long> mine = library(steamid);
+        for (long appid : appids) {
+            if (!mine.contains(appid)) throw new ApiException(404, "Ese juego no está en tu biblioteca.");
         }
     }
 

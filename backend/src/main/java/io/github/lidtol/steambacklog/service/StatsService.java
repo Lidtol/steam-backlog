@@ -12,7 +12,7 @@ import io.github.lidtol.steambacklog.repository.LibrarySnapshotRepository;
 import io.github.lidtol.steambacklog.repository.LibraryTotals;
 import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
 import io.github.lidtol.steambacklog.repository.ProfileRepository;
-import io.github.lidtol.steambacklog.steam.SteamSource;
+import io.github.lidtol.steambacklog.steam.GameCatalog;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -40,22 +40,22 @@ public class StatsService {
     private final LibrarySnapshotRepository snapshots;
     private final OwnedGameRepository owned;
     private final ProfileRepository profiles;
-    private final SteamSource steam;
+    private final GameCatalog catalog;
     private final StatusService statuses;
     private final Clock clock;
 
     @Autowired
     StatsService(LibrarySnapshotRepository snapshots, OwnedGameRepository owned, ProfileRepository profiles,
-                 SteamSource steam, StatusService statuses) {
-        this(snapshots, owned, profiles, steam, statuses, Clock.systemDefaultZone());
+                 GameCatalog catalog, StatusService statuses) {
+        this(snapshots, owned, profiles, catalog, statuses, Clock.systemDefaultZone());
     }
 
     StatsService(LibrarySnapshotRepository snapshots, OwnedGameRepository owned, ProfileRepository profiles,
-                 SteamSource steam, StatusService statuses, Clock clock) {
+                 GameCatalog catalog, StatusService statuses, Clock clock) {
         this.snapshots = snapshots;
         this.owned = owned;
         this.profiles = profiles;
-        this.steam = steam;
+        this.catalog = catalog;
         this.statuses = statuses;
         this.clock = clock;
     }
@@ -64,8 +64,12 @@ public class StatsService {
      * Guarda la foto de hoy: juegos por estado y horas, todo calculado aquí con la biblioteca guardada. Antes los
      * números los mandaba el frontend, que era quien sabía de logros; ahora el estado lo decide el servidor y la foto
      * no depende de lo que diga el navegador.
+     * <p>
+     * Sin {@code @Transactional} a propósito, como {@link StateService#saveDuel}: si dos pestañas la guardan a la
+     * vez, el insert de la segunda choca con uk_library_snapshot. Dentro de una transacción del método, ese fallo la
+     * dejaría marcada como rollback-only y al terminar saltaría un UnexpectedRollbackException (un 500) aunque aquí
+     * se capture. Así cada consulta y el save van en su propia transacción y el choque se puede ignorar de verdad.
      */
-    @Transactional
     public void saveToday(String steamid) {
         List<OwnedGame> library = owned.findBySteamid(steamid);
         if (library.isEmpty()) throw new ApiException(409, "No hay ninguna biblioteca guardada. Vuelve a cargarla.");
@@ -99,11 +103,13 @@ public class StatsService {
 
     /** Horas por etiqueta (de los juegos de los que se conocen etiquetas), de más a menos. */
     List<TagHours> hoursByTag(List<OwnedGame> library) {
+        List<OwnedGame> played = library.stream().filter(g -> g.getMinutes() > 0).toList();
+        // Las etiquetas de todos de una vez: juego a juego era una consulta por cada juego jugado
+        Map<Long, List<String>> tagsOf = catalog.tagsOf(played.stream().map(OwnedGame::getAppid).toList());
         Map<String, Long> minutes = new HashMap<>();
         Map<String, Integer> games = new HashMap<>();
-        for (OwnedGame g : library) {
-            if (g.getMinutes() <= 0) continue;
-            for (String tag : steam.knownTags(String.valueOf(g.getAppid())).orElse(List.of())) {
+        for (OwnedGame g : played) {
+            for (String tag : tagsOf.getOrDefault(g.getAppid(), List.of())) {
                 if (GENERIC_TAGS.contains(tag)) continue;
                 minutes.merge(tag, g.getMinutes(), Long::sum);
                 games.merge(tag, 1, Integer::sum);

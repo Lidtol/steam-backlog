@@ -54,15 +54,17 @@ public class StateController {
     }
 
     @PutMapping("/status")
-    @Operation(summary = "Cambia el estado de un juego", description = "Un estado vacío lo borra: vuelve a deducirse por horas y logros.")
+    @Operation(summary = "Cambia el estado de un juego", description = "Un estado vacío lo borra: vuelve a deducirse por horas y logros. Solo juegos de tu "
+            + "biblioteca guardada (404 si no es tuyo, 409 si aún no hay ninguna); borrar se puede siempre.")
     public StatusBody setStatus(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
-                                @RequestParam(defaultValue = "") @AppId String appid, @RequestBody StatusBody body) {
+                                @RequestParam(defaultValue = "") @AppId String appid, @Valid @RequestBody StatusBody body) {
         return new StatusBody(state.setStatus(steamid, Long.parseLong(appid), body.status()));
     }
 
     @PutMapping("/dismissed")
     @Operation(summary = "Descarta la sugerencia de juego sin final",
-            description = "Dices que el juego sí tiene final: si tienes todos sus logros, cuenta como pasado.")
+            description = "Dices que el juego sí tiene final: si tienes todos sus logros, cuenta como pasado. "
+                    + "Solo juegos de tu biblioteca guardada (404 si no es tuyo, 409 si aún no hay ninguna).")
     public ResponseEntity<Void> dismissEndless(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
                                                @RequestParam(defaultValue = "") @AppId String appid) {
         state.dismissEndless(steamid, Long.parseLong(appid));
@@ -70,7 +72,8 @@ public class StateController {
     }
 
     @PostMapping("/duels")
-    @Operation(summary = "Guarda la respuesta a un duelo", description = "Si ya estaba respondido, se actualiza.")
+    @Operation(summary = "Guarda la respuesta a un duelo", description = "Si ya estaba respondido, se actualiza. Los dos juegos tienen que ser de tu "
+            + "biblioteca guardada (404 si alguno no lo es, 409 si aún no hay ninguna).")
     public StatusBody saveDuel(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
                                @Valid @RequestBody DuelBody body) {
         state.saveDuel(steamid, body.a(), body.b(), body.winner());

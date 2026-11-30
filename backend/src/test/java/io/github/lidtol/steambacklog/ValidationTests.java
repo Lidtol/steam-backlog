@@ -1,5 +1,6 @@
 package io.github.lidtol.steambacklog;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -36,6 +37,8 @@ class ValidationTests {
     private static final String NUEVO = "76561198000000005";
     private static final String STEAMID_MAL = "steamid no válido: deben ser 17 dígitos.";
     private static final String APPID_MAL = "appid no válido: debe ser numérico.";
+    private static final String SIN_BIBLIOTECA = "Carga tu biblioteca antes de guardar cambios.";
+    private static final String NO_ES_TUYO = "Ese juego no está en tu biblioteca.";
 
     @Autowired
     MockMvc mvc;
@@ -127,7 +130,7 @@ class ValidationTests {
         mvc.perform(post("/api/state").with(authentication(as(sinBiblioteca))).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":{\"620\":\"pasado\"}}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error").value("Carga tu biblioteca antes de sincronizar."));
+                .andExpect(jsonPath("$.error").value(SIN_BIBLIOTECA));
     }
 
     /** Solo se guardan los juegos de tu biblioteca: el resto se ignora, como los estados que no existen. */
@@ -149,5 +152,59 @@ class ValidationTests {
                 .andExpect(jsonPath("$.duels['620|413150']").value(620))
                 .andExpect(jsonPath("$.duels['620|730']").doesNotExist())
                 .andExpect(jsonPath("$.dismissed").value(org.hamcrest.Matchers.contains(413150)));
+    }
+
+    /**
+     * Cambiar un estado, responder un duelo o descartar la sugerencia de juego sin final: solo con juegos de tu
+     * biblioteca guardada, la misma regla que al mezclar. Quitar un estado sí se puede siempre (es volver al deducido).
+     */
+    @Test
+    void conUnJuegoQueNoEsTuyoDaUn404() throws Exception {
+        mvc.perform(get("/api/games").param("steamid", NUEVO)).andExpect(status().isOk()); // tiene 620 y 413150, no 730
+
+        mvc.perform(put("/api/status").param("appid", "730").with(authentication(as(NUEVO))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"pasado\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value(NO_ES_TUYO));
+        mvc.perform(post("/api/duels").with(authentication(as(NUEVO))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"a\":620,\"b\":730,\"winner\":730}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value(NO_ES_TUYO));
+        mvc.perform(put("/api/dismissed").param("appid", "730").with(authentication(as(NUEVO))).with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value(NO_ES_TUYO));
+
+        mvc.perform(put("/api/status").param("appid", "730").with(authentication(as(NUEVO))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/status").param("appid", "620").with(authentication(as(NUEVO))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"pasado\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void sinBibliotecaGuardadaNoSeGuardaNada() throws Exception {
+        String sinBiblioteca = "76561198000000093";
+        mvc.perform(put("/api/status").param("appid", "620").with(authentication(as(sinBiblioteca))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"pasado\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value(SIN_BIBLIOTECA));
+        mvc.perform(post("/api/duels").with(authentication(as(sinBiblioteca))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"a\":620,\"b\":413150,\"winner\":620}"))
+                .andExpect(status().isConflict());
+        mvc.perform(put("/api/dismissed").param("appid", "620").with(authentication(as(sinBiblioteca))).with(csrf()))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from profile where steamid = ?", Integer.class, sinBiblioteca))
+                .isZero();
+    }
+
+    /** El estado se comprueba con la anotación del cuerpo, antes de llegar al servicio. */
+    @Test
+    void unEstadoInventadoDaUn400() throws Exception {
+        mvc.perform(put("/api/status").param("appid", "620").with(authentication(as(MEOW))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"regular\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(
+                        "Estado no válido: tiene que ser sin_tocar, pendiente, jugando, pasado, abandonado o sin_final."));
     }
 }
