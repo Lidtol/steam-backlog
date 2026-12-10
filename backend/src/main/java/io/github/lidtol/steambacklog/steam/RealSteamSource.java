@@ -200,16 +200,6 @@ public class RealSteamSource implements SteamSource {
         }
     }
 
-    @Override
-    public Optional<List<String>> knownTags(String appid) {
-        return catalog.tags(Long.parseLong(appid));
-    }
-
-    @Override
-    public Optional<Reviews> knownReviews(String appid) {
-        return catalog.reviews(Long.parseLong(appid));
-    }
-
     private static Set<Integer> ids(JsonNode list) {
         Set<Integer> out = new HashSet<>();
         for (JsonNode n : list) out.add(n.path("id").asInt());

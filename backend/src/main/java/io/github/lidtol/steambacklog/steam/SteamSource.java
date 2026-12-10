@@ -51,15 +51,6 @@ public interface SteamSource {
     List<String> friends(String steamid);
 
     /**
-     * Etiquetas que ya se conocen, sin pedir nada a la tienda: los recomendadores las usan para no gastar
-     * el límite de peticiones. Vacío si nunca se han consultado.
-     */
-    Optional<List<String>> knownTags(String appid);
-
-    /** Reseñas positivas y negativas que ya se conocen (sin pedir nada a la tienda). */
-    Optional<Reviews> knownReviews(String appid);
-
-    /**
      * Pide a la tienda la ficha, las etiquetas y las reseñas del juego, aunque ya se conocieran, y las guarda en el
      * catálogo. Lo usa el enriquecimiento en segundo plano. Lanza {@code SteamRateLimitedException} (con
      * retryAfter) si Steam limita las peticiones.

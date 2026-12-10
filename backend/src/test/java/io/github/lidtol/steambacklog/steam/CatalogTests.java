@@ -87,7 +87,7 @@ class CatalogTests {
         // "Reinicio": otra instancia sin nada en memoria y con una tienda que no debería usarse.
         FakeStore unused = new FakeStore("");
         RealSteamSource afterRestart = real(unused);
-        assertThat(afterRestart.knownTags("990001")).contains(List.of("Roguelike", "Cozy", "Pixel Graphics"));
+        assertThat(catalog.tags(990001)).contains(List.of("Roguelike", "Cozy", "Pixel Graphics"));
         assertThat(afterRestart.tags("990001")).containsExactly("Roguelike", "Cozy", "Pixel Graphics");
         assertThat(unused.calls).hasValue(0);
         assertThat(store.calls).hasValue(1);
@@ -99,7 +99,7 @@ class CatalogTests {
         RealSteamSource steam = real(store);
 
         assertThat(steam.tags("990002")).isEmpty();
-        assertThat(steam.knownTags("990002")).isEmpty();
+        assertThat(catalog.tags(990002)).isEmpty();
         steam.tags("990002");
         assertThat(store.calls).hasValue(2);
     }
@@ -152,8 +152,8 @@ class CatalogTests {
 
         assertThat(store.calls).hasValue(6);
         assertThat(store.urls.get(2)).contains("appreviews/990007?json=1&num_per_page=0").contains("language=all");
-        assertThat(steam.knownTags("990007")).contains(List.of("Roguelike", "Cozy", "Pixel Graphics"));
-        assertThat(steam.knownReviews("990007")).contains(new Reviews(1900, 100));
+        assertThat(catalog.tags(990007)).contains(List.of("Roguelike", "Cozy", "Pixel Graphics"));
+        assertThat(catalog.reviews(990007)).contains(new Reviews(1900, 100));
         assertThat(steam.storeInfo("990007")).isEqualTo(new StoreInfo(true, false, ""));
     }
 
@@ -179,11 +179,11 @@ class CatalogTests {
         // ya está en la base de datos: el catálogo falso se vuelca entero al arrancar (para el recomendador por
         // contenido), con las etiquetas por votos y las reseñas tal como están en catalog.json
         FakeSteamSource fake = new FakeSteamSource(json, catalog);
-        assertThat(fake.knownTags("1332010").orElseThrow()).startsWith("Cats", "Adventure", "Atmospheric");
-        assertThat(fake.knownReviews("1332010")).contains(new Reviews(85000, 3500));
+        assertThat(catalog.tags(1332010).orElseThrow()).startsWith("Cats", "Adventure", "Atmospheric");
+        assertThat(catalog.reviews(1332010)).contains(new Reviews(85000, 3500));
         fake.enrich("1"); // no está en catalog.json: la "tienda" no lo conoce
         assertThat(fake.storeInfo("1").known()).isFalse();
-        assertThat(fake.knownTags("1")).isEmpty();
+        assertThat(catalog.tags(1)).isEmpty();
     }
 
     /** Del catálogo solo se recomiendan juegos (type=game) con bastantes reseñas, que no tengas y que compartan etiquetas. */

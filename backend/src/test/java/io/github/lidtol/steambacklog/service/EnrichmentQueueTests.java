@@ -10,6 +10,7 @@ import io.github.lidtol.steambacklog.model.AchievementProgress;
 import io.github.lidtol.steambacklog.model.Game;
 import io.github.lidtol.steambacklog.model.OwnedGame;
 import io.github.lidtol.steambacklog.model.Profile;
+import io.github.lidtol.steambacklog.model.SteamAppKey;
 import io.github.lidtol.steambacklog.repository.AchievementProgressRepository;
 import io.github.lidtol.steambacklog.repository.GameRepository;
 import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
@@ -95,8 +96,6 @@ class EnrichmentQueueTests {
         @Override public StoreInfo storeInfo(String appid) { return new StoreInfo(false, null, null); }
         @Override public List<String> tags(String appid) { return List.of(); }
         @Override public List<String> friends(String steamid) { return List.of(); }
-        @Override public Optional<List<String>> knownTags(String appid) { return Optional.empty(); }
-        @Override public Optional<Reviews> knownReviews(String appid) { return Optional.empty(); }
     }
 
     private Store store;
@@ -137,7 +136,7 @@ class EnrichmentQueueTests {
     }
 
     private AchievementProgress achievementsOf(String steamid, long appid) {
-        return progress.findById(new AchievementProgress.Key(steamid, appid)).orElseThrow();
+        return progress.findById(new SteamAppKey(steamid, appid)).orElseThrow();
     }
 
     private Game game(long appid) {
@@ -291,7 +290,7 @@ class EnrichmentQueueTests {
         assertThat(store.achievementsAsked).containsExactly(USER + "/1");
         assertThat(achievementsOf(USER, 1).getUnlocked()).isEqualTo(10);
         assertThat(achievementsOf(USER, 3).getTotal()).isZero(); // resuelto sin preguntar
-        assertThat(progress.findById(new AchievementProgress.Key(USER, 2))).isEmpty();
+        assertThat(progress.findById(new SteamAppKey(USER, 2))).isEmpty();
         assertThat(enrichment.progress(USER).achievements()).isZero();
     }
 

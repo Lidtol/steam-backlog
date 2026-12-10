@@ -186,16 +186,6 @@ public class FakeSteamSource implements SteamSource {
     }
 
     @Override
-    public Optional<List<String>> knownTags(String appid) {
-        return catalog.tags(Long.parseLong(appid));
-    }
-
-    @Override
-    public Optional<Reviews> knownReviews(String appid) {
-        return catalog.reviews(Long.parseLong(appid));
-    }
-
-    @Override
     public List<String> tags(String appid) {
         return catalog.tags(Long.parseLong(appid)).orElseGet(() -> {
             enrich(appid);

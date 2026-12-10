@@ -19,6 +19,15 @@ public interface OwnedGameRepository extends JpaRepository<OwnedGame, Long> {
     @Query("select o.appid from OwnedGame o where o.steamid = :steamid")
     Set<Long> appids(String steamid);
 
+    /** Si tiene guardado ese juego. Para comprobar uno no hace falta traer los appid de toda la biblioteca. */
+    boolean existsBySteamidAndAppid(String steamid, long appid);
+
+    /** Cuántos de estos juegos tiene guardados (como mucho uno por appid: uk_owned_game). */
+    long countBySteamidAndAppidIn(String steamid, Collection<Long> appids);
+
+    /** Si tiene alguna biblioteca guardada. */
+    boolean existsBySteamid(String steamid);
+
     /** Borrado en bloque (el derivado deleteBySteamid cargaría y borraría las filas una a una). */
     @Modifying
     @Query("delete from OwnedGame o where o.steamid = :steamid")
