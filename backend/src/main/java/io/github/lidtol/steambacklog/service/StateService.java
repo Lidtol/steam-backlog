@@ -4,16 +4,17 @@ import io.github.lidtol.steambacklog.dto.StateDto;
 import io.github.lidtol.steambacklog.exception.ConflictException;
 import io.github.lidtol.steambacklog.exception.InvalidDataException;
 import io.github.lidtol.steambacklog.exception.NotFoundException;
-import io.github.lidtol.steambacklog.model.AchievementProgress;
 import io.github.lidtol.steambacklog.model.Duel;
 import io.github.lidtol.steambacklog.model.EndlessDismissed;
 import io.github.lidtol.steambacklog.model.GameStatus;
 import io.github.lidtol.steambacklog.model.Status;
+import io.github.lidtol.steambacklog.model.SteamAppKey;
 import io.github.lidtol.steambacklog.repository.DuelRepository;
 import io.github.lidtol.steambacklog.repository.EndlessDismissedRepository;
 import io.github.lidtol.steambacklog.repository.GameStatusRepository;
 import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
 import io.github.lidtol.steambacklog.repository.ProfileRepository;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class StateService {
+
+    private static final String NO_LIBRARY = "Carga tu biblioteca antes de guardar cambios.";
 
     private final GameStatusRepository statuses;
     private final DuelRepository duels;
@@ -127,7 +130,7 @@ public class StateService {
     public void dismissEndless(String steamid, long appid) {
         requireOwned(steamid, appid);
         profiles.ensure(steamid);
-        if (!dismissed.existsById(new AchievementProgress.Key(steamid, appid))) {
+        if (!dismissed.existsById(new SteamAppKey(steamid, appid))) {
             dismissed.save(new EndlessDismissed(steamid, appid));
         }
     }
@@ -162,7 +165,7 @@ public class StateService {
      */
     private Set<Long> library(String steamid) {
         Set<Long> mine = owned.appids(steamid);
-        if (mine.isEmpty()) throw new ConflictException("Carga tu biblioteca antes de guardar cambios.");
+        if (mine.isEmpty()) throw new ConflictException(NO_LIBRARY);
         return mine;
     }
 
@@ -170,12 +173,18 @@ public class StateService {
      * La misma regla que al mezclar, pero aquí el cambio lo pide el usuario juego a juego: en vez de ignorarlo en
      * silencio se le dice que no es suyo (404). Sin esto, con una sesión cualquiera se podían guardar estados, duelos y
      * descartes de cualquier appid, sin límite: filas que no corresponden a nada de su biblioteca.
+     * <p>
+     * Se pregunta solo por esos juegos (en «Repasar mis juegos» esto pasa en cada clic): en el caso normal es una
+     * consulta que devuelve una fila, tenga la biblioteca 10 juegos o 1000. Solo si no están todos se mira si hay
+     * biblioteca, para responder 409 (no hay ninguna guardada) o 404 (ese juego no es suyo) como al mezclar.
      */
     private void requireOwned(String steamid, long... appids) {
-        Set<Long> mine = library(steamid);
-        for (long appid : appids) {
-            if (!mine.contains(appid)) throw new NotFoundException("Ese juego no está en tu biblioteca.");
-        }
+        boolean all = appids.length == 1
+                ? owned.existsBySteamidAndAppid(steamid, appids[0])
+                : owned.countBySteamidAndAppidIn(steamid, Arrays.stream(appids).boxed().toList()) == appids.length;
+        if (all) return;
+        if (!owned.existsBySteamid(steamid)) throw new ConflictException(NO_LIBRARY);
+        throw new NotFoundException("Ese juego no está en tu biblioteca.");
     }
 
     /** "a|b" con a &lt; b y ganador a o b; null si no es válido. */

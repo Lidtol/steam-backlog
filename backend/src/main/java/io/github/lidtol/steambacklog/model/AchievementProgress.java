@@ -8,16 +8,14 @@ import jakarta.persistence.Id;
 import jakarta.persistence.IdClass;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
-import java.io.Serializable;
 import java.time.Instant;
-import java.util.Objects;
 
 /**
  * Logros de un usuario en un juego (migración V8). La fila hace también de cola: mientras está {@link #PENDING}, el
  * enriquecimiento en segundo plano tiene que preguntar a Steam.
  */
 @Entity
-@IdClass(AchievementProgress.Key.class)
+@IdClass(SteamAppKey.class)
 public class AchievementProgress {
 
     public static final String PENDING = "pending";
@@ -29,29 +27,6 @@ public class AchievementProgress {
     public static final int PRIORITY_OWN = 0;
     /** 1: la biblioteca de otro perfil que estás mirando (un amigo). */
     public static final int PRIORITY_OTHER = 1;
-
-    /** Clave primaria compuesta (steamid, appid). */
-    public static class Key implements Serializable {
-        private String steamid;
-        private long appid;
-
-        protected Key() {}
-
-        public Key(String steamid, long appid) {
-            this.steamid = steamid;
-            this.appid = appid;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            return o instanceof Key k && k.appid == appid && Objects.equals(k.steamid, steamid);
-        }
-
-        @Override
-        public int hashCode() {
-            return Objects.hash(steamid, appid);
-        }
-    }
 
     @Id
     @Column(length = 17)

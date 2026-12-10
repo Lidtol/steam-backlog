@@ -5,6 +5,7 @@ import io.github.lidtol.steambacklog.exception.PrivateProfileException;
 import io.github.lidtol.steambacklog.model.AchievementProgress;
 import io.github.lidtol.steambacklog.model.Game;
 import io.github.lidtol.steambacklog.model.OwnedGame;
+import io.github.lidtol.steambacklog.model.SteamAppKey;
 import io.github.lidtol.steambacklog.repository.AchievementProgressRepository;
 import io.github.lidtol.steambacklog.repository.GameRepository;
 import io.github.lidtol.steambacklog.steam.SteamSource.Achievements;
@@ -111,7 +112,7 @@ public class AchievementService {
      * manda y se consultará otra vez.
      */
     private void save(AchievementProgress checked, Consumer<AchievementProgress> change) {
-        tx.executeWithoutResult(s -> progress.findById(new AchievementProgress.Key(checked.getSteamid(), checked.getAppid()))
+        tx.executeWithoutResult(s -> progress.findById(new SteamAppKey(checked.getSteamid(), checked.getAppid()))
                 .filter(row -> row.getMinutes() == checked.getMinutes())
                 .ifPresent(row -> {
                     change.accept(row);

@@ -16,11 +16,13 @@ import io.github.lidtol.steambacklog.service.DurationService;
 import io.github.lidtol.steambacklog.service.EnrichmentService;
 import io.github.lidtol.steambacklog.service.LibraryService;
 import io.github.lidtol.steambacklog.service.RecommendationService;
+import io.github.lidtol.steambacklog.service.StateService;
 import io.github.lidtol.steambacklog.service.StatsService;
 import io.github.lidtol.steambacklog.service.StatusService;
-import io.github.lidtol.steambacklog.steam.SteamSource;
+import io.github.lidtol.steambacklog.steam.GameCatalog;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -60,13 +62,16 @@ class QueryCountTests {
     DuelRepository duels;
 
     @Autowired
-    SteamSource steam;
+    GameCatalog catalog;
 
     @Autowired
     StatsService stats;
 
     @Autowired
     EnrichmentService enrichment;
+
+    @Autowired
+    StateService state;
 
     @Autowired
     EntityManagerFactory emf;
@@ -86,6 +91,36 @@ class QueryCountTests {
         return stats.getPrepareStatementCount();
     }
 
+    /** Filas que devuelven las consultas: lo que crece al cargar de más, aunque siga siendo una sola consulta. */
+    private long rows(Runnable action) {
+        Statistics stats = emf.unwrap(SessionFactory.class).getStatistics();
+        stats.clear();
+        action.run();
+        return Arrays.stream(stats.getQueries()).mapToLong(q -> stats.getQueryStatistics(q).getExecutionRowCount()).sum();
+    }
+
+    /**
+     * Para cambiar el estado de un juego basta con saber si ese juego es suyo: no hace falta traer todos los appid de
+     * su biblioteca, que en «Repasar mis juegos» se hacía en cada clic.
+     */
+    @Test
+    void cambiarUnEstadoNoCargaLaBibliotecaEntera() {
+        long small = rowsToSetStatus(NUEVO);
+        long big = rowsToSetStatus(MEOW);
+        assertThat(big).isEqualTo(small);
+    }
+
+    /** Lo que cuesta poner un juego suyo como pendiente; después lo deja como estaba. */
+    private long rowsToSetStatus(String steamid) {
+        long appid = libraries.library(steamid).getFirst().getAppid();
+        Status before = state.manualStatuses(steamid).get(appid);
+        try {
+            return rows(() -> state.setStatus(steamid, appid, Status.PENDIENTE.value()));
+        } finally {
+            state.setStatus(steamid, appid, before == null ? "" : before.value());
+        }
+    }
+
     @Test
     void lasConsultasNoCrecenConLaBiblioteca() {
         long small = queries(() -> recommendations.backlog(NUEVO, 0, false));
@@ -93,7 +128,7 @@ class QueryCountTests {
         assertThat(big).isEqualTo(small);
     }
 
-    /** Lo mismo que salía pidiendo las etiquetas y las reseñas juego a juego, como se hacía antes. */
+    /** Lo mismo que sale pidiendo al catálogo las etiquetas y las reseñas juego a juego, como se hacía antes. */
     @Test
     void elResultadoEsElMismoQueJuegoAJuego() {
         List<OwnedGame> library = libraries.library(MEOW);
@@ -101,8 +136,8 @@ class QueryCountTests {
         Map<Long, DurationDto> duration = durations.estimate(library.stream().map(OwnedGame::getAppid).toList());
         List<Item> items = library.stream()
                 .map(g -> new Item(g.getAppid(), g.getMinutes(), status.get(g.getAppid()),
-                        steam.knownTags(String.valueOf(g.getAppid())).orElse(null),
-                        steam.knownReviews(String.valueOf(g.getAppid())).orElse(null),
+                        catalog.tags(g.getAppid()).orElse(null),
+                        catalog.reviews(g.getAppid()).orElse(null),
                         g.getLastPlayed(),
                         duration.containsKey(g.getAppid()) ? duration.get(g.getAppid()).hours() : null))
                 .toList();
@@ -137,7 +172,7 @@ class QueryCountTests {
         Map<String, Integer> games = new HashMap<>();
         for (OwnedGame g : libraries.library(MEOW)) {
             if (g.getMinutes() <= 0) continue;
-            for (String tag : steam.knownTags(String.valueOf(g.getAppid())).orElse(List.of())) {
+            for (String tag : catalog.tags(g.getAppid()).orElse(List.of())) {
                 if (List.of("Singleplayer", "Multiplayer", "Indie", "Casual").contains(tag)) continue;
                 minutes.merge(tag, g.getMinutes(), Long::sum);
                 games.merge(tag, 1, Integer::sum);
