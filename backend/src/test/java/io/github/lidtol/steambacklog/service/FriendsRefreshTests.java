@@ -2,7 +2,7 @@ package io.github.lidtol.steambacklog.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.exception.SteamUnavailableException;
 import io.github.lidtol.steambacklog.model.OwnedGame;
 import io.github.lidtol.steambacklog.model.Profile;
 import io.github.lidtol.steambacklog.repository.AchievementProgressRepository;
@@ -82,7 +82,7 @@ class FriendsRefreshTests {
             maxRunning.accumulateAndGet(running.incrementAndGet(), Math::max);
             try {
                 if (delayMs > 0) Thread.sleep(delayMs);
-                if (steamid.equals(BROKEN)) throw new ApiException(502, "Steam respondió 500");
+                if (steamid.equals(BROKEN)) throw new SteamUnavailableException("Steam respondió 500");
                 return Optional.of(List.of(new Game(620, "Portal 2", 600, 0)));
             } catch (InterruptedException e) {
                 throw new IllegalStateException(e);

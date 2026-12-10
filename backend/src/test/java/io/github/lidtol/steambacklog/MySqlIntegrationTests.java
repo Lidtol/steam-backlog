@@ -108,11 +108,11 @@ class MySqlIntegrationTests {
                 .andExpect(jsonPath("$['504230'].hours").value(26.0))
                 .andExpect(jsonPath("$['504230'].source").value("pasados"));
 
-        // dos veces el mismo duelo: la restricción única (V2) y el servicio lo dejan en una fila
+        // dos veces el mismo duelo: la restricción única (V2) y el servicio lo dejan en una fila (201 y luego 200)
         for (int i = 0; i < 2; i++) {
             mvc.perform(post("/api/duels").with(authentication(as(MEOW))).with(csrf())
                             .contentType(MediaType.APPLICATION_JSON).content("{\"a\":620,\"b\":413150,\"winner\":620}"))
-                    .andExpect(status().isOk());
+                    .andExpect(status().is(i == 0 ? 201 : 200));
         }
         assertThat(jdbc.queryForObject("select count(*) from duel where steamid = ?", Integer.class, MEOW)).isEqualTo(1);
 

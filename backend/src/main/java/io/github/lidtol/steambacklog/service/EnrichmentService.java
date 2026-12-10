@@ -1,7 +1,8 @@
 package io.github.lidtol.steambacklog.service;
 
 import io.github.lidtol.steambacklog.dto.EnrichmentDto;
-import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.exception.AppException;
+import io.github.lidtol.steambacklog.exception.SteamRateLimitedException;
 import io.github.lidtol.steambacklog.model.Game;
 import io.github.lidtol.steambacklog.model.OwnedGame;
 import io.github.lidtol.steambacklog.repository.GameRepository;
@@ -211,16 +212,14 @@ public class EnrichmentService {
         try {
             steam.enrich(String.valueOf(appid));
             update(appid, g -> g.enriched(Instant.now()));
-        } catch (ApiException e) {
-            if (e.status() == 429) {
-                // Steam ha limitado las peticiones: se para todo lo que diga y el juego espera sin contar un fallo
-                int secs = e.retryAfter() == null ? 300 : e.retryAfter();
-                pausedUntil = Instant.now().plusSeconds(secs);
-                update(appid, g -> g.enrichPostponed(pausedUntil));
-                log.info("Enriquecimiento en pausa {} s: Steam ha limitado las peticiones", secs);
-            } else {
-                failed(appid, e.getMessage());
-            }
+        } catch (SteamRateLimitedException e) {
+            // Steam ha limitado las peticiones: se para todo lo que diga y el juego espera sin contar un fallo
+            int secs = e.retryAfter();
+            pausedUntil = Instant.now().plusSeconds(secs);
+            update(appid, g -> g.enrichPostponed(pausedUntil));
+            log.info("Enriquecimiento en pausa {} s: Steam ha limitado las peticiones", secs);
+        } catch (AppException e) {
+            failed(appid, e.getMessage());
         } catch (RuntimeException e) {
             failed(appid, e.toString());
         }

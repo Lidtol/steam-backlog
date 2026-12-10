@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.HttpServer;
-import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.exception.SteamUnavailableException;
 import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.Map;
@@ -60,7 +60,7 @@ class StoreClientTimeoutTests {
 
         long start = System.nanoTime();
         assertThatThrownBy(() -> store.get(url, Map.of()))
-                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(502));
+                .isInstanceOf(SteamUnavailableException.class);
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
     }
 
@@ -78,7 +78,7 @@ class StoreClientTimeoutTests {
         try {
             StoreClient store = new StoreClient(http);
             assertThatThrownBy(() -> store.get("http://127.0.0.1:" + silent.getAddress().getPort() + "/", Map.of()))
-                    .isInstanceOf(ApiException.class);
+                    .isInstanceOf(SteamUnavailableException.class);
             assertThat(store.get("http://127.0.0.1:" + ok.getAddress().getPort() + "/", Map.of()).body()).isEqualTo("{}");
         } finally {
             ok.stop(0);

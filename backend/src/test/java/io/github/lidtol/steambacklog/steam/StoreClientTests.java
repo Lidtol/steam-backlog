@@ -8,7 +8,8 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.exception.SteamRateLimitedException;
+import io.github.lidtol.steambacklog.exception.SteamUnavailableException;
 import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -60,8 +61,7 @@ class StoreClientTests {
         store.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", "120"));
 
         assertThatThrownBy(() -> client.get(URL, Map.of()))
-                .isInstanceOfSatisfying(ApiException.class, e -> {
-                    assertThat(e.status()).isEqualTo(429);
+                .isInstanceOfSatisfying(SteamRateLimitedException.class, e -> {
                     assertThat(e.retryAfter()).isEqualTo(120);
                 });
     }
@@ -71,7 +71,7 @@ class StoreClientTests {
     void un429SinRetryAfterBloqueaCincoMinutos() {
         store.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
         assertThatThrownBy(() -> client.get(URL, Map.of()))
-                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.retryAfter()).isEqualTo(300));
+                .isInstanceOfSatisfying(SteamRateLimitedException.class, e -> assertThat(e.retryAfter()).isEqualTo(300));
     }
 
     @Test
@@ -79,7 +79,7 @@ class StoreClientTests {
         store.expect(requestTo(URL))
                 .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", "Wed, 21 Oct 2026 07:28:00 GMT"));
         assertThatThrownBy(() -> client.get(URL, Map.of()))
-                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.retryAfter()).isEqualTo(300));
+                .isInstanceOfSatisfying(SteamRateLimitedException.class, e -> assertThat(e.retryAfter()).isEqualTo(300));
     }
 
     /**
@@ -90,12 +90,11 @@ class StoreClientTests {
     @Test
     void trasUn429LasDemasPeticionesNiSeHacen() {
         store.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", "60"));
-        assertThatThrownBy(() -> client.get(URL, Map.of())).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> client.get(URL, Map.of())).isInstanceOf(SteamRateLimitedException.class);
 
         long start = System.nanoTime();
         assertThatThrownBy(() -> client.get("https://store.steampowered.com/app/440/?l=english", Map.of()))
-                .isInstanceOfSatisfying(ApiException.class, e -> {
-                    assertThat(e.status()).isEqualTo(429);
+                .isInstanceOfSatisfying(SteamRateLimitedException.class, e -> {
                     assertThat(e.retryAfter()).isBetween(1, 60);
                 });
         // falla sin esperar su turno en la cola: no tiene sentido esperar 1,6 s para no pedir nada
@@ -106,8 +105,7 @@ class StoreClientTests {
     void unErrorDeLaTiendaEsUn502() {
         store.expect(requestTo(URL)).andRespond(withServerError());
         assertThatThrownBy(() -> client.get(URL, Map.of()))
-                .isInstanceOfSatisfying(ApiException.class, e -> {
-                    assertThat(e.status()).isEqualTo(502);
+                .isInstanceOfSatisfying(SteamUnavailableException.class, e -> {
                     assertThat(e.getMessage()).isEqualTo("La tienda respondió 500");
                 });
     }
@@ -117,7 +115,7 @@ class StoreClientTests {
     void un404TambienEsUn502() {
         store.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.NOT_FOUND));
         assertThatThrownBy(() -> client.get(URL, Map.of()))
-                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(502));
+                .isInstanceOf(SteamUnavailableException.class);
     }
 
     /** Un error que no es un 429 no bloquea la cola: la siguiente petición se hace (esperando su turno). */
@@ -126,7 +124,7 @@ class StoreClientTests {
         store.expect(requestTo(URL)).andRespond(withServerError());
         store.expect(requestTo(URL)).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
 
-        assertThatThrownBy(() -> client.get(URL, Map.of())).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> client.get(URL, Map.of())).isInstanceOf(SteamUnavailableException.class);
         long start = System.nanoTime();
         assertThat(client.get(URL, Map.of()).body()).isEqualTo("{}");
         // y respeta el hueco entre peticiones aunque la anterior fallara

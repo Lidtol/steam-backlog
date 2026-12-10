@@ -1,6 +1,8 @@
 package io.github.lidtol.steambacklog.steam;
 
-import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.exception.AppException;
+import io.github.lidtol.steambacklog.exception.PrivateProfileException;
+import io.github.lidtol.steambacklog.exception.SteamUnavailableException;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -41,7 +43,7 @@ public class RealSteamSource implements SteamSource {
             if (response.path("success").asInt() != 1) return Optional.empty();
             return Optional.of(response.path("steamid").asString());
         } catch (SteamApi.SteamError e) {
-            throw new ApiException(502, e.getMessage());
+            throw new SteamUnavailableException(e.getMessage());
         }
     }
 
@@ -52,7 +54,7 @@ public class RealSteamSource implements SteamSource {
                     .path("response").path("players");
             String name = players.path(0).path("personaname").asString("");
             return name.isBlank() ? Optional.empty() : Optional.of(name);
-        } catch (SteamApi.SteamError | ApiException e) {
+        } catch (SteamApi.SteamError | AppException e) {
             return Optional.empty(); // solo es para saludar: no merece un error
         }
     }
@@ -72,7 +74,7 @@ public class RealSteamSource implements SteamSource {
             }
             return Optional.of(out);
         } catch (SteamApi.SteamError e) {
-            throw new ApiException(502, e.getMessage());
+            throw new SteamUnavailableException(e.getMessage());
         }
     }
 
@@ -94,8 +96,8 @@ public class RealSteamSource implements SteamSource {
         } catch (SteamApi.SteamError e) {
             String detail = e.body == null ? "" : e.body.path("playerstats").path("error").asString("");
             if (e.status == 400 && NO_STATS.matcher(detail).find()) return new Achievements(0, 0);
-            if (e.status == 403) throw new ApiException(403, "No puedo ver tus logros. " + PRIVATE);
-            throw new ApiException(502, detail.isEmpty() ? e.getMessage() : e.getMessage() + ": " + detail);
+            if (e.status == 403) throw new PrivateProfileException("No puedo ver tus logros. " + PRIVATE);
+            throw new SteamUnavailableException(detail.isEmpty() ? e.getMessage() : e.getMessage() + ": " + detail);
         }
     }
 
@@ -133,7 +135,7 @@ public class RealSteamSource implements SteamSource {
         try {
             entry = json.readTree(r.body()).path(appid);
         } catch (JacksonException e) {
-            throw new ApiException(502, "Respuesta inesperada de la tienda");
+            throw new SteamUnavailableException("Respuesta inesperada de la tienda");
         }
         StoreInfo out = new StoreInfo(false, null, null);
         JsonNode data = entry.path("data");

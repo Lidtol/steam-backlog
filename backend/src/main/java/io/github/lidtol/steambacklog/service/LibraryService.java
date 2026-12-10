@@ -1,6 +1,6 @@
 package io.github.lidtol.steambacklog.service;
 
-import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.exception.PrivateProfileException;
 import io.github.lidtol.steambacklog.model.AchievementProgress;
 import io.github.lidtol.steambacklog.model.OwnedGame;
 import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
@@ -108,7 +108,7 @@ public class LibraryService {
         List<OwnedGame> games = owned.findBySteamid(steamid);
         if (!games.isEmpty()) return games;
         download(steamid, true).filter(list -> !list.isEmpty())
-                .orElseThrow(() -> new ApiException(403, "Biblioteca vacía o privada. " + SteamSource.PRIVATE));
+                .orElseThrow(() -> new PrivateProfileException("Biblioteca vacía o privada. " + SteamSource.PRIVATE));
         return owned.findBySteamid(steamid);
     }
 

@@ -10,7 +10,7 @@ import io.github.lidtol.steambacklog.controller.SteamController;
 import io.github.lidtol.steambacklog.dto.DurationDto;
 import io.github.lidtol.steambacklog.dto.StatsResponse;
 import io.github.lidtol.steambacklog.dto.StatusBody;
-import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.exception.ConflictException;
 import io.github.lidtol.steambacklog.service.EnrichmentService;
 import java.time.LocalDate;
 import java.util.Map;
@@ -74,7 +74,7 @@ class StatsAndDurationTests {
     @Test
     void sinBibliotecaGuardadaNoHayFoto() {
         assertThatThrownBy(() -> stats.saveToday("76561198000000098"))
-                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(409));
+                .isInstanceOf(ConflictException.class);
     }
 
     @Test

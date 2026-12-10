@@ -12,7 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.exception.SteamRateLimitedException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -68,7 +68,7 @@ class ErrorHandlingTests {
         /** Como cuando la tienda de Steam responde 429 (StoreClient). */
         @GetMapping("/api/test-errors/limited")
         String limited() {
-            throw new ApiException(429, "Steam está limitando las peticiones.", 120);
+            throw new SteamRateLimitedException("Steam está limitando las peticiones.", 120);
         }
 
         @GetMapping("/api/test-errors/boom")
@@ -120,7 +120,7 @@ class ErrorHandlingTests {
 
     /** Un 429 de Steam lleva la espera en el JSON y en la cabecera, igual que el del límite por IP. */
     @Test
-    void unApiExceptionConEsperaMandaRetryAfter() throws Exception {
+    void unLimiteDeSteamMandaRetryAfter() throws Exception {
         mvc.perform(get("/api/test-errors/limited"))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(header().string("Retry-After", "120"))

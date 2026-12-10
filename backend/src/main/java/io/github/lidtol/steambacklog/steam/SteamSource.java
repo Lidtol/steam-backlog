@@ -61,8 +61,8 @@ public interface SteamSource {
 
     /**
      * Pide a la tienda la ficha, las etiquetas y las reseñas del juego, aunque ya se conocieran, y las guarda en el
-     * catálogo. Lo usa el enriquecimiento en segundo plano. Lanza {@code ApiException} 429 (con retryAfter) si Steam
-     * limita las peticiones.
+     * catálogo. Lo usa el enriquecimiento en segundo plano. Lanza {@code SteamRateLimitedException} (con
+     * retryAfter) si Steam limita las peticiones.
      */
     void enrich(String appid);
 }

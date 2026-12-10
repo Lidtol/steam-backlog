@@ -1,6 +1,7 @@
 package io.github.lidtol.steambacklog.steam;
 
-import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.exception.SteamUnavailableException;
+import io.github.lidtol.steambacklog.exception.SteamRateLimitedException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -41,7 +42,7 @@ class StoreClient {
         queue.lock();
         try {
             long blocked = blockedUntil - System.currentTimeMillis();
-            if (blocked > 0) throw new ApiException(429, LIMITED, (int) Math.ceilDiv(blocked, 1000));
+            if (blocked > 0) throw new SteamRateLimitedException(LIMITED, (int) Math.ceilDiv(blocked, 1000));
             long wait = nextSlot - System.currentTimeMillis();
             if (wait > 0) Thread.sleep(wait);
             nextSlot = System.currentTimeMillis() + GAP_MS;
@@ -51,17 +52,17 @@ class StoreClient {
                 if (status == 429) {
                     int secs = parseSeconds(res.getHeaders().getFirst("Retry-After"));
                     blockedUntil = System.currentTimeMillis() + secs * 1000L;
-                    throw new ApiException(429, LIMITED, secs);
+                    throw new SteamRateLimitedException(LIMITED, secs);
                 }
                 return new Response(status, new String(res.getBody().readAllBytes(), StandardCharsets.UTF_8));
             });
-            if (r.status() >= 400) throw new ApiException(502, "La tienda respondió " + r.status());
+            if (r.status() >= 400) throw new SteamUnavailableException("La tienda respondió " + r.status());
             return r;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new ApiException(503, "Petición cancelada");
+            throw new SteamUnavailableException("Petición cancelada");
         } catch (RestClientException e) {
-            throw new ApiException(502, "No puedo conectar con la tienda de Steam");
+            throw new SteamUnavailableException("No puedo conectar con la tienda de Steam");
         } finally {
             queue.unlock();
         }

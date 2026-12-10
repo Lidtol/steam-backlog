@@ -1,13 +1,14 @@
 package io.github.lidtol.steambacklog.service;
 
-import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.exception.AppException;
+import io.github.lidtol.steambacklog.exception.PrivateProfileException;
 import io.github.lidtol.steambacklog.model.AchievementProgress;
 import io.github.lidtol.steambacklog.model.Game;
 import io.github.lidtol.steambacklog.model.OwnedGame;
 import io.github.lidtol.steambacklog.repository.AchievementProgressRepository;
 import io.github.lidtol.steambacklog.repository.GameRepository;
-import io.github.lidtol.steambacklog.steam.SteamSource;
 import io.github.lidtol.steambacklog.steam.SteamSource.Achievements;
+import io.github.lidtol.steambacklog.steam.SteamSource;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -90,16 +91,14 @@ public class AchievementService {
         try {
             Achievements got = steam.achievements(a.getSteamid(), String.valueOf(a.getAppid()));
             save(a, row -> row.done(got.achieved(), got.total()));
-        } catch (ApiException e) {
-            if (e.status() == 403) {
-                // Perfil privado: ninguno de sus juegos va a responder. Se vuelve a probar cuando juegue más.
-                tx.executeWithoutResult(s -> progress.failPending(a.getSteamid()));
-                log.info("Logros de {} no visibles: perfil privado", a.getSteamid());
-            } else {
-                save(a, AchievementProgress::failed);
-                log.warn("No se han podido consultar los logros de {} en {}: {}", a.getSteamid(), a.getAppid(),
-                        e.getMessage());
-            }
+        } catch (PrivateProfileException e) {
+            // Perfil privado: ninguno de sus juegos va a responder. Se vuelve a probar cuando juegue más.
+            tx.executeWithoutResult(s -> progress.failPending(a.getSteamid()));
+            log.info("Logros de {} no visibles: perfil privado", a.getSteamid());
+        } catch (AppException e) {
+            save(a, AchievementProgress::failed);
+            log.warn("No se han podido consultar los logros de {} en {}: {}", a.getSteamid(), a.getAppid(),
+                    e.getMessage());
         } catch (RuntimeException e) {
             save(a, AchievementProgress::failed);
             log.warn("No se han podido consultar los logros de {} en {}: {}", a.getSteamid(), a.getAppid(), e.toString());

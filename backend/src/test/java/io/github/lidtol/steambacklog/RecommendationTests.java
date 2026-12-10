@@ -14,7 +14,8 @@ import io.github.lidtol.steambacklog.dto.SimilarDto;
 import io.github.lidtol.steambacklog.dto.StateDto;
 import io.github.lidtol.steambacklog.dto.StatusBody;
 import io.github.lidtol.steambacklog.dto.SuggestionDto;
-import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.exception.InvalidDataException;
+import io.github.lidtol.steambacklog.exception.PrivateProfileException;
 import io.github.lidtol.steambacklog.recommend.HybridScorer;
 import io.github.lidtol.steambacklog.model.OwnedGame;
 import io.github.lidtol.steambacklog.repository.OwnedGameRepository;
@@ -78,8 +79,8 @@ class RecommendationTests {
         assertThat(state.state(user)).isEqualTo(new StateDto(Map.of(620L, "abandonado"), Map.of("620|413150", 620L)));
 
         assertThatThrownBy(() -> state.setStatus(user, "620", new StatusBody("regular")))
-                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(400));
-        assertThatThrownBy(() -> state.saveDuel(user, new DuelBody(1, 2, 3))).isInstanceOf(ApiException.class);
+                .isInstanceOf(InvalidDataException.class);
+        assertThatThrownBy(() -> state.saveDuel(user, new DuelBody(1, 2, 3))).isInstanceOf(InvalidDataException.class);
     }
 
     @Test
@@ -212,6 +213,6 @@ class RecommendationTests {
     @Test
     void perfilPrivadoSinRecomendaciones() {
         assertThatThrownBy(() -> recommendations.similar(PRIVADO))
-                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(403));
+                .isInstanceOf(PrivateProfileException.class);
     }
 }
