@@ -1,5 +1,6 @@
 package io.github.lidtol.steambacklog.exception;
 
+import io.github.lidtol.steambacklog.config.CorrelationIdFilter;
 import io.github.lidtol.steambacklog.dto.ApiError;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
@@ -22,7 +23,10 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 /**
  * Convierte los errores en el JSON que espera el frontend: { "error": "...", "retryAfter": 300 }.
  *
- * <p>Sin esto, los errores que no son ApiException (un parámetro con texto donde va un número, un JSON roto, un
+ * <p>Es el único sitio que decide los códigos HTTP de los errores: servicios y clientes de Steam lanzan una
+ * {@link AppException} que dice qué ha pasado, y aquí se traduce a 400, 404, 409, 429 o 502.
+ *
+ * <p>Sin esto, los errores que no son AppException (un parámetro con texto donde va un número, un JSON roto, un
  * fallo inesperado...) salen con el JSON de Spring Boot, y el frontend solo podría enseñar «Bad Request».
  */
 @RestControllerAdvice
@@ -31,11 +35,20 @@ class ApiExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     /** Si hay que esperar (429), los segundos van en el JSON y en la cabecera Retry-After, como en el límite por IP. */
-    @ExceptionHandler(ApiException.class)
-    ResponseEntity<ApiError> handle(ApiException e) {
-        ResponseEntity.BodyBuilder res = ResponseEntity.status(e.status());
-        if (e.retryAfter() != null) res.header(HttpHeaders.RETRY_AFTER, String.valueOf(e.retryAfter()));
-        return res.body(new ApiError(e.getMessage(), e.retryAfter()));
+    @ExceptionHandler(AppException.class)
+    ResponseEntity<ApiError> handle(AppException e) {
+        int status = switch (e) {
+            case InvalidDataException x -> 400;
+            case NotFoundException x -> 404;
+            case ConflictException x -> 409;
+            case PrivateProfileException x -> 409;
+            case SteamRateLimitedException x -> 429;
+            case SteamUnavailableException x -> 502;
+        };
+        Integer retryAfter = e instanceof SteamRateLimitedException limited ? limited.retryAfter() : null;
+        ResponseEntity.BodyBuilder res = ResponseEntity.status(status);
+        if (retryAfter != null) res.header(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfter));
+        return res.body(new ApiError(e.getMessage(), retryAfter, CorrelationIdFilter.current()));
     }
 
     /** ?explore=abc o ?short=quizas: se dice qué parámetro está mal y qué se esperaba. */
@@ -119,6 +132,6 @@ class ApiExceptionHandler {
     }
 
     private static ResponseEntity<ApiError> error(int status, String message) {
-        return ResponseEntity.status(status).body(new ApiError(message, null));
+        return ResponseEntity.status(status).body(new ApiError(message, null, CorrelationIdFilter.current()));
     }
 }

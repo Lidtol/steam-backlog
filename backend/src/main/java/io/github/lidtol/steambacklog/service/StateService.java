@@ -1,7 +1,9 @@
 package io.github.lidtol.steambacklog.service;
 
 import io.github.lidtol.steambacklog.dto.StateDto;
-import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.exception.ConflictException;
+import io.github.lidtol.steambacklog.exception.InvalidDataException;
+import io.github.lidtol.steambacklog.exception.NotFoundException;
 import io.github.lidtol.steambacklog.model.AchievementProgress;
 import io.github.lidtol.steambacklog.model.Duel;
 import io.github.lidtol.steambacklog.model.EndlessDismissed;
@@ -109,7 +111,7 @@ public class StateService {
             existing.ifPresent(statuses::delete);
         } else {
             // ya lo valida @ValidStatus en el controlador; se repite por si el servicio se llama desde otro sitio
-            Status chosen = Status.from(value).orElseThrow(() -> new ApiException(400, "Estado no válido: " + value));
+            Status chosen = Status.from(value).orElseThrow(() -> new InvalidDataException("Estado no válido: " + value));
             requireOwned(steamid, appid);
             profiles.ensure(steamid);
             existing.ifPresentOrElse(s -> s.setStatus(chosen), () -> statuses.save(new GameStatus(steamid, appid, chosen)));
@@ -130,20 +132,27 @@ public class StateService {
         }
     }
 
-    /** Guarda la respuesta a un duelo. Si ya estaba respondido, se actualiza. */
-    public void saveDuel(String steamid, long a, long b, long winner) {
+    /**
+     * Guarda la respuesta a un duelo. Si ya estaba respondido, se actualiza.
+     *
+     * @return true si el duelo es nuevo, false si ya existía (también si otra petición lo creó a la vez)
+     */
+    public boolean saveDuel(String steamid, long a, long b, long winner) {
         Duel d = parseDuel(steamid, Math.min(a, b) + "|" + Math.max(a, b), winner);
-        if (d == null) throw new ApiException(400, "Duelo no válido: el ganador debe ser uno de los dos juegos.");
+        if (d == null) throw new InvalidDataException("Duelo no válido: el ganador debe ser uno de los dos juegos.");
         requireOwned(steamid, a, b);
         profiles.ensure(steamid); // fuera del try: si fallara, no debe confundirse con un duelo repetido
         try {
-            duels.findBySteamidAndAppAAndAppB(steamid, d.getAppA(), d.getAppB())
-                    .ifPresentOrElse(old -> {
-                        old.setWinner(d.getWinner());
-                        duels.save(old);
-                    }, () -> duels.save(d));
+            var old = duels.findBySteamidAndAppAAndAppB(steamid, d.getAppA(), d.getAppB());
+            if (old.isPresent()) {
+                old.get().setWinner(d.getWinner());
+                duels.save(old.get());
+                return false;
+            }
+            duels.save(d);
+            return true;
         } catch (DataIntegrityViolationException e) {
-            // otra petición lo guardó a la vez: ya está
+            return false; // otra petición lo guardó a la vez: ya está
         }
     }
 
@@ -153,7 +162,7 @@ public class StateService {
      */
     private Set<Long> library(String steamid) {
         Set<Long> mine = owned.appids(steamid);
-        if (mine.isEmpty()) throw new ApiException(409, "Carga tu biblioteca antes de guardar cambios.");
+        if (mine.isEmpty()) throw new ConflictException("Carga tu biblioteca antes de guardar cambios.");
         return mine;
     }
 
@@ -165,7 +174,7 @@ public class StateService {
     private void requireOwned(String steamid, long... appids) {
         Set<Long> mine = library(steamid);
         for (long appid : appids) {
-            if (!mine.contains(appid)) throw new ApiException(404, "Ese juego no está en tu biblioteca.");
+            if (!mine.contains(appid)) throw new NotFoundException("Ese juego no está en tu biblioteca.");
         }
     }
 

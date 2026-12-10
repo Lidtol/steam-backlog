@@ -1,6 +1,6 @@
 package io.github.lidtol.steambacklog.steam;
 
-import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.exception.SteamUnavailableException;
 
 import java.io.IOException;
 import java.net.URI;
@@ -59,11 +59,11 @@ class SteamApi {
                 int status = res.getStatusCode().value();
                 JsonNode body = parse(new String(res.getBody().readAllBytes(), StandardCharsets.UTF_8));
                 if (status >= 400) throw new SteamError(status, body);
-                if (body == null) throw new ApiException(502, "Respuesta inesperada de Steam");
+                if (body == null) throw new SteamUnavailableException("Respuesta inesperada de Steam");
                 return body;
             });
         } catch (RestClientException e) {
-            throw new ApiException(502, "No puedo conectar con Steam");
+            throw new SteamUnavailableException("No puedo conectar con Steam");
         }
     }
 

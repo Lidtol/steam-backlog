@@ -3,7 +3,7 @@ package io.github.lidtol.steambacklog;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.exception.ConflictException;
 import io.github.lidtol.steambacklog.model.Status;
 import io.github.lidtol.steambacklog.service.LibraryService;
 import io.github.lidtol.steambacklog.service.StateService;
@@ -42,9 +42,9 @@ class ForeignKeyTests {
     void sinBibliotecaNoSeGuardaNadaNiSeDaDeAlta() {
         String user = "76561198000000097";
         assertThatThrownBy(() -> state.setStatus(user, 620, "pasado"))
-                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(409));
+                .isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> state.saveDuel(user, 620, 413150, 620))
-                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(409));
+                .isInstanceOf(ConflictException.class);
 
         assertThat(count("profile", user)).isZero();
         assertThat(count("game_status", user)).isZero();

@@ -163,7 +163,9 @@ Ojo con lo que el híbrido tiene a favor aquí: el catálogo falso solo tiene 57
 - Lo público de Steam (bibliotecas, logros, etiquetas, duraciones) no pide sesión. Estados, duelos, recomendaciones y estadísticas exigen haber iniciado sesión y **siempre usan el SteamID de la sesión**, nunca uno que venga en la petición.
 - La sesión va en una cookie `HttpOnly` y `SameSite=Lax`. Las peticiones que cambian datos llevan además un **token CSRF** (cookie `XSRF-TOKEN` → cabecera `X-XSRF-TOKEN`, que Angular añade solo).
 - El inicio de sesión lleva un valor aleatorio (`state`) guardado en la sesión, para que nadie pueda colarte su cuenta con un enlace, y el identificador de sesión cambia al iniciarla.
-- Los parámetros se validan con anotaciones (`@SteamId`, `@AppId`, `@Valid`). Todos los errores salen con el mismo JSON y el mensaje en español: `{ "error": "...", "retryAfter": n }` (`retryAfter` solo cuando toca esperar).
+- Los parámetros se validan con anotaciones (`@SteamId`, `@AppId`, `@Valid`). Todos los errores salen con el mismo JSON y el mensaje en español: `{ "error": "...", "retryAfter": n, "correlationId": "..." }` (`retryAfter` solo cuando toca esperar).
+- Los códigos de error los decide solo `ApiExceptionHandler`: los servicios lanzan excepciones de dominio (`NotFoundException`, `ConflictException`, `SteamUnavailableException`...) que no saben nada de HTTP.
+- **Trazabilidad:** cada respuesta lleva la cabecera `X-Correlation-ID` (la del cliente si manda una válida, o una nueva). Va también en el JSON de error y en cada línea del log de esa petición, así que `grep <id>` saca todo lo que le pasó.
 - **Límite de peticiones por IP** (cubo de fichas): 10 por minuto a las rutas que llaman a Steam y 120 por minuto al resto de la API. Al pasarse, responde `429` con la cabecera `Retry-After`. Sin esto, cualquiera podría gastar la cuota diaria de la clave de Steam pidiendo bibliotecas sin parar.
 
 ## Privacidad

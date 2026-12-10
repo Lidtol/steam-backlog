@@ -10,7 +10,8 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.exception.PrivateProfileException;
+import io.github.lidtol.steambacklog.exception.SteamUnavailableException;
 import io.github.lidtol.steambacklog.steam.SteamSource.Achievements;
 import io.github.lidtol.steambacklog.steam.SteamSource.Game;
 import io.github.lidtol.steambacklog.steam.SteamSource.Reviews;
@@ -112,7 +113,7 @@ class RealSteamSourceTests {
         steam.expect(requestTo(startsWith(API + "ISteamUser/ResolveVanityURL/v1/")))
                 .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
         assertThatThrownBy(() -> source.resolveVanity("meowtester"))
-                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(502));
+                .isInstanceOf(SteamUnavailableException.class);
     }
 
     @Test
@@ -155,7 +156,7 @@ class RealSteamSourceTests {
         steam.expect(requestTo(startsWith(API + "IPlayerService/GetOwnedGames/v1/")))
                 .andRespond(withSuccess("<html>Mantenimiento</html>", MediaType.TEXT_HTML));
         assertThatThrownBy(() -> source.ownedGames(USER))
-                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(502));
+                .isInstanceOf(SteamUnavailableException.class);
     }
 
     @Test
@@ -181,8 +182,7 @@ class RealSteamSourceTests {
                 .andRespond(withStatus(HttpStatus.FORBIDDEN).contentType(MediaType.APPLICATION_JSON)
                         .body("{\"playerstats\": {\"error\": \"Profile is not public\", \"success\": false}}"));
         assertThatThrownBy(() -> source.achievements(USER, HADES))
-                .isInstanceOfSatisfying(ApiException.class, e -> {
-                    assertThat(e.status()).isEqualTo(403);
+                .isInstanceOfSatisfying(PrivateProfileException.class, e -> {
                     assertThat(e.getMessage()).contains("No puedo ver tus logros").contains(SteamSource.PRIVATE);
                 });
     }
@@ -194,8 +194,7 @@ class RealSteamSourceTests {
                 .andRespond(withStatus(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON)
                         .body("{\"playerstats\": {\"error\": \"Invalid SteamID\", \"success\": false}}"));
         assertThatThrownBy(() -> source.achievements(USER, HADES))
-                .isInstanceOfSatisfying(ApiException.class, e -> {
-                    assertThat(e.status()).isEqualTo(502);
+                .isInstanceOfSatisfying(SteamUnavailableException.class, e -> {
                     assertThat(e.getMessage()).isEqualTo("Steam respondió 400: Invalid SteamID");
                 });
     }
@@ -268,7 +267,7 @@ class RealSteamSourceTests {
         steam.expect(requestTo(startsWith(STORE + "api/appdetails")))
                 .andRespond(withSuccess("<html>Error</html>", MediaType.TEXT_HTML));
         assertThatThrownBy(() -> source.storeInfo("990202"))
-                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(502));
+                .isInstanceOf(SteamUnavailableException.class);
     }
 
     /** La página del aviso de edad o de "no disponible en tu región" no trae etiquetas: no se guarda nada. */

@@ -6,7 +6,9 @@ import io.github.lidtol.steambacklog.dto.LibraryStatusDto;
 import io.github.lidtol.steambacklog.dto.StoreInfoDto;
 import io.github.lidtol.steambacklog.dto.SteamIdResponse;
 import io.github.lidtol.steambacklog.dto.TagsResponse;
-import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.exception.InvalidDataException;
+import io.github.lidtol.steambacklog.exception.NotFoundException;
+import io.github.lidtol.steambacklog.exception.PrivateProfileException;
 import io.github.lidtol.steambacklog.service.LibraryService;
 import io.github.lidtol.steambacklog.service.StatusService;
 import io.github.lidtol.steambacklog.steam.SteamSource;
@@ -56,10 +58,10 @@ public class SteamController {
         if (STEAMID.matcher(q).matches()) return new SteamIdResponse(q);
         Matcher vanityUrl = VANITY_URL.matcher(q);
         String vanity = vanityUrl.find() ? vanityUrl.group(1) : q;
-        if (vanity.isEmpty()) throw new ApiException(400, "Escribe un SteamID64, una URL de perfil o un nombre de usuario.");
+        if (vanity.isEmpty()) throw new InvalidDataException("Escribe un SteamID64, una URL de perfil o un nombre de usuario.");
         return steam.resolveVanity(vanity)
                 .map(SteamIdResponse::new)
-                .orElseThrow(() -> new ApiException(404, "No encuentro ese perfil."));
+                .orElseThrow(() -> new NotFoundException("No encuentro ese perfil."));
     }
 
     @GetMapping("/games")
@@ -70,7 +72,7 @@ public class SteamController {
             @Parameter(example = "76561198000000001") @RequestParam(defaultValue = "") @SteamId String steamid,
             @Parameter(hidden = true) @AuthenticationPrincipal String me) {
         return libraries.download(steamid, steamid.equals(me))
-                .orElseThrow(() -> new ApiException(403, "Biblioteca vacía o privada. " + SteamSource.PRIVATE))
+                .orElseThrow(() -> new PrivateProfileException("Biblioteca vacía o privada. " + SteamSource.PRIVATE))
                 .stream().map(GameDto::from).toList();
     }
 

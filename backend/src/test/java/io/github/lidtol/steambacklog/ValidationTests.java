@@ -182,6 +182,22 @@ class ValidationTests {
                 .andExpect(status().isOk());
     }
 
+    /** Responder un duelo nuevo lo crea (201); volver a responderlo lo actualiza (200) y sigue habiendo una fila. */
+    @Test
+    void unDueloNuevoDa201YRepetirloDa200() throws Exception {
+        jdbc.update("delete from duel where steamid = ?", NUEVO);
+        mvc.perform(get("/api/games").param("steamid", NUEVO)).andExpect(status().isOk()); // tiene 620 y 413150
+
+        mvc.perform(post("/api/duels").with(authentication(as(NUEVO))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"a\":620,\"b\":413150,\"winner\":620}"))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/duels").with(authentication(as(NUEVO))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"a\":413150,\"b\":620,\"winner\":413150}"))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select winner from duel where steamid = ?", Long.class, NUEVO))
+                .isEqualTo(413150L);
+    }
+
     @Test
     void sinBibliotecaGuardadaNoSeGuardaNada() throws Exception {
         String sinBiblioteca = "76561198000000093";

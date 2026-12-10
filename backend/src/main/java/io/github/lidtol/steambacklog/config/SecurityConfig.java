@@ -69,7 +69,7 @@ public class SecurityConfig {
         res.setStatus(status.value());
         res.setContentType(MediaType.APPLICATION_JSON_VALUE);
         res.setCharacterEncoding("UTF-8");
-        json.writeValue(res.getOutputStream(), new ApiError(message, retryAfter));
+        json.writeValue(res.getOutputStream(), new ApiError(message, retryAfter, CorrelationIdFilter.current()));
     }
 
     /**

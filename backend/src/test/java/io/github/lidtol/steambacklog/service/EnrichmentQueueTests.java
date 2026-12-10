@@ -3,7 +3,9 @@ package io.github.lidtol.steambacklog.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.lidtol.steambacklog.dto.EnrichmentDto;
-import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.exception.PrivateProfileException;
+import io.github.lidtol.steambacklog.exception.SteamRateLimitedException;
+import io.github.lidtol.steambacklog.exception.SteamUnavailableException;
 import io.github.lidtol.steambacklog.model.AchievementProgress;
 import io.github.lidtol.steambacklog.model.Game;
 import io.github.lidtol.steambacklog.model.OwnedGame;
@@ -189,7 +191,7 @@ class EnrichmentQueueTests {
     @Test
     void siSteamLimitaSeParaYElJuegoEsperaSinContarComoFallo() {
         enrichment.enqueue(library(1, 60, 2, 30), true);
-        store.errors.put(1L, new ApiException(429, "Steam ha limitado las peticiones", 120));
+        store.errors.put(1L, new SteamRateLimitedException("Steam ha limitado las peticiones", 120));
 
         enrichment.work();
 
@@ -207,7 +209,7 @@ class EnrichmentQueueTests {
     @Test
     void alTercerFalloQuedaComoFallidoYElRestoSigue() {
         enrichment.enqueue(library(1, 60, 2, 30), true);
-        store.errors.put(1L, new ApiException(502, "La tienda respondió 500"));
+        store.errors.put(1L, new SteamUnavailableException("La tienda respondió 500"));
 
         for (int i = 0; i < EnrichmentService.MAX_ATTEMPTS; i++) {
             if (i > 0) change(1, g -> g.enrichPostponed(null)); // sin esperar los minutos entre reintentos
@@ -314,7 +316,7 @@ class EnrichmentQueueTests {
         List<OwnedGame> lib = library(1, 60);
         enrichment.enqueue(lib, true); // en la cola de la tienda: aún no se sabe si tiene logros
         achievements.enqueue(USER, lib, AchievementProgress.PRIORITY_OWN);
-        store.errors.put(1L, new ApiException(429, "Demasiadas peticiones", 60)); // la tienda no responde todavía
+        store.errors.put(1L, new SteamRateLimitedException("Demasiadas peticiones", 60)); // la tienda no responde todavía
 
         enrichment.work();
 
@@ -326,8 +328,8 @@ class EnrichmentQueueTests {
     void conUnPerfilPrivadoSeDejaDePreguntarPorTodosSusJuegos() {
         List<OwnedGame> lib = library(1, 60, 2, 30);
         withStore(lib, Map.of(1L, 10, 2L, 10));
-        store.achievementErrors.put(1L, new ApiException(403, "No puedo ver tus logros."));
-        store.achievementErrors.put(2L, new ApiException(403, "No puedo ver tus logros."));
+        store.achievementErrors.put(1L, new PrivateProfileException("No puedo ver tus logros."));
+        store.achievementErrors.put(2L, new PrivateProfileException("No puedo ver tus logros."));
 
         achievements.enqueue(USER, lib, AchievementProgress.PRIORITY_OWN);
         enrichment.work();

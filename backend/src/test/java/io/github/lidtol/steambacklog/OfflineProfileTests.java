@@ -4,7 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.lidtol.steambacklog.controller.SteamController;
-import io.github.lidtol.steambacklog.exception.ApiException;
+import io.github.lidtol.steambacklog.exception.NotFoundException;
+import io.github.lidtol.steambacklog.exception.PrivateProfileException;
 import io.github.lidtol.steambacklog.dto.GameDto;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -29,7 +30,7 @@ class OfflineProfileTests {
         assertThat(api.resolve(MEOW).steamid()).isEqualTo(MEOW);
         assertThat(api.resolve("https://steamcommunity.com/id/meowtester/").steamid()).isEqualTo(MEOW);
         assertThat(api.resolve("SoulsEnjoyer").steamid()).isEqualTo(SOULS);
-        assertThatThrownBy(() -> api.resolve("nadie")).isInstanceOf(ApiException.class).hasMessageContaining("No encuentro");
+        assertThatThrownBy(() -> api.resolve("nadie")).isInstanceOf(NotFoundException.class).hasMessageContaining("No encuentro");
     }
 
     @Test
@@ -40,7 +41,7 @@ class OfflineProfileTests {
         long twoYearsAgo = java.time.Instant.now().minus(java.time.Duration.ofDays(731)).getEpochSecond();
         assertThat(games).allMatch(g -> g.minutes() == 0 ? g.lastPlayed() == 0 : g.lastPlayed() > twoYearsAgo);
         assertThatThrownBy(() -> api.games("76561198000000004", "76561198000000004"))
-                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.status()).isEqualTo(403));
+                .isInstanceOf(PrivateProfileException.class);
     }
 
     @Test

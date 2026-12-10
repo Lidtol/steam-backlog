@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -71,12 +72,17 @@ public class StateController {
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * 201 si el duelo es nuevo y 200 si se ha actualizado uno que ya estaba. Sin cabecera Location: un duelo no tiene
+     * URL propia (se leen todos juntos en GET /api/state), y sin Location el recurso creado es el de la propia URL
+     * (RFC 9110, 15.3.2).
+     */
     @PostMapping("/duels")
-    @Operation(summary = "Guarda la respuesta a un duelo", description = "Si ya estaba respondido, se actualiza. Los dos juegos tienen que ser de tu "
-            + "biblioteca guardada (404 si alguno no lo es, 409 si aún no hay ninguna).")
-    public StatusBody saveDuel(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
-                               @Valid @RequestBody DuelBody body) {
-        state.saveDuel(steamid, body.a(), body.b(), body.winner());
-        return new StatusBody("ok");
+    @Operation(summary = "Guarda la respuesta a un duelo", description = "201 si es nuevo; si ya estaba respondido, se actualiza y "
+            + "responde 200. Los dos juegos tienen que ser de tu biblioteca guardada (404 si alguno no lo es, 409 si aún no hay ninguna).")
+    public ResponseEntity<StatusBody> saveDuel(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
+                                               @Valid @RequestBody DuelBody body) {
+        boolean created = state.saveDuel(steamid, body.a(), body.b(), body.winner());
+        return ResponseEntity.status(created ? HttpStatus.CREATED : HttpStatus.OK).body(new StatusBody("ok"));
     }
 }
