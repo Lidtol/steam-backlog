@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -20,6 +22,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 @Profile("!offline")
 class SteamOpenIdLogin implements SteamLogin {
 
+    private static final Logger log = LoggerFactory.getLogger(SteamOpenIdLogin.class);
     private static final String IDENTIFIER_SELECT = OPENID_NS + "/identifier_select";
     /** Campos que Steam tiene que haber firmado: si no, alguien podría cambiarlos por el camino. */
     private static final List<String> MUST_BE_SIGNED = List.of("claimed_id", "identity", "return_to", "op_endpoint");
@@ -71,8 +74,12 @@ class SteamOpenIdLogin implements SteamLogin {
                     .retrieve()
                     .body(String.class);
             boolean valid = body != null && body.lines().map(String::trim).anyMatch("is_valid:true"::equals);
+            // sin el SteamID: es un identificador personal y para buscar el fallo basta con el X-Correlation-ID
+            if (!valid) log.warn("Steam no ha confirmado la firma del inicio de sesión");
             return valid ? Optional.of(id.group(1)) : Optional.empty();
         } catch (RestClientException e) {
+            // Steam caído o lento: el usuario ve «no se pudo iniciar sesión», y aquí queda el motivo
+            log.warn("No he podido comprobar el inicio de sesión con Steam: {}", e.getMessage());
             return Optional.empty();
         }
     }
