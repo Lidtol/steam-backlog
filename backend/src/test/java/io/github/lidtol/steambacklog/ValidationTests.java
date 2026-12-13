@@ -95,6 +95,18 @@ class ValidationTests {
                 .andExpect(jsonPath("$.error").value(APPID_MAL));
     }
 
+    /** «Parecidos a este» solo con juegos de tu biblioteca: uno que no es tuyo, 404; un appid que no es un número, 400. */
+    @Test
+    void parecidosAUnJuegoQueNoEsTuyoDaUn404() throws Exception {
+        mvc.perform(get("/api/games").param("steamid", NUEVO)).andExpect(status().isOk()); // tiene 620 y 413150
+        mvc.perform(get("/api/recommendations/like").param("appid", "646570").with(authentication(as(NUEVO))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value(NO_ES_TUYO));
+        mvc.perform(get("/api/recommendations/like").param("appid", "abc").with(authentication(as(NUEVO))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(APPID_MAL));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"-0.1", "1.5", "NaN"})
     void exploreFueraDeRangoDaUn400(String explore) throws Exception {

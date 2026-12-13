@@ -9,6 +9,7 @@ import { SORTS, SORT_OPTIONS, STATUSES, Sort, Status, aboutTime, ago, sortGames 
 import { LibraryStore } from '../library-store';
 import { SyncService } from '../sync';
 import { Review } from '../review/review';
+import { LikeThis } from './like-this';
 
 /**
  * Orden de la tabla elegido la última vez. Es una preferencia de cómo ver la tabla, no un dato de la biblioteca: se
@@ -32,7 +33,7 @@ function savedSort(): Sort {
  */
 @Component({
   selector: 'app-library',
-  imports: [NgTemplateOutlet, Review, RouterLink],
+  imports: [NgTemplateOutlet, Review, RouterLink, LikeThis],
   templateUrl: './library.html',
   styleUrl: './library.css',
 })

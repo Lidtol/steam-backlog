@@ -1,0 +1,32 @@
+<dialog #dialog id="like-this" aria-labelledby="like-title">
+  <div class="pk-head">
+    <h2 id="like-title">Parecidos a {{ game()?.name }}</h2>
+    <button type="button" class="ghost" aria-label="Cerrar" (click)="close()">✕</button>
+  </div>
+  <p class="like-info">Juegos de tu backlog con las etiquetas de Steam más parecidas.</p>
+
+  @if (error()) {
+    <p class="sim-status error" role="alert">{{ error() }}</p>
+  } @else if (matches() === null) {
+    <p class="sim-status" role="status">
+      <span class="spinner" aria-hidden="true"></span>Buscando parecidos…
+    </p>
+  } @else if (!rows().length) {
+    <p class="sim-status">
+      No encuentro nada parecido en tu backlog. Puede que aún no conozca las etiquetas de este juego:
+      se leen de la tienda poco a poco.
+    </p>
+  } @else {
+    <ol class="like-list">
+      @for (r of rows(); track r.appid) {
+        <li>
+          <strong>{{ r.game.name }}</strong>
+          <span class="like-pct">{{ r.percent }} % parecido</span>
+          @if (r.shared.length) {
+            <span class="like-tags">En común: {{ r.shared.join(', ') }}</span>
+          }
+        </li>
+      }
+    </ol>
+  }
+</dialog>
