@@ -1,0 +1,25 @@
+meta {
+  name: 08 Sin token CSRF (403)
+  type: http
+  seq: 8
+}
+
+put {
+  url: {{baseUrl}}/api/status?appid={{appid}}
+  body: json
+  auth: none
+}
+
+params:query {
+  appid: {{appid}}
+}
+
+body:json {
+  {"status": "pasado"}
+}
+
+tests {
+  test("403: sin la cabecera X-XSRF-TOKEN no se aceptan cambios", function () {
+    expect(res.getStatus()).to.equal(403);
+  });
+}

@@ -1,0 +1,30 @@
+meta {
+  name: 02 Iniciar sesión (página de Steam falso)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/auth/login
+  body: none
+  auth: none
+}
+
+settings {
+  followRedirects: true
+}
+
+script:post-response {
+  // En modo offline, /api/auth/login redirige a una página con cuentas de prueba. Se toma el enlace de meowtester,
+  // que es la «respuesta de Steam» con la que se vuelve a la app.
+  const html = String(res.getBody());
+  const m = html.match(/<a href="([^"]+)">meowtester<\/a>/);
+  if (m) bru.setVar('loginCallback', m[1].replace(/&amp;/g, '&'));
+}
+
+tests {
+  test("la página de Steam falso tiene la cuenta meowtester", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(bru.getVar('loginCallback')).to.contain('/api/auth/steam/callback?state=');
+  });
+}

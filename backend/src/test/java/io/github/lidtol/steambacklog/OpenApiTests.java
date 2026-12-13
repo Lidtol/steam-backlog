@@ -40,4 +40,22 @@ class OpenApiTests {
         // los records de recommend/ y steam/ que antes salían tal cual
         assertThat(names).doesNotContain("Scored", "Result", "Suggestion", "Game", "Achievements", "StoreInfo", "Known");
     }
+
+    /** Los códigos de error de cada operación salen en Swagger, con el JSON de error (ApiError) como cuerpo. */
+    @Test
+    void swaggerDocumentaLosErroresDeCadaOperacion() throws Exception {
+        String json = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode paths = JsonMapper.builder().build().readTree(json).path("paths");
+        JsonNode status = paths.path("/api/status").path("put").path("responses");
+        JsonNode duels = paths.path("/api/duels").path("post").path("responses");
+
+        List<String> codes = new ArrayList<>();
+        status.propertyNames().forEach(codes::add);
+        assertThat(codes).contains("200", "400", "401", "403", "404", "409");
+        assertThat(status.path("404").path("content").path("*/*").path("schema").path("$ref").asString())
+                .endsWith("/ApiError");
+        assertThat(duels.has("201")).isTrue();
+        assertThat(duels.has("200")).isTrue();
+    }
 }

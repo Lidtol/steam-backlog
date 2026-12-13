@@ -1,0 +1,30 @@
+meta {
+  name: 07 Clave mal escrita (400)
+  type: http
+  seq: 7
+}
+
+put {
+  url: {{baseUrl}}/api/status?appid={{appid}}
+  body: json
+  auth: none
+}
+
+params:query {
+  appid: {{appid}}
+}
+
+headers {
+  X-XSRF-TOKEN: {{xsrf}}
+}
+
+body:json {
+  {"estado": "jugando"}
+}
+
+tests {
+  test("400: falta el campo status, y no se borra nada", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody().error).to.contain('status');
+  });
+}

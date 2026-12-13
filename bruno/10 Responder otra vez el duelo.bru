@@ -1,0 +1,25 @@
+meta {
+  name: 10 Responder otra vez el duelo
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/duels
+  body: json
+  auth: none
+}
+
+headers {
+  X-XSRF-TOKEN: {{xsrf}}
+}
+
+body:json {
+  {"a": 413150, "b": 620, "winner": 413150}
+}
+
+tests {
+  test("200: ya existía y se actualiza, no se duplica", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
