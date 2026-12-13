@@ -51,6 +51,8 @@ Recomendación por contenido sobre tu propio backlog (`GET /api/recommendations/
 4. **MMR** para que los primeros no sean todos casi iguales.
 5. Los 16 mejores se ordenan con duelos de dos en dos.
 
+Si no te apetecen los duelos, la **ruleta** del selector elige al azar entre los 5 primeros de esa lista. Con `prefers-reduced-motion` va directa al resultado, sin animación.
+
 ### «¿Qué juegos me recomiendas?»
 Un recomendador **híbrido** (`GET /api/recommendations/similar`): junta el filtrado colaborativo con uno por contenido. El colaborativo acierta más cuando tiene con quién compararte, pero sin amigos públicos ni perfiles parecidos no devuelve nada (el *arranque en frío*); el de contenido siempre tiene algo que decir.
 

@@ -74,6 +74,10 @@
     </section>
   }
 
+  @if (view() === 'setup' && candidates().length > 1) {
+    <app-roulette />
+  }
+
   @if (queue().length) {
     <section id="pk-queue">
       <h3>Tu cola{{ store.queueTag() ? ' · ' + store.queueTag() : '' }}</h3>

@@ -6,6 +6,7 @@ import { LibraryStore } from '../library-store';
 import { SyncService } from '../sync';
 import { OwnLibrary } from '../own-library/own-library';
 import { rank } from './rank';
+import { Roulette } from './roulette';
 
 const HIDE = new Set(['Singleplayer', 'Multiplayer']); // etiquetas demasiado generales para elegir ánimo
 const STOP = Symbol('stop');
@@ -18,7 +19,7 @@ export const TOP = 16;
  */
 @Component({
   selector: 'app-picker',
-  imports: [OwnLibrary],
+  imports: [OwnLibrary, Roulette],
   templateUrl: './picker.html',
   styleUrl: './picker.css',
 })
