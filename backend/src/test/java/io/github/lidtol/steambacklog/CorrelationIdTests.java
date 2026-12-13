@@ -1,6 +1,7 @@
 package io.github.lidtol.steambacklog;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -62,10 +63,10 @@ class CorrelationIdTests {
     /** El caso de la defensa: un 500 en el que el cliente solo ve el id, y con él se encuentra la traza en el log. */
     @Test
     void conElIdDeUn500SeEncuentraLaTrazaEnElLog(CapturedOutput log) throws Exception {
-        String id = mvc.perform(get("/api/test-errors/boom"))
+        String id = mvc.perform(get("/api/test-errors/boom").with(user("76561198000000003")))
                 .andExpect(status().isInternalServerError())
                 .andReturn().getResponse().getHeader(CorrelationIdFilter.HEADER);
-        mvc.perform(get("/api/test-errors/boom"))
+        mvc.perform(get("/api/test-errors/boom").with(user("76561198000000003")))
                 .andExpect(jsonPath("$.correlationId").exists());
 
         assertThat(log.getOut()).containsPattern("ERROR \\[" + id + "\\] .*Error inesperado");
