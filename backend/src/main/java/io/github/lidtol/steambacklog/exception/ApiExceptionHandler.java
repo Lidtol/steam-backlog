@@ -46,6 +46,10 @@ class ApiExceptionHandler {
             case SteamUnavailableException x -> 502;
         };
         Integer retryAfter = e instanceof SteamRateLimitedException limited ? limited.retryAfter() : null;
+        // Un fallo de Steam no es culpa del usuario ni un error nuestro, pero hay que poder encontrarlo en el log: con el
+        // X-Correlation-ID de la respuesta se llega a esta línea. WARN, porque la aplicación sigue funcionando.
+        if (e instanceof SteamUnavailableException) log.warn("Steam no responde (502): {}", e.getMessage());
+        if (e instanceof SteamRateLimitedException) log.warn("Steam limita las peticiones (429): reintentar en {} s", retryAfter);
         ResponseEntity.BodyBuilder res = ResponseEntity.status(status);
         if (retryAfter != null) res.header(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfter));
         return res.body(new ApiError(e.getMessage(), retryAfter, CorrelationIdFilter.current()));
