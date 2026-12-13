@@ -95,7 +95,7 @@ class ErrorHandlingTests {
 
     @Test
     void unParametroObligatorioQueFaltaDaUn400() throws Exception {
-        mvc.perform(get("/api/test-errors/required"))
+        mvc.perform(get("/api/test-errors/required").with(authentication(as(COOP))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Falta el parámetro «name»."));
     }
@@ -112,7 +112,7 @@ class ErrorHandlingTests {
     /** Un choque con una restricción única es un conflicto (409), y el SQL no sale de la aplicación. */
     @Test
     void unaViolacionDeIntegridadDaUn409SinDetallesDeLaBase() throws Exception {
-        mvc.perform(get("/api/test-errors/integrity"))
+        mvc.perform(get("/api/test-errors/integrity").with(authentication(as(COOP))))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value(containsString("Recarga la página")))
                 .andExpect(content().string(not(containsString("uk_game_status"))));
@@ -121,7 +121,7 @@ class ErrorHandlingTests {
     /** Un 429 de Steam lleva la espera en el JSON y en la cabecera, igual que el del límite por IP. */
     @Test
     void unLimiteDeSteamMandaRetryAfter() throws Exception {
-        mvc.perform(get("/api/test-errors/limited"))
+        mvc.perform(get("/api/test-errors/limited").with(authentication(as(COOP))))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(header().string("Retry-After", "120"))
                 .andExpect(jsonPath("$.retryAfter").value(120));
@@ -130,7 +130,7 @@ class ErrorHandlingTests {
     /** Lo inesperado da un 500 genérico: ni el mensaje de la excepción ni la traza llegan al cliente. */
     @Test
     void unErrorInesperadoDaUn500SinDetallesInternos() throws Exception {
-        String body = mvc.perform(get("/api/test-errors/boom"))
+        String body = mvc.perform(get("/api/test-errors/boom").with(authentication(as(COOP))))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.error").value("Algo ha fallado en el servidor. Inténtalo de nuevo en un rato."))
                 .andReturn().getResponse().getContentAsString();
@@ -140,7 +140,7 @@ class ErrorHandlingTests {
     /** El manejador genérico no convierte en 500 los errores normales de Spring: una ruta que no existe sigue siendo 404. */
     @Test
     void unaRutaQueNoExisteSigueSiendoUn404() throws Exception {
-        mvc.perform(get("/api/no-existe"))
+        mvc.perform(get("/api/no-existe").with(authentication(as(COOP))))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("No existe esa dirección."));
     }
