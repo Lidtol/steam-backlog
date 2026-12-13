@@ -24,7 +24,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Quién puede hacer qué.
  * <ul>
- *   <li>Lo público de Steam (bibliotecas, logros, etiquetas, duraciones) se puede consultar sin sesión.</li>
+ *   <li>Lo público de Steam (bibliotecas, logros, etiquetas, duraciones) se puede consultar sin sesión. Son las rutas
+ *       de {@link #PUBLIC_API}; el resto de /api exige sesión, también las que se añadan en el futuro.</li>
  *   <li>Guardar estados y duelos, las recomendaciones, las estadísticas y los datos de tu biblioteca exigen haber iniciado sesión con Steam,
  *       y siempre trabajan con el SteamID de la sesión.</li>
  *   <li>La sesión va en una cookie, así que las peticiones que cambian algo (POST, PUT, DELETE) llevan además un
@@ -37,15 +38,27 @@ import tools.jackson.databind.json.JsonMapper;
 @EnableConfigurationProperties(RateLimitProperties.class)
 public class SecurityConfig {
 
+    /**
+     * Las únicas rutas de la API que se pueden usar sin sesión: iniciar sesión y consultar lo público de Steam. Cada
+     * una se puede comprobar en Steam sin iniciar sesión, así que no enseñan nada que no sea ya público.
+     */
+    static final String[] PUBLIC_API = {
+            "/api/auth/**",
+            "/api/resolve", "/api/games", "/api/games/status", "/api/achievements", "/api/storeinfo", "/api/tags",
+            "/api/durations",
+    };
+
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, JsonMapper json, RateLimiter limiter) throws Exception {
         http
                 // lo primero de todo: una petición rechazada no llega a tocar la sesión ni el token CSRF
                 .addFilterBefore(new RateLimitFilter(limiter, json), SecurityContextHolderFilter.class)
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/state", "/api/status", "/api/dismissed", "/api/duels", "/api/recommendations/**", "/api/stats/**",
-                                "/api/library/**", "/api/me")
-                        .authenticated()
+                        // Lo público de la API se nombra uno a uno. Todo lo demás bajo /api exige sesión: un endpoint
+                        // nuevo que se olvide añadir aquí queda privado (cerrado por defecto), no abierto a cualquiera.
+                        .requestMatchers(PUBLIC_API).permitAll()
+                        .requestMatchers("/api/**").authenticated()
+                        // fuera de /api: el Angular, sus rutas y estáticos, y Swagger UI (solo en local)
                         .anyRequest().permitAll())
                 .csrf(csrf -> csrf.spa())
                 .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)

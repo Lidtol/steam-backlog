@@ -58,6 +58,21 @@ class SecurityTests {
                 .andExpect(cookie().exists("XSRF-TOKEN")); // Angular lo necesita antes del primer POST
     }
 
+    /**
+     * Cerrado por defecto: una ruta de /api que no está en la lista de públicas pide sesión aunque nadie se haya
+     * acordado de protegerla. Sin sesión ni siquiera se sabe si existe (401, no 404). Fuera de /api (el Angular y sus
+     * rutas) todo sigue siendo público.
+     */
+    @Test
+    void loQueNoSeNombraComoPublicoEnLaApiPideSesion() throws Exception {
+        mvc.perform(get("/api/endpoint-nuevo-sin-proteger"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error", containsString("Inicia sesión")));
+        mvc.perform(get("/api/library/catalog")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/endpoint-nuevo-sin-proteger").with(authentication(as(MEOW)))).andExpect(status().isNotFound());
+        mvc.perform(get("/biblioteca")).andExpect(status().isOk());
+    }
+
     @Test
     void sinSesionNoSePuedeVerNiCambiarElEstado() throws Exception {
         mvc.perform(get("/api/state"))
