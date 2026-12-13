@@ -76,6 +76,12 @@
 			<artifactId>spring-boot-starter-security-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- @DataJpaTest: prueba los repositorios sin levantar la web ni los servicios -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-jpa-test</artifactId>
+			<scope>test</scope>
+		</dependency>
 		<!-- Esperar a lo que pasa en segundo plano (el enriquecimiento) sin Thread.sleep fijos -->
 		<dependency>
 			<groupId>org.awaitility</groupId>
