@@ -76,6 +76,38 @@ describe('Picker', () => {
     expect(picker.queue().map((g: { appid: number }) => g.appid)).toEqual([b.appid, a.appid]);
   });
 
+  it('con el tiempo elegido solo entran los juegos que el servidor dice que caben', async () => {
+    await mine({ status: { 2: 'pasado' } });
+    const fixture = TestBed.createComponent(Picker);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const select = el.querySelector<HTMLSelectElement>('.pk-time select')!;
+    select.value = '1'; // una tarde
+    select.dispatchEvent(new Event('change'));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const picker = fixture.componentInstance as any;
+    expect(picker.available()).toBe(4);
+
+    const run: Promise<void> = picker.startRun('');
+    const req = http.expectOne('/api/recommendations/backlog?short=false&hours=4');
+    req.flush([{ appid: 3, score: 1, affinity: 1, reasons: [], duration: 2 }]); // el 1 no cabe
+    await run;
+    expect(picker.pool()).toEqual({ size: 1, of: 2, scored: true });
+    expect(picker.queue().map((g: { appid: number }) => g.appid)).toEqual([3]);
+  });
+
+  it('si no cabe ninguno lo dice y no empieza el torneo', async () => {
+    await mine({ status: { 2: 'pasado' } });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const picker = TestBed.createComponent(Picker).componentInstance as any;
+    picker.available.set(4);
+    const run: Promise<void> = picker.startRun('');
+    http.expectOne('/api/recommendations/backlog?short=false&hours=4').flush([]);
+    await run;
+    expect(picker.view()).toBe('setup');
+    expect(picker.progress()).toContain('Ninguno de esos juegos cabe');
+  });
+
   it('sin candidatos lo explica y no deja empezar un torneo', async () => {
     const done = { 1: 'pasado', 2: 'pasado', 3: 'abandonado' };
     await mine({ status: done }, done);

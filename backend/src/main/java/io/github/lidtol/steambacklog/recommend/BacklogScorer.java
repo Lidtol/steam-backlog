@@ -122,6 +122,20 @@ public final class BacklogScorer {
         return new TasteProfile.Game(it.appid(), it.minutes(), it.status(), it.lastPlayed());
     }
 
+    /** Horas que le quedan: la duración estimada menos lo jugado, nunca menos de 0. null si no se sabe lo que dura. */
+    public static Double hoursLeft(Item it) {
+        return it.duration() == null ? null : Math.max(0, it.duration() - it.minutes() / 60.0);
+    }
+
+    /**
+     * Si cabe en las {@code hours} que tienes para jugar. Lo que no se sabe cuánto dura cabe: descartarlo dejaría
+     * fuera casi todo en una biblioteca recién cargada, y el selector ya lo avisa.
+     */
+    public static boolean fits(Item it, double hours) {
+        Double left = hoursLeft(it);
+        return left == null || left <= hours;
+    }
+
     /** Entre 0 y 1: más cuanto menos le queda. Lo que ya has jugado se descuenta de la duración. */
     static double shortness(Item it) {
         if (it.duration() == null) return UNKNOWN_SHORTNESS;

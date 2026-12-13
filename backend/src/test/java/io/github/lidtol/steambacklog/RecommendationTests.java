@@ -106,12 +106,36 @@ class RecommendationTests {
     void ordenaElBacklogPorAfinidad() {
         api.games(MEOW, MEOW);
         EnrichmentWait.untilDone(enrichment, MEOW); // las etiquetas llegan en segundo plano
-        List<BacklogGameDto> out = recommendations.backlog(MEOW, 0, false);
+        List<BacklogGameDto> out = recommendations.backlog(MEOW, 0, false, null);
         List<Long> ids = out.stream().map(BacklogGameDto::appid).toList();
         // Hades II se parece a Hades (120 h) y Monster Train a Slay the Spire y Balatro; Portal 2 no se parece a nada
         assertThat(ids.indexOf(1145350L)).isLessThan(ids.indexOf(620L));
         assertThat(ids.indexOf(1102190L)).isLessThan(ids.indexOf(620L));
         assertThat(out.get(ids.indexOf(1145350L)).reasons()).contains("Roguelike");
+    }
+
+    /**
+     * Con poco tiempo solo salen los juegos a los que les queda como mucho ese tiempo (o de duración desconocida); con
+     * tiempo de sobra, los mismos que sin límite.
+     */
+    @Test
+    void conPocoTiempoSoloSalenLosQueCaben() {
+        api.games(MEOW, MEOW);
+        EnrichmentWait.untilDone(enrichment, MEOW);
+        Map<Long, Long> minutes = owned.findBySteamid(MEOW).stream()
+                .collect(java.util.stream.Collectors.toMap(OwnedGame::getAppid, OwnedGame::getMinutes));
+        List<BacklogGameDto> all = recommendations.backlog(MEOW, 0, false, null);
+        List<BacklogGameDto> evening = recommendations.backlog(MEOW, 0, false, 4.0);
+
+        assertThat(evening).allSatisfy(g -> {
+            if (g.duration() != null) assertThat(g.duration() - minutes.get(g.appid()) / 60.0).isLessThanOrEqualTo(4.0);
+        });
+        List<Long> kept = evening.stream().map(BacklogGameDto::appid).toList();
+        assertThat(all).filteredOn(g -> !kept.contains(g.appid()))
+                .isNotEmpty() // alguno no cabe en una tarde
+                .allSatisfy(g -> assertThat(g.duration() - minutes.get(g.appid()) / 60.0).isGreaterThan(4.0));
+        assertThat(recommendations.backlog(MEOW, 0, false, 1000.0)).extracting(BacklogGameDto::appid)
+                .containsExactlyInAnyOrderElementsOf(all.stream().map(BacklogGameDto::appid).toList());
     }
 
     @Test

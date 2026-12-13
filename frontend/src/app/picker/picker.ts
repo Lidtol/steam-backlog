@@ -11,6 +11,13 @@ const HIDE = new Set(['Singleplayer', 'Multiplayer']); // etiquetas demasiado ge
 const STOP = Symbol('stop');
 /** Juegos que entran en el torneo: los de más afinidad según el servidor (16 → 15 duelos para el primero). */
 export const TOP = 16;
+/** Tiempo que tienes para jugar: texto del selector y horas que se mandan al servidor (null: sin límite). */
+export const TIMES: [string, number | null][] = [
+  ['Sin límite', null],
+  ['Una tarde (≈ 4 h)', 4],
+  ['Un fin de semana (≈ 12 h)', 12],
+  ['Una semana (≈ 30 h)', 30],
+];
 
 /**
  * ¿Qué juego me apetece pasarme ahora? El servidor puntúa los candidatos (etiquetas, horas, reseñas y duelos
@@ -33,6 +40,9 @@ export class Picker implements OnDestroy {
   protected readonly progress = signal('');
   /** Favorecer los juegos a los que les queda poco para acabar (según la duración estimada). */
   protected readonly preferShort = signal(false);
+  protected readonly times = TIMES;
+  /** Horas que tienes para jugar (null: sin límite). Solo entran los juegos a los que les queda como mucho eso. */
+  protected readonly available = signal<number | null>(null);
   protected readonly duel = signal<{ a: Game; b: Game; n: number } | null>(null);
   /** Por qué se recomienda cada juego (etiquetas), según la última puntuación del servidor. */
   private readonly reasons = signal<Record<number, string[]>>({});
@@ -86,6 +96,10 @@ export class Picker implements OnDestroy {
     const of = pool.length;
     const scored = await this.byAffinity(pool);
     if (scored) pool = scored.slice(0, TOP);
+    if (!pool.length) {
+      this.progress.set('Ninguno de esos juegos cabe en el tiempo que tienes. Prueba con más tiempo.');
+      return;
+    }
     this.pool.set({ size: pool.length, of, scored: !!scored });
     shuffle(pool); // el torneo no depende del orden, pero así los primeros duelos no son siempre los mismos
     this.store.queue.set([]);
@@ -115,20 +129,24 @@ export class Picker implements OnDestroy {
   }
 
   /**
-   * Ordena el grupo de más a menos afinidad según el servidor. Si el servidor falla, devuelve null y el torneo se
-   * hace con todos, como antes.
+   * Ordena el grupo de más a menos afinidad según el servidor y, si has dicho cuánto tiempo tienes, quita lo que no
+   * cabe. Si el servidor falla, devuelve null y el torneo se hace con todos, como antes.
    */
   private async byAffinity(pool: Game[]): Promise<Game[] | null> {
     this.progress.set('Calculando afinidad…');
     try {
+      const hours = this.available();
       const scores = await this.api.get<Scored[]>('/api/recommendations/backlog', {
         short: String(this.preferShort()),
+        ...(hours ? { hours: String(hours) } : {}),
       });
       this.progress.set('');
       const pos = new Map(scores.map((s, i) => [s.appid, i]));
       this.reasons.set(Object.fromEntries(scores.map((s) => [s.appid, s.reasons])));
+      // con tiempo limitado, lo que el servidor no devuelve es que no cabe
+      const fits = hours ? pool.filter((g) => pos.has(g.appid)) : pool;
       // los que el servidor no puntúa (p. ej. estado cambiado hace un momento) van al final
-      return [...pool].sort((a, b) => (pos.get(a.appid) ?? 1e9) - (pos.get(b.appid) ?? 1e9));
+      return [...fits].sort((a, b) => (pos.get(a.appid) ?? 1e9) - (pos.get(b.appid) ?? 1e9));
     } catch (err) {
       this.progress.set(`Sin afinidad (${(err as Error).message}): entran todos los juegos.`);
       return null;

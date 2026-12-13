@@ -96,6 +96,14 @@ class ValidationTests {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"0", "-3", "1001"})
+    void horasFueraDeRangoDaUn400(String hours) throws Exception {
+        mvc.perform(get("/api/recommendations/backlog").param("hours", hours).with(authentication(as(MEOW))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("hours debe estar entre 0,5 y 1000."));
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"-0.1", "1.5", "NaN"})
     void exploreFueraDeRangoDaUn400(String explore) throws Exception {
         mvc.perform(get("/api/recommendations/backlog").param("explore", explore).with(authentication(as(MEOW))))
