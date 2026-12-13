@@ -75,12 +75,12 @@ class RecommendationTests {
         state.setStatus(user, "620", new StatusBody("abandonado")); // se actualiza, no se duplica
         state.setStatus(user, "413150", new StatusBody("jugando"));
         state.setStatus(user, "413150", new StatusBody("")); // vacío: se borra
-        state.saveDuel(user, new DuelBody(620, 413150, 620));
+        state.saveDuel(user, new DuelBody(620L, 413150L, 620L));
         assertThat(state.state(user)).isEqualTo(new StateDto(Map.of(620L, "abandonado"), Map.of("620|413150", 620L)));
 
         assertThatThrownBy(() -> state.setStatus(user, "620", new StatusBody("regular")))
                 .isInstanceOf(InvalidDataException.class);
-        assertThatThrownBy(() -> state.saveDuel(user, new DuelBody(1, 2, 3))).isInstanceOf(InvalidDataException.class);
+        assertThatThrownBy(() -> state.saveDuel(user, new DuelBody(1L, 2L, 3L))).isInstanceOf(InvalidDataException.class);
     }
 
     @Test

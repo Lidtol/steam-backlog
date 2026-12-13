@@ -5,6 +5,7 @@ import io.github.lidtol.steambacklog.dto.ApiError;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import java.util.List;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSourceResolvable;
@@ -19,6 +20,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.exc.StreamReadException;
+import tools.jackson.databind.exc.MismatchedInputException;
 
 /**
  * Convierte los errores en el JSON que espera el frontend: { "error": "...", "retryAfter": 300 }.
@@ -66,9 +70,31 @@ class ApiExceptionHandler {
         return error(400, "Falta el parámetro «" + e.getParameterName() + "».");
     }
 
-    /** El cuerpo no es JSON o no encaja con lo que espera el endpoint. El detalle de Jackson no ayuda al usuario. */
+    /**
+     * El cuerpo no se puede leer. Se distinguen tres casos, porque cada uno se corrige de una forma distinta:
+     * <ul>
+     *   <li>no hay cuerpo;</li>
+     *   <li>el texto no es JSON (una coma de más, unas comillas sin cerrar...);</li>
+     *   <li>el JSON está bien escrito, pero un campo tiene el tipo equivocado ({@code "a": "quizas"} donde va un
+     *       número): se dice qué campo es.</li>
+     * </ul>
+     * Los campos que faltan no llegan aquí: los DTO usan envoltorios con {@code @NotNull}, así que llegan como null y
+     * los rechaza la validación con su propio mensaje. El texto de Jackson no se enseña: no ayuda al usuario y
+     * describe clases internas.
+     */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<ApiError> unreadableBody(HttpMessageNotReadableException e) {
+        Throwable cause = e.getMostSpecificCause();
+        if (cause instanceof StreamReadException) {
+            return error(400, "Los datos enviados no son un JSON válido: revisa comas, comillas y llaves.");
+        }
+        if (cause instanceof MismatchedInputException mismatch) {
+            String field = mismatch.getPath().stream().map(JacksonException.Reference::getPropertyName)
+                    .filter(name -> name != null).collect(Collectors.joining("."));
+            if (!field.isEmpty()) return error(400, "El campo «" + field + "» " + expected(mismatch.getTargetType()) + ".");
+            return error(400, "Los datos enviados no tienen la forma esperada.");
+        }
+        if (cause == e) return error(400, "Falta el cuerpo de la petición (un JSON).");
         return error(400, "Los datos enviados no son un JSON válido.");
     }
 
@@ -117,7 +143,11 @@ class ApiExceptionHandler {
     ResponseEntity<ApiError> unexpected(Exception e) {
         if (e instanceof ErrorResponse spring) {
             int status = spring.getStatusCode().value();
-            return error(status, status == 404 ? "No existe esa dirección." : "Petición no válida (código " + status + ").");
+            // Las cabeceras que Spring ya había preparado se conservan: el 405 tiene que decir en Allow qué métodos
+            // acepta esa ruta (RFC 9110, 15.5.6), y el 415 en Accept qué tipos sabe leer.
+            return ResponseEntity.status(status).headers(spring.getHeaders())
+                    .body(new ApiError(status == 404 ? "No existe esa dirección." : "Petición no válida (código " + status + ").",
+                            null, CorrelationIdFilter.current()));
         }
         log.error("Error inesperado", e);
         return error(500, "Algo ha fallado en el servidor. Inténtalo de nuevo en un rato.");
@@ -131,6 +161,9 @@ class ApiExceptionHandler {
     private static String expected(Class<?> type) {
         if (type == null) return "no tiene un valor válido";
         if (type == boolean.class || type == Boolean.class) return "tiene que ser verdadero o falso (true o false)";
+        if (type == long.class || type == Long.class || type == int.class || type == Integer.class) {
+            return "tiene que ser un número entero";
+        }
         if (type.isPrimitive() || Number.class.isAssignableFrom(type)) return "tiene que ser un número";
         return "no tiene un valor válido";
     }
