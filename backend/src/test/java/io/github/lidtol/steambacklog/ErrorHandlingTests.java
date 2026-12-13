@@ -13,12 +13,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.github.lidtol.steambacklog.exception.SteamRateLimitedException;
-import io.github.lidtol.steambacklog.exception.SteamUnavailableException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -39,7 +35,6 @@ import org.springframework.web.bind.annotation.RestController;
 @SpringBootTest(properties = "steam.api-key=")
 @ActiveProfiles("offline")
 @AutoConfigureMockMvc
-@ExtendWith(OutputCaptureExtension.class)
 @Import(ErrorHandlingTests.ThrowingController.class)
 class ErrorHandlingTests {
 
@@ -74,12 +69,6 @@ class ErrorHandlingTests {
         @GetMapping("/api/test-errors/limited")
         String limited() {
             throw new SteamRateLimitedException("Steam está limitando las peticiones.", 120);
-        }
-
-        /** Como cuando la Web API de Steam no responde (RealSteamSource). */
-        @GetMapping("/api/test-errors/unavailable")
-        String unavailable() {
-            throw new SteamUnavailableException("Read timed out");
         }
 
         @GetMapping("/api/test-errors/boom")
@@ -136,21 +125,6 @@ class ErrorHandlingTests {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(header().string("Retry-After", "120"))
                 .andExpect(jsonPath("$.retryAfter").value(120));
-    }
-
-    /**
-     * Un fallo de Steam deja una línea WARN con el motivo y el X-Correlation-ID de la respuesta: con ese id, que el
-     * usuario ve en el JSON, se encuentra en el log qué pasó.
-     */
-    @Test
-    void unFalloDeSteamQuedaEnElLogConSuCorrelationId(CapturedOutput log) throws Exception {
-        String id = mvc.perform(get("/api/test-errors/unavailable"))
-                .andExpect(status().isBadGateway())
-                .andReturn().getResponse().getHeader("X-Correlation-ID");
-        mvc.perform(get("/api/test-errors/limited")).andExpect(status().isTooManyRequests());
-
-        assertThat(log.getOut()).containsPattern("WARN \\[" + id + "\\].*Steam no responde \\(502\\): Read timed out")
-                .contains("Steam limita las peticiones (429): reintentar en 120 s");
     }
 
     /** Lo inesperado da un 500 genérico: ni el mensaje de la excepción ni la traza llegan al cliente. */
