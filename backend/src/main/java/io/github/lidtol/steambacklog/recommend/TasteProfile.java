@@ -17,6 +17,12 @@ public final class TasteProfile {
     /** Un juego tuyo: horas, estado (null si no se sabe) y última partida en segundos desde 1970 (0 si no se sabe). */
     public record Game(long appid, long minutes, Status status, long lastPlayed) {}
 
+    /**
+     * Lo que pesa en el perfil un «me gusta» (suma) o un «no me interesa» (resta): como unas 10 h jugadas. Bastante
+     * para mover a los parecidos, sin que una opinión pese más que lo que de verdad juegas.
+     */
+    public static final double FEEDBACK_WEIGHT = Math.log1p(10);
+
     /** En cuántos días pierde la mitad de su peso en el perfil un juego que no abres. */
     static final double HALF_LIFE_DAYS = 180;
 
@@ -49,6 +55,22 @@ public final class TasteProfile {
         Map<String, Double> profile = new HashMap<>();
         for (Game g : games) profile = Sparse.plus(profile, weight(g, now), vectors.getOrDefault(g.appid(), Map.of()));
         return profile;
+    }
+
+    /**
+     * El perfil con tus opiniones: cada «me gusta» suma el vector del juego y cada «no me interesa» lo resta, con
+     * {@link #FEEDBACK_WEIGHT}. Los juegos sin vector (sin etiquetas conocidas) no cambian nada.
+     *
+     * @param feedback appid → 1 (me gusta) o -1 (no me interesa)
+     */
+    public static Map<String, Double> withFeedback(Map<String, Double> profile, Map<Long, Integer> feedback,
+                                                   Map<Long, Map<String, Double>> vectors) {
+        Map<String, Double> out = profile;
+        for (var e : feedback.entrySet()) {
+            Map<String, Double> v = vectors.get(e.getKey());
+            if (v != null) out = Sparse.plus(out, FEEDBACK_WEIGHT * Integer.signum(e.getValue()), v);
+        }
+        return out;
     }
 
     /**

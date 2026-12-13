@@ -28,6 +28,11 @@ export class Similar {
   protected readonly loading = signal(false);
   protected readonly error = signal('');
   protected readonly result = signal<SimilarResult | null>(last?.result ?? null);
+  /** Tus «me gusta» y «no me interesa» (appid → like o dislike). */
+  protected readonly opinions = signal<Record<number, 'like' | 'dislike'>>({});
+  /** El último que has quitado con «No me interesa», para poder deshacerlo. */
+  protected readonly removed = signal<{ game: Suggestion; index: number } | null>(null);
+  protected readonly feedbackError = signal('');
 
   constructor() {
     // en cuanto tu biblioteca esté cargada (al recargar en /descubrir tarda un momento), salvo que ya se calculara
@@ -41,6 +46,8 @@ export class Similar {
     const steamid = this.store.steamid();
     this.loading.set(true);
     this.error.set('');
+    this.removed.set(null);
+    void this.loadOpinions();
     try {
       const result = await this.api.get<SimilarResult>('/api/recommendations/similar');
       if (steamid !== this.store.steamid()) return;
@@ -51,6 +58,77 @@ export class Similar {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  /** Sin ellas solo se pierde que «Me gusta» salga marcado: la lista se ve igual. */
+  private async loadOpinions() {
+    try {
+      this.opinions.set(await this.api.get<Record<number, 'like' | 'dislike'>>('/api/feedback'));
+    } catch {
+      this.opinions.set({});
+    }
+  }
+
+  /** «Me gusta»: lo marca o, si ya lo estaba, lo desmarca. Cuenta para las próximas recomendaciones. */
+  protected async like(s: Suggestion) {
+    const was = this.opinions()[s.appid];
+    const now = was === 'like' ? '' : 'like';
+    this.setOpinion(s.appid, now);
+    if (!(await this.save(s.appid, now))) this.setOpinion(s.appid, was ?? '');
+  }
+
+  /** «No me interesa»: lo quita de la lista y no volverá a recomendarse (se puede deshacer). */
+  protected async dislike(s: Suggestion) {
+    const r = this.result();
+    if (!r) return;
+    const index = r.games.findIndex((g) => g.appid === s.appid);
+    this.setGames(r.games.filter((g) => g.appid !== s.appid));
+    this.setOpinion(s.appid, 'dislike');
+    this.removed.set({ game: s, index });
+    if (!(await this.save(s.appid, 'dislike'))) this.restore(); // no llegó a guardarse: nada que deshacer allí
+  }
+
+  /** Deshace el último «No me interesa»: vuelve a su sitio y se quita la opinión. */
+  protected async undo() {
+    const game = this.restore();
+    if (game) await this.save(game.appid, '');
+  }
+
+  /** Vuelve a poner en la lista el último quitado (solo aquí, sin tocar el servidor). */
+  private restore(): Suggestion | null {
+    const removed = this.removed();
+    const r = this.result();
+    if (!removed || !r) return null;
+    this.removed.set(null);
+    const games = [...r.games];
+    games.splice(Math.min(removed.index, games.length), 0, removed.game);
+    this.setGames(games);
+    this.setOpinion(removed.game.appid, '');
+    return removed.game;
+  }
+
+  private async save(appid: number, opinion: string) {
+    try {
+      await this.api.put('/api/feedback', { opinion }, { appid: String(appid) });
+      this.feedbackError.set('');
+      return true;
+    } catch (err) {
+      this.feedbackError.set(`No se ha podido guardar tu opinión: ${(err as Error).message}`);
+      return false;
+    }
+  }
+
+  private setOpinion(appid: number, opinion: 'like' | 'dislike' | '') {
+    this.opinions.update(({ [appid]: _, ...rest }) => (opinion ? { ...rest, [appid]: opinion } : rest));
+  }
+
+  /** Cambia la lista que se ve y la guardada para volver a la pantalla. */
+  private setGames(games: Suggestion[]) {
+    const r = this.result();
+    if (!r) return;
+    const result = { ...r, games };
+    this.result.set(result);
+    if (last?.steamid === this.store.steamid()) last = { ...last, result };
   }
 
   protected players(s: Suggestion) {

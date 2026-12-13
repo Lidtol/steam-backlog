@@ -8,6 +8,7 @@ Carga tu biblioteca de Steam y mira de un vistazo cuántos juegos tienes, cuánt
 - **Frontend:** Angular.
 - **Inicias sesión con Steam** (OpenID: inicias sesión en la propia web de Steam, la app nunca ve tu contraseña). Al entrar se carga tu biblioteca.
 - También puedes ver la biblioteca pública de cualquiera (SteamID64, URL de perfil o nombre de usuario), pero en **modo lectura**: solo puedes cambiar estados y pedir recomendaciones de la tuya.
+- En las recomendaciones puedes decir **«Me gusta»** o **«No me interesa»** (`PUT /api/feedback`). Las dos opiniones entran en tu perfil de gustos con el peso de unas 10 h jugadas (suman o restan las etiquetas del juego), así que suben o bajan los juegos parecidos en los dos recomendadores. Lo que no te interesa deja de recomendarse.
 - Cada juego tiene un estado: **sin tocar**, **pendiente**, **jugando**, **pasado**, **abandonado** o **sin final**. Si no eliges ninguno, se deduce: 0 horas → sin tocar; 100 % de logros → pasado; el resto → pendiente.
 - Cada juego muestra **cuándo lo jugaste por última vez** (`rtime_last_played`) y su **duración estimada**. Si un juego lleva más de 6 meses en «jugando» sin abrirlo, la app te pregunta si lo has abandonado.
 - **Estadísticas:** cómo evoluciona tu backlog (se guarda una foto al día), horas por etiqueta y juegos por año de última partida.

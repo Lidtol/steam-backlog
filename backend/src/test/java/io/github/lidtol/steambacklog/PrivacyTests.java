@@ -100,6 +100,7 @@ class PrivacyTests {
                 values (?, 620, 90, 'pending', 0, current_timestamp)""", ME);
         state.saveDuel(ME, 620, 413150, 620);
         state.dismissEndless(ME, 620);
+        jdbc.update("insert into game_feedback (steamid, appid, opinion) values (?, 1145350, -1)", ME);
         stats.saveToday(ME);
         for (String table : tablesWithSteamid()) {
             assertThat(jdbc.queryForObject("select count(*) from " + table + " where steamid = ?", Integer.class, ME))

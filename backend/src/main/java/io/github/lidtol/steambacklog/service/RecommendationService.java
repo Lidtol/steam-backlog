@@ -50,13 +50,14 @@ public class RecommendationService {
     private final OwnedGameRepository owned;
     private final GameCatalog catalog;
     private final EnrichmentService enrichment;
+    private final FeedbackService feedback;
     private final int minCommonGames;
     private final double hybridK;
     private final long minReviews;
 
     RecommendationService(LibraryService libraries, StatusService statuses, DurationService durations,
                           DuelRepository duels, GameStatusRepository gameStatuses, OwnedGameRepository owned,
-                          GameCatalog catalog, EnrichmentService enrichment,
+                          GameCatalog catalog, EnrichmentService enrichment, FeedbackService feedback,
                           @Value("${app.similar.min-common-games:" + SimilarScorer.MIN_COMMON_GAMES + "}") int minCommonGames,
                           @Value("${app.hybrid.k:" + HybridScorer.K + "}") double hybridK,
                           @Value("${app.content.min-reviews:" + MIN_REVIEWS + "}") long minReviews) {
@@ -68,6 +69,7 @@ public class RecommendationService {
         this.owned = owned;
         this.catalog = catalog;
         this.enrichment = enrichment;
+        this.feedback = feedback;
         this.minCommonGames = Math.max(1, minCommonGames);
         this.hybridK = Math.max(0, hybridK);
         this.minReviews = Math.max(0, minReviews);
@@ -101,7 +103,8 @@ public class RecommendationService {
         List<DuelResult> results = duels.findBySteamid(steamid).stream()
                 .map(d -> new DuelResult(d.getWinner(), d.getLoser()))
                 .toList();
-        return BacklogScorer.score(items, results, explore, preferShort, Instant.now(), new Random());
+        return BacklogScorer.score(items, results, explore, preferShort, feedback.opinions(steamid), Instant.now(),
+                new Random());
     }
 
     /**
@@ -148,26 +151,31 @@ public class RecommendationService {
         if (!all.isEmpty()) owned.owners(all).forEach(c -> owners.put(c.appid(), (int) c.profiles()));
         Popularity popularity = new Popularity((int) owned.profilesWithGames(), id -> owners.getOrDefault(id, 0));
 
+        Map<Long, Integer> opinions = feedback.opinions(steamid);
         Set<Long> notGames = catalog.notGames(candidates);
         Set<Long> withTags = new HashSet<>(candidates);
         library.forEach(g -> withTags.add(g.getAppid()));
         Map<Long, List<String>> tags = new HashMap<>(catalog.tagsOf(withTags));
         Function<Long, List<String>> tagsOf = id -> tags.getOrDefault(id, List.of());
+        // lo que no te interesa no se recomienda, venga de donde venga
         SimilarScorer.Result collab = SimilarScorer.recommend(mine, abandoned, others, popularity,
-                id -> !notGames.contains(id), tagsOf, SIMILAR_LIMIT * HybridScorer.POOL);
+                id -> !notGames.contains(id) && opinions.getOrDefault(id, 0) >= 0, tagsOf,
+                SIMILAR_LIMIT * HybridScorer.POOL);
 
         // Por contenido: candidatos que comparten alguna etiqueta con lo que has jugado (y no abandonado)
         Set<String> myTags = new HashSet<>();
         liked.forEach(id -> myTags.addAll(tagsOf.apply(id)));
         List<AppName> fromCatalog = catalog.contentCandidates(steamid, myTags, minReviews, CONTENT_CANDIDATES);
-        tags.putAll(catalog.tagsOf(fromCatalog.stream().map(AppName::appid).toList()));
+        Set<Long> moreTags = new HashSet<>(opinions.keySet());
+        fromCatalog.forEach(g -> moreTags.add(g.appid()));
+        tags.putAll(catalog.tagsOf(moreTags));
         List<Candidate> catalogGames = fromCatalog.stream()
                 .map(g -> new Candidate(g.appid(), g.name(), tagsOf.apply(g.appid())))
                 .toList();
         List<TasteProfile.Game> games = library.stream()
                 .map(g -> new TasteProfile.Game(g.getAppid(), g.getMinutes(), status.get(g.getAppid()), g.getLastPlayed()))
                 .toList();
-        List<ContentScorer.Match> content = ContentScorer.recommend(games, tagsOf, catalogGames, Instant.now(),
+        List<ContentScorer.Match> content = ContentScorer.recommend(games, tagsOf, catalogGames, opinions, Instant.now(),
                 SIMILAR_LIMIT * HybridScorer.POOL);
 
         List<Played> likedGames = mine.stream().filter(p -> p.minutes() > 0 && !abandoned.contains(p.appid())).toList();

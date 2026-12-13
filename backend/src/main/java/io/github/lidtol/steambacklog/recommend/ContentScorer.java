@@ -42,15 +42,30 @@ public final class ContentScorer {
      */
     public static List<Match> recommend(List<TasteProfile.Game> mine, Function<Long, List<String>> tags,
                                         List<Candidate> candidates, Instant now, int limit) {
+        return recommend(mine, tags, candidates, Map.of(), now, limit);
+    }
+
+    /**
+     * Como {@link #recommend(List, Function, List, Instant, int)}, con tus «me gusta» y «no me interesa»: entran en el
+     * perfil ({@link TasteProfile#withFeedback}) y lo que no te interesa no se recomienda.
+     *
+     * @param feedback appid → 1 (me gusta) o -1 (no me interesa); {@code tags} tiene que saber también sus etiquetas
+     */
+    public static List<Match> recommend(List<TasteProfile.Game> mine, Function<Long, List<String>> tags,
+                                        List<Candidate> candidates, Map<Long, Integer> feedback, Instant now,
+                                        int limit) {
         Set<Long> owned = new HashSet<>();
         mine.forEach(g -> owned.add(g.appid()));
-        List<Candidate> fresh = candidates.stream().filter(c -> !owned.contains(c.appid())).toList();
+        List<Candidate> fresh = candidates.stream()
+                .filter(c -> !owned.contains(c.appid()) && feedback.getOrDefault(c.appid(), 0) >= 0)
+                .toList();
 
         Map<Long, List<String>> docs = new HashMap<>();
         mine.forEach(g -> docs.put(g.appid(), tags.apply(g.appid())));
+        feedback.keySet().forEach(id -> docs.putIfAbsent(id, tags.apply(id)));
         fresh.forEach(c -> docs.put(c.appid(), c.tags()));
         Map<Long, Map<String, Double>> vectors = TfIdf.vectors(docs);
-        Map<String, Double> profile = TasteProfile.of(mine, vectors, now);
+        Map<String, Double> profile = TasteProfile.withFeedback(TasteProfile.of(mine, vectors, now), feedback, vectors);
 
         List<Match> out = new ArrayList<>();
         for (Candidate c : fresh) {

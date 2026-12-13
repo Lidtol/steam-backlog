@@ -200,6 +200,51 @@ class ValidationTests {
                 .isEqualTo(413150L);
     }
 
+    /**
+     * «No me interesa» quita el juego del backlog recomendado; quitar la opinión lo devuelve. Se guarda también de
+     * juegos que no tienes, y una opinión inventada es un 400.
+     */
+    @Test
+    void lasOpinionesSeGuardanYQuitanLoQueNoTeInteresa() throws Exception {
+        mvc.perform(get("/api/games").param("steamid", MEOW)).andExpect(status().isOk());
+        String hades2 = "1145350";
+        java.util.function.Supplier<String> backlog = () -> {
+            try {
+                return mvc.perform(get("/api/recommendations/backlog").with(authentication(as(MEOW))))
+                        .andReturn().getResponse().getContentAsString();
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        };
+        assertThat(backlog.get()).contains("\"appid\":" + hades2);
+
+        try {
+            mvc.perform(put("/api/feedback").param("appid", hades2).with(authentication(as(MEOW))).with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"opinion\":\"dislike\"}"))
+                    .andExpect(status().isNoContent());
+            mvc.perform(put("/api/feedback").param("appid", "999999").with(authentication(as(MEOW))).with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"opinion\":\"like\"}"))
+                    .andExpect(status().isNoContent()); // un juego que no tiene
+            mvc.perform(get("/api/feedback").with(authentication(as(MEOW))))
+                    .andExpect(jsonPath("$['1145350']").value("dislike"))
+                    .andExpect(jsonPath("$['999999']").value("like"));
+            assertThat(backlog.get()).doesNotContain("\"appid\":" + hades2);
+
+            mvc.perform(put("/api/feedback").param("appid", hades2).with(authentication(as(MEOW))).with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"opinion\":\"meh\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("opinion tiene que ser like, dislike o vacía."));
+        } finally {
+            for (String appid : List.of(hades2, "999999")) {
+                mvc.perform(put("/api/feedback").param("appid", appid).with(authentication(as(MEOW))).with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON).content("{\"opinion\":\"\"}"))
+                        .andExpect(status().isNoContent());
+            }
+        }
+        assertThat(backlog.get()).contains("\"appid\":" + hades2);
+        mvc.perform(get("/api/feedback").with(authentication(as(MEOW)))).andExpect(jsonPath("$").isEmpty());
+    }
+
     @Test
     void sinBibliotecaGuardadaNoSeGuardaNada() throws Exception {
         String sinBiblioteca = "76561198000000093";
