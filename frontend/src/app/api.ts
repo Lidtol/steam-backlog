@@ -30,6 +30,16 @@ export interface Stats {
   lastPlayedByYear: { year: number; games: number }[];
 }
 
+/** Un reto del mes con lo conseguido hasta hoy según las fotos diarias. */
+export interface Challenge {
+  month: string;
+  kind: 'pasar' | 'horas' | 'reducir';
+  label: string;
+  target: number;
+  progress: number;
+  done: boolean;
+}
+
 export interface StoreInfo {
   known: boolean;
   endless?: boolean;

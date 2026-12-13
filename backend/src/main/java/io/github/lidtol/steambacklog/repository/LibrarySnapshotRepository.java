@@ -11,4 +11,9 @@ public interface LibrarySnapshotRepository extends JpaRepository<LibrarySnapshot
     Optional<LibrarySnapshot> findBySteamidAndTakenOn(String steamid, LocalDate takenOn);
 
     List<LibrarySnapshot> findBySteamidAndTakenOnGreaterThanEqualOrderByTakenOn(String steamid, LocalDate from);
+
+    /** La última foto antes de {@code day}: el punto de partida de un reto del mes que empieza ese día. */
+    Optional<LibrarySnapshot> findFirstBySteamidAndTakenOnLessThanOrderByTakenOnDesc(String steamid, LocalDate day);
+
+    List<LibrarySnapshot> findBySteamidAndTakenOnBetweenOrderByTakenOn(String steamid, LocalDate from, LocalDate to);
 }

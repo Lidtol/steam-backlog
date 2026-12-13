@@ -1,0 +1,67 @@
+<section class="st-block" id="st-challenges" aria-labelledby="ch-title">
+  <h3 id="ch-title">Retos de {{ monthName }}</h3>
+  @if (list(); as l) {
+    @if (l.length) {
+      <ul class="ch-list">
+        @for (c of l; track c.kind) {
+          <li [class.ch-done]="c.done">
+            <span class="ch-label">{{ c.label }}</span>
+            <progress
+              [max]="c.target"
+              [value]="c.progress > c.target ? c.target : c.progress"
+              [attr.aria-label]="c.label"
+            ></progress>
+            <span class="ch-count">
+              @if (c.done) {
+                ¡Conseguido! ({{ c.progress }})
+              } @else {
+                {{ c.progress }} de {{ c.target }} · {{ percent(c) }} %
+              }
+            </span>
+            <button
+              type="button"
+              class="ghost"
+              [disabled]="busy()"
+              [attr.aria-label]="'Quitar el reto «' + c.label + '»'"
+              (click)="remove(c)"
+            >
+              Quitar
+            </button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="st-note">Aún no tienes ningún reto este mes. Ponte uno:</p>
+    }
+    <form class="ch-form" (submit)="save($event)">
+      <select
+        id="ch-kind"
+        aria-label="Tipo de reto"
+        (change)="kind.set($any($event.target).value)"
+      >
+        @for (k of KINDS; track k[0]) {
+          <option [value]="k[0]" [selected]="k[0] === kind()">{{ k[1] }}</option>
+        }
+      </select>
+      <input
+        id="ch-target"
+        type="number"
+        min="1"
+        max="1000"
+        step="1"
+        aria-label="Objetivo"
+        [value]="target()"
+        (change)="setTarget($any($event.target).value)"
+      />
+      <button type="submit" [disabled]="busy()">
+        {{ exists(kind()) ? 'Cambiar el objetivo' : 'Añadir reto' }}
+      </button>
+    </form>
+    <p class="st-note">Cuenta desde el principio de mes, con la foto diaria de tu biblioteca.</p>
+  } @else if (!error()) {
+    <p class="st-note" role="status">Cargando retos…</p>
+  }
+  @if (error()) {
+    <p class="sim-status error" role="alert">{{ error() }}</p>
+  }
+</section>

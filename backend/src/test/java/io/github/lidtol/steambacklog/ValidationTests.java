@@ -3,6 +3,7 @@ package io.github.lidtol.steambacklog;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -279,5 +280,42 @@ class ValidationTests {
                 .andExpect(status().isBadRequest())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         for (Status s : Status.values()) assertThat(error).contains(s.value());
+    }
+
+    @Test
+    void unRetoSeCreaSeCambiaYSeQuita() throws Exception {
+        String yo = "76561198000000094"; // sin biblioteca: los retos no la necesitan
+        mvc.perform(get("/api/challenges").with(authentication(as(yo))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(put("/api/challenges").with(authentication(as(yo))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"kind\":\"pasar\",\"target\":3}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].label").value("Pasar 3 juegos"))
+                .andExpect(jsonPath("$[0].progress").value(0))
+                .andExpect(jsonPath("$[0].done").value(false));
+        mvc.perform(put("/api/challenges").with(authentication(as(yo))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"kind\":\"pasar\",\"target\":5}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].target").value(5));
+        mvc.perform(delete("/api/challenges").param("kind", "pasar").with(authentication(as(yo))).with(csrf()))
+                .andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("select count(*) from challenge where steamid = ?", Integer.class, yo)).isZero();
+    }
+
+    @Test
+    void unRetoMalFormadoDaUn400() throws Exception {
+        mvc.perform(put("/api/challenges").with(authentication(as(MEOW))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"kind\":\"ganar\",\"target\":3}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("kind tiene que ser pasar, horas o reducir."));
+        mvc.perform(put("/api/challenges").with(authentication(as(MEOW))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"kind\":\"horas\",\"target\":0}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("target tiene que estar entre 1 y 1000."));
+        mvc.perform(delete("/api/challenges").param("kind", "ganar").with(authentication(as(MEOW))).with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("kind tiene que ser pasar, horas o reducir."));
     }
 }
