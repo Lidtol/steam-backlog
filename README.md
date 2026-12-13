@@ -24,7 +24,7 @@ Navegador (Angular)  ──/api──▶  Spring Boot  ──▶  API web y tien
 ```
 
 - **Backend** en capas: los controladores validan la petición (Bean Validation) y llaman a los servicios, los servicios tienen la lógica y los repositorios de Spring Data JPA hablan con la base de datos. Los algoritmos de recomendación están en `recommend/` como código puro, sin Spring, para poder probarlos solos. Steam se usa a través de la interfaz `SteamSource`, que es la real o la falsa según el perfil (`offline`).
-- **Frontend**: Angular con componentes *standalone* y *signals*. Hay una ruta por pantalla (`/biblioteca`, `/que-jugar`, `/descubrir`, `/estadisticas`). Un *guard* protege las que piden sesión. Un interceptor recoge todos los errores de la API en un solo sitio: si la sesión caduca (401) vuelve a la portada, y si te pasas del límite (429) te dice cuánto esperar. El estado de la biblioteca está en servicios (`Backlog`, `LibraryStore`, `SyncService`, `EnrichmentWatcher`, `Snapshots`), no en los componentes.
+- **Frontend**: Angular con componentes *standalone* y *signals*. Hay una ruta por pantalla (`/biblioteca`, `/que-jugar`, `/descubrir`, `/comparar`, `/estadisticas`). Un *guard* protege las que piden sesión. Un interceptor recoge todos los errores de la API en un solo sitio: si la sesión caduca (401) vuelve a la portada, y si te pasas del límite (429) te dice cuánto esperar. El estado de la biblioteca está en servicios (`Backlog`, `LibraryStore`, `SyncService`, `EnrichmentWatcher`, `Snapshots`), no en los componentes.
 - **Desarrollo**: `ng serve` en el puerto 4200 redirige `/api` al backend del 3000. **Producción**: Spring Boot sirve también el Angular compilado, así que web y API van por el mismo origen y la cookie de sesión no necesita CORS.
 
 ## Recomendaciones
@@ -79,6 +79,13 @@ Steam no dice cuánto dura un juego y HowLongToBeat no tiene API pública, así 
 
 1. Si al menos 2 perfiles lo han marcado como **pasado**, la mediana de sus horas.
 2. Si no, y al menos 3 perfiles le han echado más de una hora, la mediana de sus horas (marcada con «≈»: es solo una aproximación).
+
+### Comparar con un amigo
+En `/comparar` (`GET /api/recommendations/compare?steamid=…`) escribes otro perfil público y ves:
+
+1. **Compatibilidad** (0 a 100 %): el mismo parecido entre perfiles del colaborativo (coseno de `log(1 + horas) × IDF` con el encogimiento por pocos juegos en común). El IDF va suavizado, `ln(1 + perfiles / perfiles que lo tienen)`, porque con pocos perfiles guardados el normal vale 0 justo para lo que tenéis en común.
+2. **Juegos en común**, de más a menos horas de los dos.
+3. **Juegos suyos que te encajarían**: los que ha jugado y tú no tienes, por afinidad de etiquetas con tu perfil de gustos (`TasteProfile`). Los que aún no tienen etiquetas se piden a la tienda y, mientras, salen por sus horas.
 
 ## Cómo sé que funciona
 

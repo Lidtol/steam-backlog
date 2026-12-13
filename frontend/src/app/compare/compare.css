@@ -1,0 +1,89 @@
+/* Pantalla /comparar: el formulario, la compatibilidad grande y dos listas. */
+
+.cmp-info {
+  max-width: 40rem;
+  color: var(--muted);
+}
+
+.cmp-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0 1.5rem;
+}
+
+.cmp-form input {
+  flex: 1 1 18rem;
+}
+
+.cmp-score {
+  max-width: 40rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.cmp-score h2,
+.cmp-block h2 {
+  margin: 0 0 0.5rem;
+  font: 800 var(--step-1) / 1.2 var(--display);
+}
+
+.cmp-pct {
+  margin: 0 0 0.5rem;
+  font: 800 var(--step-2) / 1.1 var(--display);
+  color: var(--strong);
+}
+
+.cmp-meter {
+  height: 0.75rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  overflow: hidden;
+}
+
+.cmp-meter span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.cmp-verdict,
+.cmp-note {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+}
+
+.cmp-block {
+  margin-top: 2rem;
+}
+
+.cmp-picks {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cmp-picks li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.cmp-hours,
+.cmp-why {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.cmp-why {
+  grid-column: 1 / -1;
+}

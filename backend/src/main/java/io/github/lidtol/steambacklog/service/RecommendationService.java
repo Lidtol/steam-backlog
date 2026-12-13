@@ -3,10 +3,12 @@ package io.github.lidtol.steambacklog.service;
 import io.github.lidtol.steambacklog.dto.DurationDto;
 import io.github.lidtol.steambacklog.model.OwnedGame;
 import io.github.lidtol.steambacklog.model.Status;
+import io.github.lidtol.steambacklog.exception.InvalidDataException;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer.DuelResult;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer.Item;
 import io.github.lidtol.steambacklog.recommend.BacklogScorer.Scored;
+import io.github.lidtol.steambacklog.recommend.Compare;
 import io.github.lidtol.steambacklog.recommend.ContentScorer;
 import io.github.lidtol.steambacklog.recommend.ContentScorer.Candidate;
 import io.github.lidtol.steambacklog.recommend.HybridScorer;
@@ -176,6 +178,44 @@ public class RecommendationService {
         // tendrán su «Porque se parece a...» y se sabrá si son un juego
         Map<Long, String> unknown = new HashMap<>();
         result.games().stream().filter(g -> !tags.containsKey(g.appid())).forEach(g -> unknown.put(g.appid(), g.name()));
+        enrichment.enqueueSuggested(unknown);
+        return result;
+    }
+
+    /**
+     * Tu biblioteca comparada con la de otro perfil público (se descarga si aún no está guardada): compatibilidad,
+     * juegos en común y juegos suyos que te encajarían (ver {@link Compare}). Los suyos de los que no se conocen las
+     * etiquetas se ponen en la cola de la tienda, como los del colaborativo.
+     *
+     * @throws InvalidDataException si es tu propio perfil
+     */
+    public Compare.Result compare(String steamid, String other) {
+        if (steamid.equals(other)) throw new InvalidDataException("Elige otro perfil: ese eres tú.");
+        List<OwnedGame> library = libraries.library(steamid);
+        List<OwnedGame> theirs = libraries.library(other);
+        Map<Long, Status> mine = statuses.statuses(steamid, library);
+        Map<Long, Status> theirStatus = statuses.statuses(other, theirs);
+
+        Set<Long> all = new HashSet<>();
+        library.forEach(g -> all.add(g.getAppid()));
+        theirs.forEach(g -> all.add(g.getAppid()));
+        Map<Long, Integer> owners = new HashMap<>();
+        owned.owners(all).forEach(c -> owners.put(c.appid(), (int) c.profiles()));
+        Popularity popularity = new Popularity((int) owned.profilesWithGames(), id -> owners.getOrDefault(id, 0));
+        Set<Long> notGames = catalog.notGames(theirs.stream().map(OwnedGame::getAppid).collect(Collectors.toSet()));
+        Map<Long, List<String>> tags = catalog.tagsOf(all);
+        Function<Long, List<String>> tagsOf = id -> tags.getOrDefault(id, List.of());
+
+        Compare.Result result = Compare.of(
+                library.stream().map(g -> played(g, mine.get(g.getAppid()))).toList(),
+                theirs.stream().map(g -> played(g, theirStatus.get(g.getAppid()))).toList(),
+                popularity, id -> !notGames.contains(id), tagsOf,
+                library.stream()
+                        .map(g -> new TasteProfile.Game(g.getAppid(), g.getMinutes(), mine.get(g.getAppid()), g.getLastPlayed()))
+                        .toList(),
+                Instant.now());
+        Map<Long, String> unknown = new HashMap<>();
+        result.forYou().stream().filter(p -> tagsOf.apply(p.appid()).isEmpty()).forEach(p -> unknown.put(p.appid(), p.name()));
         enrichment.enqueueSuggested(unknown);
         return result;
     }
