@@ -1,0 +1,22 @@
+meta {
+  name: 03 Vuelta de Steam
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{loginCallback}}
+  body: none
+  auth: none
+}
+
+settings {
+  followRedirects: false
+}
+
+tests {
+  test("302 a la portada: sesión iniciada", function () {
+    expect(res.getStatus()).to.equal(302);
+    expect(res.getHeader('location')).to.not.contain('login=');
+  });
+}

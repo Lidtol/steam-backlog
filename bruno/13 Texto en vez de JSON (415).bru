@@ -1,0 +1,26 @@
+meta {
+  name: 13 Texto en vez de JSON (415)
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/duels
+  body: text
+  auth: none
+}
+
+headers {
+  Content-Type: text/plain
+  X-XSRF-TOKEN: {{xsrf}}
+}
+
+body:text {
+  620 contra 413150
+}
+
+tests {
+  test("415: la API solo lee JSON", function () {
+    expect(res.getStatus()).to.equal(415);
+  });
+}

@@ -1,0 +1,22 @@
+meta {
+  name: 14 Método no permitido (405)
+  type: http
+  seq: 14
+}
+
+delete {
+  url: {{baseUrl}}/api/duels
+  body: none
+  auth: none
+}
+
+headers {
+  X-XSRF-TOKEN: {{xsrf}}
+}
+
+tests {
+  test("405 con la cabecera Allow", function () {
+    expect(res.getStatus()).to.equal(405);
+    expect(res.getHeader('allow')).to.contain('POST');
+  });
+}

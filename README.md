@@ -222,6 +222,13 @@ Abre http://localhost:4200.
 
 Con `--build` (`-Build` en Windows) se compila el Angular y lo sirve el propio backend en http://127.0.0.1:3000, como en producción.
 
+### Probar la API a mano
+
+Con el backend en modo offline (`./dev.sh --offline`) hay dos formas:
+
+- **Swagger UI** en http://localhost:3000/swagger-ui.html: cada operación con sus parámetros y sus códigos de error.
+- **Colección Bruno** en [`bruno/`](bruno): ábrela en [Bruno](https://www.usebruno.com/) y elige el entorno `offline`, o ejecútala desde la terminal con `npm i -g @usebruno/cli` y `cd bruno && bru run --env offline`. Son 16 peticiones numeradas que hacen el recorrido completo: token CSRF, inicio de sesión con la cuenta de prueba `meowtester`, biblioteca, cambio de estado, duelo nuevo (201) y repetido (200), los rechazos (400, 403, 405, 415) y borrar los datos (204 y luego 401). Cada una lleva sus tests, y se puede repetir sin reiniciar el servidor, porque al final se borran los datos de la cuenta.
+
 ### Tests
 
 ```bash

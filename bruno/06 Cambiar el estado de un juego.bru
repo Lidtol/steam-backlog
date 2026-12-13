@@ -1,0 +1,30 @@
+meta {
+  name: 06 Cambiar el estado de un juego
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/api/status?appid={{appid}}
+  body: json
+  auth: none
+}
+
+params:query {
+  appid: {{appid}}
+}
+
+headers {
+  X-XSRF-TOKEN: {{xsrf}}
+}
+
+body:json {
+  {"status": "pasado"}
+}
+
+tests {
+  test("200 y devuelve el estado guardado", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().status).to.equal('pasado');
+  });
+}

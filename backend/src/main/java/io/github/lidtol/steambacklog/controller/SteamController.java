@@ -15,7 +15,12 @@ import io.github.lidtol.steambacklog.steam.SteamSource;
 import io.github.lidtol.steambacklog.validation.AppId;
 import io.github.lidtol.steambacklog.validation.SteamId;
 import io.swagger.v3.oas.annotations.Operation;
+import io.github.lidtol.steambacklog.dto.ApiError;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -68,6 +73,13 @@ public class SteamController {
     @Operation(summary = "Biblioteca de un perfil",
             description = "Minutos jugados y última partida de cada juego. Además de devolverla, la guarda en la base "
                     + "de datos para los recomendadores, las duraciones y las estadísticas.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Juegos de la biblioteca"),
+            @ApiResponse(responseCode = "400", description = "SteamID mal formado", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "Biblioteca vacía o perfil privado en Steam", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "429", description = "Demasiadas peticiones (cabecera Retry-After)", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "502", description = "Steam no responde", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
     public List<GameDto> games(
             @Parameter(example = "76561198000000001") @RequestParam(defaultValue = "") @SteamId String steamid,
             @Parameter(hidden = true) @AuthenticationPrincipal String me) {

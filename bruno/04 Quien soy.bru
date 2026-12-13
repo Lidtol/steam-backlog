@@ -1,0 +1,18 @@
+meta {
+  name: 04 Quién soy
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/auth/me
+  body: none
+  auth: none
+}
+
+tests {
+  test("200 con el SteamID de la sesión", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().steamid).to.equal(bru.getEnvVar('steamid'));
+  });
+}

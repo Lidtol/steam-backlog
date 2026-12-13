@@ -1,0 +1,29 @@
+meta {
+  name: 01 Token CSRF
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/auth/me
+  body: none
+  auth: none
+}
+
+script:post-response {
+  // El servidor manda el token CSRF en la cookie XSRF-TOKEN; las peticiones que cambian algo lo devuelven en la
+  // cabecera X-XSRF-TOKEN (es lo que hace Angular).
+  const cookies = [].concat(res.getHeader('set-cookie') || []);
+  const xsrf = cookies.map(c => c.match(/XSRF-TOKEN=([^;]+)/)).find(m => m);
+  if (xsrf) bru.setVar('xsrf', xsrf[1]);
+}
+
+tests {
+  test("200 y sin sesión todavía", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().steamid).to.equal(null);
+  });
+  test("llega la cookie XSRF-TOKEN", function () {
+    expect(bru.getVar('xsrf')).to.be.a('string');
+  });
+}

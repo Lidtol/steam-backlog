@@ -1,0 +1,18 @@
+meta {
+  name: 16 Sin sesión (401)
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/api/state
+  body: none
+  auth: none
+}
+
+tests {
+  test("401: la sesión se cerró al borrar los datos", function () {
+    expect(res.getStatus()).to.equal(401);
+    expect(res.getBody().error).to.contain('Inicia sesión');
+  });
+}

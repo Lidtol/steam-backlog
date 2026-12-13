@@ -7,7 +7,12 @@ import io.github.lidtol.steambacklog.dto.StatusBody;
 import io.github.lidtol.steambacklog.service.StateService;
 import io.github.lidtol.steambacklog.validation.AppId;
 import io.swagger.v3.oas.annotations.Operation;
+import io.github.lidtol.steambacklog.dto.ApiError;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -40,6 +45,10 @@ public class StateController {
 
     @GetMapping("/state")
     @Operation(summary = "Estados y duelos guardados")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Estados, duelos y sugerencias descartadas"),
+            @ApiResponse(responseCode = "401", description = "Sin sesión iniciada", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
     public StateDto state(@Parameter(hidden = true) @AuthenticationPrincipal String steamid) {
         return state.state(steamid);
     }
@@ -49,6 +58,13 @@ public class StateController {
             description = "Sube los estados, duelos y sugerencias descartadas que el servidor no tenga. Si ya hay algo guardado para un juego "
                     + "o duelo, gana el servidor. Solo cuentan los juegos de tu biblioteca guardada (409 si aún no hay "
                     + "ninguna). Devuelve el estado completo tras mezclar.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Estado completo tras mezclar"),
+            @ApiResponse(responseCode = "400", description = "Cuerpo mal formado o demasiadas entradas", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "401", description = "Sin sesión iniciada", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "403", description = "Falta el token CSRF o ha caducado", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "Aún no hay ninguna biblioteca guardada", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
     public StateDto merge(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
                           @Valid @RequestBody StateDto local) {
         return state.merge(steamid, local);
@@ -57,6 +73,14 @@ public class StateController {
     @PutMapping("/status")
     @Operation(summary = "Cambia el estado de un juego", description = "Un estado vacío lo borra: vuelve a deducirse por horas y logros. Solo juegos de tu "
             + "biblioteca guardada (404 si no es tuyo, 409 si aún no hay ninguna); borrar se puede siempre.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Estado guardado (o borrado, si venía vacío)"),
+            @ApiResponse(responseCode = "400", description = "appid mal formado, estado inventado o falta el campo status", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "401", description = "Sin sesión iniciada", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "403", description = "Falta el token CSRF o ha caducado", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "El juego no está en tu biblioteca", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "Aún no hay ninguna biblioteca guardada", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
     public StatusBody setStatus(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
                                 @RequestParam(defaultValue = "") @AppId String appid, @Valid @RequestBody StatusBody body) {
         return new StatusBody(state.setStatus(steamid, Long.parseLong(appid), body.status()));
@@ -66,6 +90,14 @@ public class StateController {
     @Operation(summary = "Descarta la sugerencia de juego sin final",
             description = "Dices que el juego sí tiene final: si tienes todos sus logros, cuenta como pasado. "
                     + "Solo juegos de tu biblioteca guardada (404 si no es tuyo, 409 si aún no hay ninguna).")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Sugerencia descartada"),
+            @ApiResponse(responseCode = "400", description = "appid mal formado", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "401", description = "Sin sesión iniciada", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "403", description = "Falta el token CSRF o ha caducado", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "El juego no está en tu biblioteca", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "Aún no hay ninguna biblioteca guardada", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
     public ResponseEntity<Void> dismissEndless(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
                                                @RequestParam(defaultValue = "") @AppId String appid) {
         state.dismissEndless(steamid, Long.parseLong(appid));
@@ -73,13 +105,25 @@ public class StateController {
     }
 
     /**
-     * 201 si el duelo es nuevo y 200 si se ha actualizado uno que ya estaba. Sin cabecera Location: un duelo no tiene
-     * URL propia (se leen todos juntos en GET /api/state), y sin Location el recurso creado es el de la propia URL
-     * (RFC 9110, 15.3.2).
+     * 201 si el duelo es nuevo y 200 si se ha actualizado uno que ya estaba.
+     *
+     * <p>Sin cabecera Location porque un duelo no tiene URL propia: no hay {@code GET /api/duels/{id}}, se leen todos
+     * juntos en {@code GET /api/state}. Location es opcional en un 201 (RFC 9110, 15.3.2), pero lo que la RFC supone
+     * cuando falta, que el recurso creado es la propia URL de la petición, aquí no se cumple: {@code /api/duels} es la
+     * colección. Si los duelos tuvieran URL propia, lo correcto sería mandarla en Location.
      */
     @PostMapping("/duels")
     @Operation(summary = "Guarda la respuesta a un duelo", description = "201 si es nuevo; si ya estaba respondido, se actualiza y "
             + "responde 200. Los dos juegos tienen que ser de tu biblioteca guardada (404 si alguno no lo es, 409 si aún no hay ninguna).")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Duelo nuevo guardado"),
+            @ApiResponse(responseCode = "200", description = "El duelo ya estaba respondido y se ha actualizado"),
+            @ApiResponse(responseCode = "400", description = "Falta un campo, tipo equivocado o el ganador no es ninguno de los dos", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "401", description = "Sin sesión iniciada", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "403", description = "Falta el token CSRF o ha caducado", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "Alguno de los dos juegos no está en tu biblioteca", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "Aún no hay ninguna biblioteca guardada", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
     public ResponseEntity<StatusBody> saveDuel(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
                                                @Valid @RequestBody DuelBody body) {
         boolean created = state.saveDuel(steamid, body.a(), body.b(), body.winner());

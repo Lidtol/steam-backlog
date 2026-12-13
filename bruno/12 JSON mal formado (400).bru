@@ -1,0 +1,27 @@
+meta {
+  name: 12 JSON mal formado (400)
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/api/duels
+  body: text
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  X-XSRF-TOKEN: {{xsrf}}
+}
+
+body:text {
+  {"a": 620, "b": 413150, "winner": 620,}
+}
+
+tests {
+  test("400 con el JSON de error y su correlationId", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody().correlationId).to.equal(res.getHeader('x-correlation-id'));
+  });
+}
