@@ -65,7 +65,7 @@ class MySqlIntegrationTests {
     void lasMigracionesSeAplicanEnMySql() {
         List<String> versions = jdbc.queryForList(
                 "select version from flyway_schema_history where success = 1 order by installed_rank", String.class);
-        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11");
         assertThat(jdbc.queryForObject("select database()", String.class)).isEqualTo(MYSQL.getDatabaseName());
 
         // V5 y V8: las tablas con datos de un perfil apuntan a profile y se borran con él
@@ -73,8 +73,8 @@ class MySqlIntegrationTests {
                 select table_name from information_schema.referential_constraints
                 where constraint_schema = database() and referenced_table_name = 'profile' and delete_rule = 'CASCADE'
                 order by table_name""", String.class);
-        assertThat(fks).containsExactly("achievement_progress", "duel", "endless_dismissed", "game_status",
-                "library_snapshot", "owned_game");
+        assertThat(fks).containsExactly("achievement_progress", "duel", "endless_dismissed", "game_feedback",
+                "game_status", "library_snapshot", "owned_game");
 
         // V7: la cola del enriquecimiento vive en la tabla game
         List<String> columns = jdbc.queryForList("""

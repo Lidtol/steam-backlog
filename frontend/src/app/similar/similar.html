@@ -68,9 +68,37 @@
               }
             </span>
           </a>
+          <div class="sim-fb">
+            <button
+              type="button"
+              class="ghost"
+              [attr.aria-pressed]="opinions()[s.appid] === 'like'"
+              [attr.aria-label]="'Me gusta ' + s.name"
+              (click)="like(s)"
+            >
+              {{ opinions()[s.appid] === 'like' ? '♥ Te gusta' : '♡ Me gusta' }}
+            </button>
+            <button
+              type="button"
+              class="ghost"
+              [attr.aria-label]="'No me interesa ' + s.name"
+              (click)="dislike(s)"
+            >
+              No me interesa
+            </button>
+          </div>
         </li>
       }
     </ol>
+    <p class="sim-fb-msg" role="status">
+      @if (removed(); as rm) {
+        Quitado: {{ rm.game.name }}. No volverá a salir y bajarán los que se le parecen.
+        <button type="button" class="ghost" (click)="undo()">Deshacer</button>
+      }
+    </p>
+    @if (feedbackError()) {
+      <p class="sim-status error" role="alert">{{ feedbackError() }}</p>
+    }
     <button type="button" (click)="refresh()">Actualizar</button>
   }
 }

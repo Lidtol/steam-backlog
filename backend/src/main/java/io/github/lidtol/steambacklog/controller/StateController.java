@@ -2,8 +2,10 @@ package io.github.lidtol.steambacklog.controller;
 
 import io.github.lidtol.steambacklog.config.OpenApiConfig;
 import io.github.lidtol.steambacklog.dto.DuelBody;
+import io.github.lidtol.steambacklog.dto.FeedbackBody;
 import io.github.lidtol.steambacklog.dto.StateDto;
 import io.github.lidtol.steambacklog.dto.StatusBody;
+import io.github.lidtol.steambacklog.service.FeedbackService;
 import io.github.lidtol.steambacklog.service.StateService;
 import io.github.lidtol.steambacklog.validation.AppId;
 import io.swagger.v3.oas.annotations.Operation;
@@ -16,6 +18,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.Map;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -39,9 +42,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class StateController {
 
     private final StateService state;
+    private final FeedbackService feedback;
 
-    StateController(StateService state) {
+    StateController(StateService state, FeedbackService feedback) {
         this.state = state;
+        this.feedback = feedback;
     }
 
     @GetMapping("/state")
@@ -129,6 +134,41 @@ public class StateController {
                                                @Valid @RequestBody DuelBody body) {
         boolean created = state.saveDuel(steamid, body.a(), body.b(), body.winner());
         return ResponseEntity.status(created ? HttpStatus.CREATED : HttpStatus.OK).body(new StatusBody("ok"));
+    }
+
+    @GetMapping("/feedback")
+    @Operation(summary = "Tus «me gusta» y «no me interesa»", description = "appid → like o dislike.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Tus opiniones"),
+            @ApiResponse(responseCode = "401", description = "Sin sesión iniciada", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public Map<Long, String> feedback(@Parameter(hidden = true) @AuthenticationPrincipal String steamid) {
+        Map<Long, String> out = new java.util.TreeMap<>();
+        feedback.opinions(steamid).forEach((appid, o) -> out.put(appid, o > 0 ? "like" : "dislike"));
+        return out;
+    }
+
+    @PutMapping("/feedback")
+    @Operation(summary = "Me gusta / no me interesa",
+            description = "Tu opinión sobre un juego, lo tengas o no: like, dislike o vacía para quitarla. Los dos "
+                    + "recomendadores la usan: suma o resta el juego a tu perfil de gustos (así suben o bajan los "
+                    + "parecidos) y lo que no te interesa deja de recomendarse.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Opinión guardada (o quitada)"),
+            @ApiResponse(responseCode = "400", description = "appid mal formado u opinión que no es like, dislike ni vacía", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "401", description = "Sin sesión iniciada", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "403", description = "Falta el token CSRF o ha caducado", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public ResponseEntity<Void> setFeedback(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
+                                            @RequestParam(defaultValue = "") @AppId String appid,
+                                            @Valid @RequestBody FeedbackBody body) {
+        int opinion = switch (body.opinion()) {
+            case "like" -> 1;
+            case "dislike" -> -1;
+            default -> 0;
+        };
+        feedback.set(steamid, Long.parseLong(appid), opinion);
+        return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/duels")

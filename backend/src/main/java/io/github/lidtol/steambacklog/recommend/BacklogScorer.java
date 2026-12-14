@@ -83,16 +83,29 @@ public final class BacklogScorer {
      */
     public static List<Scored> score(List<Item> items, List<DuelResult> duels, double explore, boolean preferShort,
                                      Instant now, Random random) {
+        return score(items, duels, explore, preferShort, Map.of(), now, random);
+    }
+
+    /**
+     * Como {@link #score(List, List, double, boolean, Instant, Random)}, con tus «me gusta» y «no me interesa»: entran
+     * en el perfil ({@link TasteProfile#withFeedback}) y lo que no te interesa deja de ser candidato.
+     *
+     * @param feedback appid → 1 (me gusta) o -1 (no me interesa)
+     */
+    public static List<Scored> score(List<Item> items, List<DuelResult> duels, double explore, boolean preferShort,
+                                     Map<Long, Integer> feedback, Instant now, Random random) {
         Map<Long, Map<String, Double>> vectors = tfidf(items);
-        Map<String, Double> profile = TasteProfile.of(items.stream().map(BacklogScorer::game).toList(), vectors, now);
+        Map<String, Double> profile = TasteProfile.withFeedback(
+                TasteProfile.of(items.stream().map(BacklogScorer::game).toList(), vectors, now), feedback, vectors);
         Map<String, Double> duelWeights = learnFromDuels(duels, vectors);
 
         List<Scored> scored = new ArrayList<>();
         for (Item it : items) {
-            if (!CANDIDATE.contains(it.status())) continue;
+            int opinion = feedback.getOrDefault(it.appid(), 0);
+            if (!CANDIDATE.contains(it.status()) || opinion < 0) continue;
             Map<String, Double> v = vectors.getOrDefault(it.appid(), Map.of());
-            // el propio juego no cuenta en su afinidad: si no, lo muy jugado se recomendaría a sí mismo
-            Map<String, Double> own = Sparse.plus(profile, -weight(it, now), v);
+            // el propio juego no cuenta en su afinidad (ni su «me gusta»): si no, se recomendaría a sí mismo
+            Map<String, Double> own = Sparse.plus(profile, -weight(it, now) - TasteProfile.FEEDBACK_WEIGHT * opinion, v);
             double affinity = Sparse.cosine(own, v);
             double score = W_AFFINITY * affinity
                     + W_DUELS * Math.tanh(Sparse.dot(duelWeights, v))

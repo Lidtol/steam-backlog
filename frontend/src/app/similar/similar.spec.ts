@@ -98,7 +98,12 @@ describe('Similar', () => {
     await flush();
   }
 
-  async function answer(body: SimilarResult | { error: string }, status = 200) {
+  async function answer(
+    body: SimilarResult | { error: string },
+    status = 200,
+    opinions: Record<number, string> = {},
+  ) {
+    http.match('/api/feedback').forEach((r) => r.flush(opinions));
     const req = http.expectOne('/api/recommendations/similar');
     if (status === 200) req.flush(body);
     else req.flush(body, { status, statusText: 'Error' });
@@ -128,6 +133,69 @@ describe('Similar', () => {
     expect(items[0].querySelector('a')?.getAttribute('href')).toBe(
       'https://store.steampowered.com/app/10',
     );
+  });
+
+  it('«Me gusta» se guarda y se puede desmarcar; los que ya te gustaban salen marcados', async () => {
+    await open('210');
+    await answer(result, 200, { 20: 'like' });
+    const like = (i: number) => el.querySelectorAll<HTMLButtonElement>('.sim-fb')[i].querySelector('button')!;
+    expect(like(1).getAttribute('aria-pressed')).toBe('true');
+    expect(like(1).textContent).toContain('Te gusta');
+    expect(like(0).getAttribute('aria-pressed')).toBe('false');
+
+    like(0).click();
+    const put = http.expectOne((r) => r.url === '/api/feedback' && r.method === 'PUT');
+    expect(put.request.params.get('appid')).toBe('10');
+    expect(put.request.body).toEqual({ opinion: 'like' });
+    put.flush(null, { status: 204, statusText: 'No Content' });
+    await flush();
+    fixture.detectChanges();
+    expect(like(0).getAttribute('aria-pressed')).toBe('true');
+
+    like(0).click();
+    const undo = http.expectOne((r) => r.url === '/api/feedback' && r.method === 'PUT');
+    expect(undo.request.body).toEqual({ opinion: '' });
+    undo.flush(null, { status: 204, statusText: 'No Content' });
+    await flush();
+    fixture.detectChanges();
+    expect(like(0).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('«No me interesa» lo quita de la lista y se puede deshacer', async () => {
+    await open('211');
+    await answer(result);
+    el.querySelector<HTMLButtonElement>('button[aria-label="No me interesa Dead Cells"]')!.click();
+    const put = http.expectOne((r) => r.url === '/api/feedback' && r.method === 'PUT');
+    expect(put.request.body).toEqual({ opinion: 'dislike' });
+    put.flush(null, { status: 204, statusText: 'No Content' });
+    await flush();
+    fixture.detectChanges();
+    const names = () => [...el.querySelectorAll('.sim-list strong')].map((s) => s.textContent);
+    expect(names()).toEqual(['Stardew Valley']);
+    expect(el.querySelector('.sim-fb-msg')?.textContent).toContain('Quitado: Dead Cells');
+
+    el.querySelector<HTMLButtonElement>('.sim-fb-msg button')!.click();
+    const undo = http.expectOne((r) => r.url === '/api/feedback' && r.method === 'PUT');
+    expect(undo.request.body).toEqual({ opinion: '' });
+    undo.flush(null, { status: 204, statusText: 'No Content' });
+    await flush();
+    fixture.detectChanges();
+    expect(names()).toEqual(['Dead Cells', 'Stardew Valley']); // en su sitio
+  });
+
+  it('si no se puede guardar «No me interesa», el juego vuelve y se dice', async () => {
+    await open('212');
+    await answer(result);
+    el.querySelector<HTMLButtonElement>('button[aria-label="No me interesa Dead Cells"]')!.click();
+    http
+      .expectOne((r) => r.url === '/api/feedback' && r.method === 'PUT')
+      .flush({ error: 'caído' }, { status: 502, statusText: 'Bad Gateway' });
+    await flush();
+    fixture.detectChanges();
+    http.expectNone((r) => r.url === '/api/feedback' && r.method === 'PUT'); // no se «deshace» en el servidor
+    expect([...el.querySelectorAll('.sim-list strong')].map((s) => s.textContent)).toContain('Dead Cells');
+    expect(el.querySelector('.sim-fb-msg')?.textContent?.trim()).toBe('');
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('No se ha podido guardar tu opinión');
   });
 
   it('sin perfiles parecidos lo dice y recomienda solo por contenido', async () => {
