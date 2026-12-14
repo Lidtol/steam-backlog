@@ -11,7 +11,9 @@ import io.github.lidtol.steambacklog.recommend.BacklogScorer.Scored;
 import io.github.lidtol.steambacklog.recommend.Compare;
 import io.github.lidtol.steambacklog.recommend.ContentScorer;
 import io.github.lidtol.steambacklog.recommend.ContentScorer.Candidate;
+import io.github.lidtol.steambacklog.exception.NotFoundException;
 import io.github.lidtol.steambacklog.recommend.HybridScorer;
+import io.github.lidtol.steambacklog.recommend.LikeThis;
 import io.github.lidtol.steambacklog.recommend.SimilarScorer;
 import io.github.lidtol.steambacklog.recommend.SimilarScorer.Played;
 import io.github.lidtol.steambacklog.recommend.SimilarScorer.Popularity;
@@ -39,6 +41,8 @@ import org.springframework.stereotype.Service;
 public class RecommendationService {
 
     static final int SIMILAR_LIMIT = 20;
+    /** Cuántos juegos devuelve «Parecidos a este». */
+    static final int LIKE_THIS_LIMIT = 10;
     /** Mínimo de reseñas para que el recomendador por contenido proponga un juego: no recomendar desconocidos. */
     public static final long MIN_REVIEWS = 500;
     /** Cuántos candidatos del catálogo se cargan como mucho para el recomendador por contenido. */
@@ -83,6 +87,14 @@ public class RecommendationService {
      * @param preferShort favorecer los juegos a los que les queda poco para acabar
      */
     public List<Scored> backlog(String steamid, double explore, boolean preferShort) {
+        return backlog(steamid, explore, preferShort, null);
+    }
+
+    /**
+     * Como {@link #backlog(String, double, boolean)}, pero solo con lo que cabe en {@code hours} horas de juego
+     * (ver {@link BacklogScorer#fits}). Con {@code hours} null no se filtra nada.
+     */
+    public List<Scored> backlog(String steamid, double explore, boolean preferShort, Double hours) {
         List<OwnedGame> library = libraries.library(steamid);
         Map<Long, Status> status = statuses.statuses(steamid, library);
         List<Long> appids = library.stream().map(OwnedGame::getAppid).toList();
@@ -103,7 +115,30 @@ public class RecommendationService {
         List<DuelResult> results = duels.findBySteamid(steamid).stream()
                 .map(d -> new DuelResult(d.getWinner(), d.getLoser()))
                 .toList();
-        return BacklogScorer.score(items, results, explore, preferShort, Instant.now(), new Random());
+        List<Scored> scored = BacklogScorer.score(items, results, explore, preferShort, Instant.now(), new Random());
+        if (hours == null) return scored;
+        Map<Long, Item> byId = items.stream().collect(Collectors.toMap(Item::appid, Function.identity(), (a, b) -> a));
+        return scored.stream().filter(s -> BacklogScorer.fits(byId.get(s.appid()), hours)).toList();
+    }
+
+    /**
+     * Juegos de tu backlog (sin tocar, pendientes o en curso) que más se parecen por etiquetas a uno de tu biblioteca.
+     * El juego del que se parte puede estar en cualquier estado: lo normal es partir de uno que ya te has pasado.
+     *
+     * @throws NotFoundException si el juego no está en tu biblioteca
+     */
+    public List<LikeThis.Match> likeThis(String steamid, long appid) {
+        List<OwnedGame> library = libraries.library(steamid);
+        if (library.stream().noneMatch(g -> g.getAppid() == appid)) {
+            throw new NotFoundException("Ese juego no está en tu biblioteca.");
+        }
+        Map<Long, Status> status = statuses.statuses(steamid, library);
+        Set<Long> candidates = library.stream()
+                .map(OwnedGame::getAppid)
+                .filter(id -> BacklogScorer.CANDIDATE.contains(status.get(id)))
+                .collect(Collectors.toSet());
+        Map<Long, List<String>> tags = catalog.tagsOf(library.stream().map(OwnedGame::getAppid).toList());
+        return LikeThis.to(appid, tags, candidates, LIKE_THIS_LIMIT);
     }
 
     /**

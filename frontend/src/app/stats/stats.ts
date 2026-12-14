@@ -153,6 +153,11 @@ export class Stats {
     });
   }
 
+  /** 0,425 → 43: peso relativo del perfil de gustos, en porcentaje. */
+  protected percent(weight: number) {
+    return Math.round(weight * 100);
+  }
+
   protected readonly maxTagHours = computed(() =>
     Math.max(1, ...(this.data()?.hoursByTag ?? []).map((t) => t.hours)),
   );

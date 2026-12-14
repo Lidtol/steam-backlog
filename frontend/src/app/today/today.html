@@ -1,0 +1,42 @@
+<section class="today" aria-labelledby="today-title">
+  <h2 id="today-title">¿Qué juego hoy?</h2>
+
+  @if (loading()) {
+    <p class="sim-status" role="status">
+      <span class="spinner" aria-hidden="true"></span>Buscando el que mejor te encaja…
+    </p>
+  } @else if (error()) {
+    <p class="sim-status error" role="alert">{{ error() }}</p>
+    <button type="button" (click)="load()">Reintentar</button>
+  } @else if (empty()) {
+    <p class="sim-status">
+      No me queda ningún candidato para hoy: todos están pasados, abandonados, sin final o los has
+      descartado hasta mañana.
+    </p>
+  } @else if (current(); as c) {
+    <article class="pick" aria-live="polite">
+      <img
+        alt=""
+        [src]="'https://cdn.cloudflare.steamstatic.com/steam/apps/' + c.appid + '/header.jpg'"
+        (error)="hideImage($event)"
+      />
+      <div class="pick-text">
+        <strong class="pick-name">{{ c.game.name }}</strong>
+        <span class="pick-meta">
+          {{ hours(c.game) }} h jugadas
+          @if (duration(c, c.game); as d) {
+            · {{ d }}
+          }
+        </span>
+        @if (c.reasons.length) {
+          <span class="pick-why">Te encaja por: {{ c.reasons.join(', ') }}</span>
+        }
+      </div>
+    </article>
+    <div class="today-actions">
+      <button type="button" class="primary" (click)="next()" [disabled]="!others()">Otro</button>
+      <button type="button" (click)="notToday()">Hoy no me apetece</button>
+      <a class="button" routerLink="/que-jugar">Elegir con duelos</a>
+    </div>
+  }
+</section>
