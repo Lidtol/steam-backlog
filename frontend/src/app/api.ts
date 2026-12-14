@@ -28,6 +28,8 @@ export interface Stats {
   history: { date: string; counts: Record<string, number>; hours: number }[];
   hoursByTag: { tag: string; hours: number; games: number }[];
   lastPlayedByYear: { year: number; games: number }[];
+  /** Las etiquetas que más pesan en tu perfil de gustos; `weight` de 0 a 1, relativo a la primera. */
+  taste: { tag: string; weight: number }[];
 }
 
 /** Un reto del mes con lo conseguido hasta hoy según las fotos diarias. */

@@ -11,7 +11,7 @@ Carga tu biblioteca de Steam y mira de un vistazo cuántos juegos tienes, cuánt
 - En las recomendaciones puedes decir **«Me gusta»** o **«No me interesa»** (`PUT /api/feedback`). Las dos opiniones entran en tu perfil de gustos con el peso de unas 10 h jugadas (suman o restan las etiquetas del juego), así que suben o bajan los juegos parecidos en los dos recomendadores. Lo que no te interesa deja de recomendarse.
 - Cada juego tiene un estado: **sin tocar**, **pendiente**, **jugando**, **pasado**, **abandonado** o **sin final**. Si no eliges ninguno, se deduce: 0 horas → sin tocar; 100 % de logros → pasado; el resto → pendiente.
 - Cada juego muestra **cuándo lo jugaste por última vez** (`rtime_last_played`) y su **duración estimada**. Si un juego lleva más de 6 meses en «jugando» sin abrirlo, la app te pregunta si lo has abandonado.
-- **Estadísticas:** cómo evoluciona tu backlog (se guarda una foto al día), horas por etiqueta y juegos por año de última partida. También **retos del mes** («pasar 3 juegos», «jugar 20 horas», «reducir el backlog en 5»): el progreso se calcula comparando la foto de hoy con la de antes de empezar el mes.
+- **Estadísticas:** cómo evoluciona tu backlog (se guarda una foto al día), tu **perfil de gustos** (las 8 etiquetas que más pesan para el recomendador), horas por etiqueta y juegos por año de última partida. También **retos del mes** («pasar 3 juegos», «jugar 20 horas», «reducir el backlog en 5»): el progreso se calcula comparando la foto de hoy con la de antes de empezar el mes.
 - Los estados, las respuestas a los duelos, las bibliotecas cargadas y el historial se guardan en MySQL. El navegador guarda una copia en `localStorage` para arrancar al instante y no perder cambios si el servidor no responde (se suben en la siguiente sincronización).
 - Los datos de la tienda (etiquetas, reseñas, tipo) y los logros se van rellenando **en segundo plano** después de cargar una biblioteca, empezando por tus juegos. Se guardan en un catálogo compartido en la base de datos, así que cada juego se pide a Steam una sola vez.
 
@@ -25,7 +25,7 @@ Navegador (Angular)  ──/api──▶  Spring Boot  ──▶  API web y tien
 ```
 
 - **Backend** en capas: los controladores validan la petición (Bean Validation) y llaman a los servicios, los servicios tienen la lógica y los repositorios de Spring Data JPA hablan con la base de datos. Los algoritmos de recomendación están en `recommend/` como código puro, sin Spring, para poder probarlos solos. Steam se usa a través de la interfaz `SteamSource`, que es la real o la falsa según el perfil (`offline`).
-- **Frontend**: Angular con componentes *standalone* y *signals*. Hay una ruta por pantalla (`/biblioteca`, `/que-jugar`, `/descubrir`, `/estadisticas`). Un *guard* protege las que piden sesión. Un interceptor recoge todos los errores de la API en un solo sitio: si la sesión caduca (401) vuelve a la portada, y si te pasas del límite (429) te dice cuánto esperar. El estado de la biblioteca está en servicios (`Backlog`, `LibraryStore`, `SyncService`, `EnrichmentWatcher`, `Snapshots`), no en los componentes.
+- **Frontend**: Angular con componentes *standalone* y *signals*. Hay una ruta por pantalla (`/biblioteca`, `/que-jugar`, `/descubrir`, `/comparar`, `/estadisticas`). Un *guard* protege las que piden sesión. Un interceptor recoge todos los errores de la API en un solo sitio: si la sesión caduca (401) vuelve a la portada, y si te pasas del límite (429) te dice cuánto esperar. El estado de la biblioteca está en servicios (`Backlog`, `LibraryStore`, `SyncService`, `EnrichmentWatcher`, `Snapshots`), no en los componentes.
 - **Desarrollo**: `ng serve` en el puerto 4200 redirige `/api` al backend del 3000. **Producción**: Spring Boot sirve también el Angular compilado, así que web y API van por el mismo origen y la cookie de sesión no necesita CORS.
 
 ## Recomendaciones
@@ -48,9 +48,13 @@ Recomendación por contenido sobre tu propio backlog (`GET /api/recommendations/
 
 1. Cada juego es un vector **TF-IDF** de sus etiquetas de Steam. Las etiquetas que tiene casi todo (Indie, Singleplayer) valen casi 0.
 2. Tu perfil es la suma de lo que has jugado, ponderada por `log(1 + horas)`: más si lo has pasado y en negativo si lo abandonaste. Lo que no abres desde hace tiempo pesa menos (la mitad cada 6 meses, hasta un mínimo de la mitad): tus gustos cambian.
-3. Puntuación = afinidad (coseno con tu perfil) + preferencias aprendidas de tus duelos (regresión logística tipo **Bradley-Terry**) + calidad (límite inferior de **Wilson** de las reseñas) + empujón a lo que estás jugando y a lo que has abierto hace poco + un poco de azar. Si marcas «Prioriza los que te quedan poco por acabar», también cuenta lo que te falta según la duración estimada.
+3. Puntuación = afinidad (coseno con tu perfil) + preferencias aprendidas de tus duelos (regresión logística tipo **Bradley-Terry**) + calidad (límite inferior de **Wilson** de las reseñas) + empujón a lo que estás jugando y a lo que has abierto hace poco + un poco de azar. Si marcas «Prioriza los que te quedan poco por acabar», también cuenta lo que te falta según la duración estimada. Y si eliges cuánto tiempo tienes (una tarde, un fin de semana o una semana; parámetro `hours`), solo entran los juegos a los que les queda como mucho eso. Los de duración desconocida entran siempre.
 4. **MMR** para que los primeros no sean todos casi iguales.
-5. Los 16 mejores se ordenan con duelos de dos en dos.
+5. Los 16 mejores se ordenan con duelos de dos en dos. Las respuestas se guardan, y el botón «Reiniciar duelos» (`DELETE /api/duels`) las olvida cuando lo que elegiste hace tiempo ya no es lo que te apetece ahora.
+
+Con la sesión iniciada, la portada enseña directamente el primero de esa lista, con su porqué y lo que dura. «Otro» pasa al siguiente, «Hoy no me apetece» lo quita hasta mañana (se guarda en el navegador) y «Elegir con duelos» lleva al torneo.
+
+Si no te apetecen los duelos, la **ruleta** del selector elige al azar entre los 5 primeros de esa lista. Con `prefers-reduced-motion` va directa al resultado, sin animación.
 
 ### «¿Qué juegos me recomiendas?»
 Un recomendador **híbrido** (`GET /api/recommendations/similar`): junta el filtrado colaborativo con uno por contenido. El colaborativo acierta más cuando tiene con quién compararte, pero sin amigos públicos ni perfiles parecidos no devuelve nada (el *arranque en frío*); el de contenido siempre tiene algo que decir.
@@ -75,11 +79,21 @@ Un recomendador **híbrido** (`GET /api/recommendations/similar`): junta el filt
 3. **MMR** sobre la mezcla para que la lista sea variada.
 4. Cada recomendación dice **de dónde sale** («Perfiles parecidos» o «Por lo que juegas», según la parte que más aporta), a qué juegos tuyos se parece («Porque se parece a Hades y Dead Cells»: los dos con más `log(1 + horas) × parecido de etiquetas`) y, si sale por contenido, qué etiquetas tuyas encajan.
 
+### «Parecidos a este»
+En tu biblioteca, cada fila tiene un botón «Parecidos» (`GET /api/recommendations/like?appid=…`). Busca en tu backlog (sin tocar, pendientes y en curso) los juegos con el vector **TF-IDF** de etiquetas más cercano al del juego elegido, con los mismos vectores que el recomendador del backlog. Enseña cuánto se parecen (coseno) y las etiquetas en común que más pesan. Lo normal es partir de uno que te has pasado y te gustó.
+
 ### Duración estimada
 Steam no dice cuánto dura un juego y HowLongToBeat no tiene API pública, así que se estima con los perfiles guardados (`GET /api/durations`):
 
 1. Si al menos 2 perfiles lo han marcado como **pasado**, la mediana de sus horas.
 2. Si no, y al menos 3 perfiles le han echado más de una hora, la mediana de sus horas (marcada con «≈»: es solo una aproximación).
+
+### Comparar con un amigo
+En `/comparar` (`GET /api/recommendations/compare?steamid=…`) escribes otro perfil público y ves:
+
+1. **Compatibilidad** (0 a 100 %): el mismo parecido entre perfiles del colaborativo (coseno de `log(1 + horas) × IDF` con el encogimiento por pocos juegos en común). El IDF va suavizado, `ln(1 + perfiles / perfiles que lo tienen)`, porque con pocos perfiles guardados el normal vale 0 justo para lo que tenéis en común.
+2. **Juegos en común**, de más a menos horas de los dos.
+3. **Juegos suyos que te encajarían**: los que ha jugado y tú no tienes, por afinidad de etiquetas con tu perfil de gustos (`TasteProfile`). Los que aún no tienen etiquetas se piden a la tienda y, mientras, salen por sus horas.
 
 ## Cómo sé que funciona
 

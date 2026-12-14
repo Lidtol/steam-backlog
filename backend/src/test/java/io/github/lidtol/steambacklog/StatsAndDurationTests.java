@@ -13,6 +13,7 @@ import io.github.lidtol.steambacklog.dto.StatusBody;
 import io.github.lidtol.steambacklog.exception.ConflictException;
 import io.github.lidtol.steambacklog.service.EnrichmentService;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -69,6 +70,31 @@ class StatsAndDurationTests {
         assertThat(s.hoursByTag().getFirst().hours()).isGreaterThanOrEqualTo(s.hoursByTag().getLast().hours());
         assertThat(s.lastPlayedByYear().stream().mapToInt(StatsResponse.YearCount::games).sum())
                 .isEqualTo((int) s.totals().played());
+    }
+
+    /**
+     * El perfil de gustos: las etiquetas que más pesan, de más a menos y relativas a la primera. Abandonar el juego al
+     * que más horas le has echado (Stardew Valley) le quita su etiqueta más propia; volver a dejarlo como estaba la
+     * devuelve.
+     */
+    @Test
+    void elPerfilDeGustosCambiaAlAbandonarUnJuego() {
+        api.games(MEOW, MEOW);
+        EnrichmentWait.untilDone(enrichment, MEOW);
+        List<StatsResponse.TasteTag> before = stats.stats(MEOW).taste();
+        assertThat(before).hasSizeBetween(1, 8);
+        assertThat(before.getFirst().weight()).isEqualTo(1.0);
+        assertThat(before).isSortedAccordingTo((a, b) -> Double.compare(b.weight(), a.weight()));
+        assertThat(before).allSatisfy(t -> assertThat(t.weight()).isPositive().isLessThanOrEqualTo(1.0));
+        assertThat(before).extracting(StatsResponse.TasteTag::tag).contains("Farming Sim");
+
+        try {
+            state.setStatus(MEOW, "413150", new StatusBody("abandonado"));
+            assertThat(stats.stats(MEOW).taste()).extracting(StatsResponse.TasteTag::tag).doesNotContain("Farming Sim");
+        } finally {
+            state.setStatus(MEOW, "413150", new StatusBody(""));
+        }
+        assertThat(stats.stats(MEOW).taste()).isEqualTo(before);
     }
 
     @Test

@@ -96,6 +96,37 @@ class ValidationTests {
                 .andExpect(jsonPath("$.error").value(APPID_MAL));
     }
 
+    /** Comparar: el SteamID se valida como en el resto de la API, y compararte contigo mismo es un 400. */
+    @Test
+    void compararConUnSteamidMalOConsigoMismoDaUn400() throws Exception {
+        mvc.perform(get("/api/recommendations/compare").param("steamid", "abc").with(authentication(as(MEOW))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(STEAMID_MAL));
+        mvc.perform(get("/api/recommendations/compare").param("steamid", MEOW).with(authentication(as(MEOW))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Elige otro perfil: ese eres tú."));
+    }
+
+    /** «Parecidos a este» solo con juegos de tu biblioteca: uno que no es tuyo, 404; un appid que no es un número, 400. */
+    @Test
+    void parecidosAUnJuegoQueNoEsTuyoDaUn404() throws Exception {
+        mvc.perform(get("/api/games").param("steamid", NUEVO)).andExpect(status().isOk()); // tiene 620 y 413150
+        mvc.perform(get("/api/recommendations/like").param("appid", "646570").with(authentication(as(NUEVO))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value(NO_ES_TUYO));
+        mvc.perform(get("/api/recommendations/like").param("appid", "abc").with(authentication(as(NUEVO))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(APPID_MAL));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-3", "1001"})
+    void horasFueraDeRangoDaUn400(String hours) throws Exception {
+        mvc.perform(get("/api/recommendations/backlog").param("hours", hours).with(authentication(as(MEOW))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("hours debe estar entre 0,5 y 1000."));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"-0.1", "1.5", "NaN"})
     void exploreFueraDeRangoDaUn400(String explore) throws Exception {
@@ -244,6 +275,25 @@ class ValidationTests {
         }
         assertThat(backlog.get()).contains("\"appid\":" + hades2);
         mvc.perform(get("/api/feedback").with(authentication(as(MEOW)))).andExpect(jsonPath("$").isEmpty());
+    }
+
+    /** Reiniciar los duelos borra solo los tuyos: los de otro perfil siguen ahí. Sin sesión, 401. */
+    @Test
+    void reiniciarLosDuelosBorraSoloLosTuyos() throws Exception {
+        jdbc.update("delete from duel where steamid in (?, ?)", NUEVO, MEOW);
+        mvc.perform(get("/api/games").param("steamid", NUEVO)).andExpect(status().isOk()); // tiene 620 y 413150
+        mvc.perform(get("/api/games").param("steamid", MEOW)).andExpect(status().isOk());
+        jdbc.update("insert into duel (steamid, appa, appb, winner) values (?, 620, 413150, 620)", NUEVO);
+        jdbc.update("insert into duel (steamid, appa, appb, winner) values (?, 620, 413150, 620)", MEOW);
+
+        mvc.perform(delete("/api/duels").with(authentication(as(NUEVO))).with(csrf()))
+                .andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("select count(*) from duel where steamid = ?", Integer.class, NUEVO)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from duel where steamid = ?", Integer.class, MEOW)).isEqualTo(1);
+        mvc.perform(get("/api/state").with(authentication(as(NUEVO))))
+                .andExpect(jsonPath("$.duels").isEmpty());
+
+        mvc.perform(delete("/api/duels").with(csrf())).andExpect(status().isUnauthorized());
     }
 
     @Test

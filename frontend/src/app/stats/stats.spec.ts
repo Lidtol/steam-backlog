@@ -32,6 +32,10 @@ const data: StatsData = {
     { year: 2025, games: 30 },
     { year: 2026, games: 60 },
   ],
+  taste: [
+    { tag: 'Roguelike', weight: 1 },
+    { tag: 'Deckbuilding', weight: 0.425 },
+  ],
 };
 
 describe('Stats', () => {
@@ -105,7 +109,7 @@ describe('Stats', () => {
     expect(tiles).toEqual(['12.345', '400', '2500']); // en es-ES, con 4 cifras no se pone punto de miles
 
     // las barras son proporcionales a la mayor: Roguelike llena la suya y Cozy, la cuarta parte
-    const bars = [...el.querySelectorAll<HTMLElement>('.st-bars .st-bar')].map(
+    const bars = [...el.querySelectorAll<HTMLElement>('.st-block:not(#st-taste) .st-bars .st-bar')].map(
       (b) => b.style.width,
     );
     expect(bars).toEqual(['100%', '25%']);
@@ -127,6 +131,20 @@ describe('Stats', () => {
     ]);
   });
 
+  it('pinta el perfil de gustos con barras relativas a la etiqueta que más pesa', async () => {
+    await open();
+    await answer(data);
+    const bars = [...el.querySelectorAll('#st-taste li')].map((li) => [
+      li.querySelector('.st-label')?.textContent?.trim(),
+      li.querySelector('.st-value')?.textContent?.trim(),
+      (li.querySelector('.st-bar') as HTMLElement).style.width,
+    ]);
+    expect(bars).toEqual([
+      ['Roguelike', '100 %', '100%'],
+      ['Deckbuilding', '43 %', '42.5%'],
+    ]);
+  });
+
   it('con un solo día explica que la evolución sale con el tiempo', async () => {
     await open();
     await answer({
@@ -134,10 +152,12 @@ describe('Stats', () => {
       history: data.history.slice(-1),
       hoursByTag: [],
       lastPlayedByYear: [],
+      taste: [],
     });
 
     expect(el.textContent).toContain('Vuelve otro día para ver la evolución');
     expect(el.textContent).toContain('Aún no hay etiquetas');
+    expect(el.textContent).toContain('Aún no sé qué te gusta');
     expect(el.textContent).toContain('Steam no ha dicho cuándo jugaste');
     expect(el.querySelector('path.st-line')).toBeNull(); // un punto suelto, sin línea
     expect(el.querySelectorAll('circle.st-dot')).toHaveLength(2);

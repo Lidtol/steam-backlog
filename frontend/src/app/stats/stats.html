@@ -135,6 +135,31 @@
 
   <app-challenges [stats]="d" />
 
+  <section class="st-block" id="st-taste">
+    <h3>Tu perfil de gustos</h3>
+    @if (d.taste.length) {
+      <ul class="st-bars">
+        @for (t of d.taste; track t.tag) {
+          <li [title]="t.tag + ': ' + percent(t.weight) + ' % de la que más pesa'">
+            <span class="st-label">{{ t.tag }}</span>
+            <span class="st-track"
+              ><span class="st-bar" [style.width.%]="t.weight * 100"></span
+            ></span>
+            <span class="st-value">{{ percent(t.weight) }} %</span>
+          </li>
+        }
+      </ul>
+      <p class="st-note">
+        Lo que el recomendador cree que te gusta: tus horas en cada etiqueta, más si te has pasado
+        el juego y en contra si lo abandonaste. Lo jugado hace tiempo pesa menos.
+      </p>
+    } @else {
+      <p class="st-note">
+        Aún no sé qué te gusta: hace falta haber jugado algo y conocer sus etiquetas.
+      </p>
+    }
+  </section>
+
   <section class="st-block">
     <h3>Horas por etiqueta</h3>
     @if (d.hoursByTag.length) {

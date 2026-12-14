@@ -66,6 +66,7 @@ describe('Rutas', () => {
       ['/biblioteca', 'Biblioteca · Steam Backlog', 'Tu biblioteca'],
       ['/que-jugar', '¿Qué juego hoy? · Steam Backlog', '¿Qué juego me apetece pasarme ahora?'],
       ['/descubrir', 'Descubrir · Steam Backlog', '¿Qué juegos me recomiendas?'],
+      ['/comparar', 'Comparar · Steam Backlog', 'Comparar con un amigo'],
       ['/estadisticas', 'Estadísticas · Steam Backlog', 'Estadísticas'],
     ];
     for (const [url, title, h1] of pages) {

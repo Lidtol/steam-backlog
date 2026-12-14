@@ -412,4 +412,25 @@ class ScorerTests {
         assertThat(both.score()).isCloseTo(0.8 + 0.2, within(1e-9));
         assertThat(both.source()).isEqualTo(HybridScorer.NEIGHBORS);
     }
+
+    /** Lo que le queda a un juego es su duración menos lo jugado; cabe si no pasa de las horas que tienes. */
+    @Test
+    void caberEnElTiempoQueTienesDescuentaLoJugado() {
+        Item corto = new Item(1, 2 * 60, Status.JUGANDO, ROGUE, null, 0, 5.0); // le quedan 3 h
+        Item largo = new Item(2, 0, Status.SIN_TOCAR, ROGUE, null, 0, 40.0);
+        Item pasado = new Item(3, 50 * 60, Status.JUGANDO, ROGUE, null, 0, 40.0); // más jugado de lo que dura
+        Item desconocido = new Item(4, 0, Status.SIN_TOCAR, ROGUE, null, 0, null);
+
+        assertThat(BacklogScorer.hoursLeft(corto)).isEqualTo(3.0);
+        assertThat(BacklogScorer.hoursLeft(pasado)).isZero();
+        assertThat(BacklogScorer.hoursLeft(desconocido)).isNull();
+
+        assertThat(BacklogScorer.fits(corto, 4)).isTrue();
+        assertThat(BacklogScorer.fits(corto, 3)).isTrue(); // justo
+        assertThat(BacklogScorer.fits(corto, 2.5)).isFalse();
+        assertThat(BacklogScorer.fits(largo, 12)).isFalse();
+        assertThat(BacklogScorer.fits(largo, 40)).isTrue();
+        assertThat(BacklogScorer.fits(pasado, 0.5)).isTrue();
+        assertThat(BacklogScorer.fits(desconocido, 0.5)).isTrue(); // lo desconocido no se descarta
+    }
 }
