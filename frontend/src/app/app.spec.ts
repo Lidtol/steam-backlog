@@ -25,6 +25,6 @@ describe('App', () => {
 
     expect(el.querySelector('.session button')?.textContent).toContain('Iniciar sesión con Steam');
     const links = [...el.querySelectorAll('nav a')].map((a) => a.getAttribute('href'));
-    expect(links).toEqual(['/', '/biblioteca', '/que-jugar', '/descubrir', '/estadisticas']);
+    expect(links).toEqual(['/', '/biblioteca', '/que-jugar', '/descubrir', '/comparar', '/estadisticas']);
   });
 });

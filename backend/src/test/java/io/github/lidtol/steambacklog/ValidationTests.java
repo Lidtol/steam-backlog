@@ -96,6 +96,17 @@ class ValidationTests {
                 .andExpect(jsonPath("$.error").value(APPID_MAL));
     }
 
+    /** Comparar: el SteamID se valida como en el resto de la API, y compararte contigo mismo es un 400. */
+    @Test
+    void compararConUnSteamidMalOConsigoMismoDaUn400() throws Exception {
+        mvc.perform(get("/api/recommendations/compare").param("steamid", "abc").with(authentication(as(MEOW))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(STEAMID_MAL));
+        mvc.perform(get("/api/recommendations/compare").param("steamid", MEOW).with(authentication(as(MEOW))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Elige otro perfil: ese eres tú."));
+    }
+
     /** «Parecidos a este» solo con juegos de tu biblioteca: uno que no es tuyo, 404; un appid que no es un número, 400. */
     @Test
     void parecidosAUnJuegoQueNoEsTuyoDaUn404() throws Exception {

@@ -2,10 +2,12 @@ package io.github.lidtol.steambacklog.controller;
 
 import io.github.lidtol.steambacklog.config.OpenApiConfig;
 import io.github.lidtol.steambacklog.dto.BacklogGameDto;
+import io.github.lidtol.steambacklog.dto.CompareDto;
 import io.github.lidtol.steambacklog.dto.LikeThisDto;
 import io.github.lidtol.steambacklog.dto.SimilarDto;
 import io.github.lidtol.steambacklog.service.RecommendationService;
 import io.github.lidtol.steambacklog.validation.AppId;
+import io.github.lidtol.steambacklog.validation.SteamId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -60,6 +62,16 @@ public class RecommendationController {
     public List<LikeThisDto> like(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
                                   @Parameter(example = "646570") @RequestParam(defaultValue = "") @AppId String appid) {
         return recommendations.likeThis(steamid, Long.parseLong(appid)).stream().map(LikeThisDto::from).toList();
+    }
+
+    @GetMapping("/compare")
+    @Operation(summary = "Compara tu biblioteca con la de otro perfil",
+            description = "Compatibilidad (0 a 100, el mismo parecido entre perfiles que usa el colaborativo), juegos "
+                    + "en común y juegos suyos que te encajarían por tus gustos. El otro perfil tiene que ser público "
+                    + "(se descarga si aún no está guardado). 400 si es el tuyo.")
+    public CompareDto compare(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
+                              @Parameter(example = "76561198000000002") @RequestParam(name = "steamid", defaultValue = "") @SteamId String other) {
+        return CompareDto.from(other, recommendations.compare(steamid, other));
     }
 
     @GetMapping("/similar")

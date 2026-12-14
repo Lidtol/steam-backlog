@@ -8,6 +8,7 @@ import io.github.lidtol.steambacklog.controller.RecommendationController;
 import io.github.lidtol.steambacklog.controller.StateController;
 import io.github.lidtol.steambacklog.controller.SteamController;
 import io.github.lidtol.steambacklog.dto.BacklogGameDto;
+import io.github.lidtol.steambacklog.dto.CompareDto;
 import io.github.lidtol.steambacklog.dto.DuelBody;
 import io.github.lidtol.steambacklog.dto.GameDto;
 import io.github.lidtol.steambacklog.dto.LikeThisDto;
@@ -113,6 +114,29 @@ class RecommendationTests {
         assertThat(ids.indexOf(1145350L)).isLessThan(ids.indexOf(620L));
         assertThat(ids.indexOf(1102190L)).isLessThan(ids.indexOf(620L));
         assertThat(out.get(ids.indexOf(1145350L)).reasons()).contains("Roguelike");
+    }
+
+    /**
+     * Con PIXEL (roguelikes, como MEOW) la compatibilidad es mayor que con un perfil de soulslikes. Los comunes
+     * incluyen Hades; lo que te propone de PIXEL no lo tienes ya. Comparar contigo mismo no tiene sentido.
+     */
+    @Test
+    void compararConOtroPerfil() {
+        api.games(MEOW, MEOW);
+        CompareDto pixel = recommendations.compare(MEOW, PIXEL);
+        CompareDto souls = recommendations.compare(MEOW, "76561198000000002");
+        assertThat(pixel.steamid()).isEqualTo(PIXEL);
+        assertThat(pixel.compatibility()).isBetween(1, 100).isGreaterThan(souls.compatibility());
+        assertThat(pixel.commonCount()).isEqualTo(pixel.common().size()).isGreaterThanOrEqualTo(4);
+        assertThat(pixel.common()).extracting(CompareDto.CommonGame::appid).contains(1145360L);
+        CompareDto.CommonGame hades = pixel.common().stream().filter(c -> c.appid() == 1145360L).findFirst().orElseThrow();
+        assertThat(hades.myHours()).isEqualTo(120.0);
+        assertThat(hades.theirHours()).isEqualTo(140.0);
+        List<Long> mine = owned.findBySteamid(MEOW).stream().map(OwnedGame::getAppid).toList();
+        assertThat(pixel.forYou()).isNotEmpty().extracting(CompareDto.Pick::appid).doesNotContainAnyElementsOf(mine);
+
+        assertThatThrownBy(() -> recommendations.compare(MEOW, MEOW)).isInstanceOf(InvalidDataException.class);
+        assertThatThrownBy(() -> recommendations.compare(MEOW, PRIVADO)).isInstanceOf(PrivateProfileException.class);
     }
 
     /** Parecidos a Slay the Spire en tu backlog: primero Monster Train, por las cartas; nunca el propio juego. */

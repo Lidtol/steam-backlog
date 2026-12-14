@@ -29,7 +29,7 @@ class SpaRoutesTests {
     MockMvc mvc;
 
     @ParameterizedTest
-    @ValueSource(strings = {"/biblioteca", "/que-jugar", "/descubrir", "/estadisticas"})
+    @ValueSource(strings = {"/biblioteca", "/que-jugar", "/descubrir", "/comparar", "/estadisticas"})
     void recargarEnUnaRutaDelFrontDevuelveLaApp(String path) throws Exception {
         mvc.perform(get(path)).andExpect(status().isOk()).andExpect(forwardedUrl("/index.html"));
     }
