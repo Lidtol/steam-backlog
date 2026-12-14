@@ -2,8 +2,10 @@ package io.github.lidtol.steambacklog.controller;
 
 import io.github.lidtol.steambacklog.config.OpenApiConfig;
 import io.github.lidtol.steambacklog.dto.BacklogGameDto;
+import io.github.lidtol.steambacklog.dto.LikeThisDto;
 import io.github.lidtol.steambacklog.dto.SimilarDto;
 import io.github.lidtol.steambacklog.service.RecommendationService;
+import io.github.lidtol.steambacklog.validation.AppId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -48,6 +50,16 @@ public class RecommendationController {
             @RequestParam(required = false)
             @DecimalMin(value = "0.5", message = HOURS) @DecimalMax(value = "1000", message = HOURS) Double hours) {
         return recommendations.backlog(steamid, explore, preferShort, hours).stream().map(BacklogGameDto::from).toList();
+    }
+
+    @GetMapping("/like")
+    @Operation(summary = "Parecidos a este",
+            description = "Juegos de tu backlog (sin tocar, pendientes o en curso) con las etiquetas más parecidas a las "
+                    + "de un juego de tu biblioteca, con las etiquetas que comparten. Vacío si aún no se conocen sus "
+                    + "etiquetas. 404 si el juego no es tuyo.")
+    public List<LikeThisDto> like(@Parameter(hidden = true) @AuthenticationPrincipal String steamid,
+                                  @Parameter(example = "646570") @RequestParam(defaultValue = "") @AppId String appid) {
+        return recommendations.likeThis(steamid, Long.parseLong(appid)).stream().map(LikeThisDto::from).toList();
     }
 
     @GetMapping("/similar")

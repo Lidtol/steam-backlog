@@ -10,6 +10,7 @@ import io.github.lidtol.steambacklog.controller.SteamController;
 import io.github.lidtol.steambacklog.dto.BacklogGameDto;
 import io.github.lidtol.steambacklog.dto.DuelBody;
 import io.github.lidtol.steambacklog.dto.GameDto;
+import io.github.lidtol.steambacklog.dto.LikeThisDto;
 import io.github.lidtol.steambacklog.dto.SimilarDto;
 import io.github.lidtol.steambacklog.dto.StateDto;
 import io.github.lidtol.steambacklog.dto.StatusBody;
@@ -112,6 +113,19 @@ class RecommendationTests {
         assertThat(ids.indexOf(1145350L)).isLessThan(ids.indexOf(620L));
         assertThat(ids.indexOf(1102190L)).isLessThan(ids.indexOf(620L));
         assertThat(out.get(ids.indexOf(1145350L)).reasons()).contains("Roguelike");
+    }
+
+    /** Parecidos a Slay the Spire en tu backlog: primero Monster Train, por las cartas; nunca el propio juego. */
+    @Test
+    void parecidosAUnJuegoDeTuBiblioteca() {
+        api.games(MEOW, MEOW);
+        EnrichmentWait.untilDone(enrichment, MEOW);
+        List<LikeThisDto> out = recommendations.like(MEOW, "646570");
+        assertThat(out).isNotEmpty();
+        assertThat(out.get(0).appid()).isEqualTo(1102190L); // Monster Train
+        assertThat(out.get(0).shared()).contains("Deckbuilding");
+        assertThat(out).extracting(LikeThisDto::appid).doesNotContain(646570L, 1145360L); // ni él ni Hades (jugado)
+        assertThat(recommendations.like(MEOW, "1145360").get(0).appid()).isEqualTo(1145350L); // Hades → Hades II
     }
 
     /**

@@ -200,7 +200,18 @@
                   '/capsule_184x69.jpg'
                 "
                 (error)="hideImage($event)"
-              />{{ row.game.name }}
+              /><span class="name">{{ row.game.name }}</span>
+              @if (store.editable()) {
+                <button
+                  type="button"
+                  class="ghost like"
+                  [attr.aria-label]="'Juegos parecidos a ' + row.game.name"
+                  title="Juegos de tu backlog parecidos a este"
+                  (click)="likeThis.open(row.game)"
+                >
+                  Parecidos
+                </button>
+              }
             </td>
             <td class="num" data-label="Horas">{{ hours(row.game) }}</td>
             <td class="when" data-label="Última vez">{{ row.lastPlayed || '—' }}</td>
@@ -274,3 +285,4 @@
 }
 
 <app-review #review />
+<app-like-this #likeThis />

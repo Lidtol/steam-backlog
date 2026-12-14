@@ -78,6 +78,9 @@ Un recomendador **híbrido** (`GET /api/recommendations/similar`): junta el filt
 3. **MMR** sobre la mezcla para que la lista sea variada.
 4. Cada recomendación dice **de dónde sale** («Perfiles parecidos» o «Por lo que juegas», según la parte que más aporta), a qué juegos tuyos se parece («Porque se parece a Hades y Dead Cells»: los dos con más `log(1 + horas) × parecido de etiquetas`) y, si sale por contenido, qué etiquetas tuyas encajan.
 
+### «Parecidos a este»
+En tu biblioteca, cada fila tiene un botón «Parecidos» (`GET /api/recommendations/like?appid=…`). Busca en tu backlog (sin tocar, pendientes y en curso) los juegos con el vector **TF-IDF** de etiquetas más cercano al del juego elegido, con los mismos vectores que el recomendador del backlog. Enseña cuánto se parecen (coseno) y las etiquetas en común que más pesan. Lo normal es partir de uno que te has pasado y te gustó.
+
 ### Duración estimada
 Steam no dice cuánto dura un juego y HowLongToBeat no tiene API pública, así que se estima con los perfiles guardados (`GET /api/durations`):
 

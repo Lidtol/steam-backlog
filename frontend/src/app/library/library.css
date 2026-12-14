@@ -316,6 +316,22 @@ td.game {
   font-weight: 800;
 }
 
+td.game .name {
+  flex: 1;
+}
+
+/* Discreto hasta que se pasa por la fila: en una tabla de cientos de juegos, cien botones a la vista son ruido. */
+td.game .like {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.8rem;
+  opacity: 0.6;
+}
+
+tr:hover td.game .like,
+td.game .like:focus-visible {
+  opacity: 1;
+}
+
 td.game img {
   width: 96px;
   aspect-ratio: 184 / 69; /* la proporción de la cápsula de Steam: sin recortar la portada */
