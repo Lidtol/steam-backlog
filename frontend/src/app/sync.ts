@@ -100,6 +100,27 @@ export class SyncService {
     if (this.store.editable()) void this.save(this.api.post('/api/duels', { a, b, winner }));
   }
 
+  /**
+   * Olvida todas las respuestas a duelos, también la cola que salió de ellas. Primero en el servidor: si fallara y se
+   * borraran solo aquí, la próxima sincronización las traería de vuelta.
+   *
+   * @return true si se han borrado
+   */
+  async resetDuels(): Promise<boolean> {
+    if (!this.store.editable()) return false;
+    try {
+      await this.api.delete('/api/duels');
+    } catch (err) {
+      this.syncError.set(`No se han podido reiniciar los duelos: ${(err as Error).message}`);
+      return false;
+    }
+    this.store.duels.set({});
+    this.store.queue.set([]);
+    this.store.queueTag.set('');
+    this.syncError.set('');
+    return true;
+  }
+
   /** "Sí que tiene final": se guarda en el servidor porque cambia el estado (con todos los logros, cuenta como pasado). */
   dismissSuggestion(appid: number) {
     this.store.dismissed.update((d) => ({ ...d, [appid]: true }));

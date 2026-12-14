@@ -4,7 +4,7 @@ meta {
   seq: 14
 }
 
-delete {
+patch {
   url: {{baseUrl}}/api/duels
   body: none
   auth: none
@@ -18,5 +18,6 @@ tests {
   test("405 con la cabecera Allow", function () {
     expect(res.getStatus()).to.equal(405);
     expect(res.getHeader('allow')).to.contain('POST');
+    expect(res.getHeader('allow')).to.contain('DELETE');
   });
 }

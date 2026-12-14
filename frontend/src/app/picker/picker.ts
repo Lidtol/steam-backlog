@@ -6,6 +6,7 @@ import { LibraryStore } from '../library-store';
 import { SyncService } from '../sync';
 import { OwnLibrary } from '../own-library/own-library';
 import { rank } from './rank';
+import { Roulette } from './roulette';
 
 const HIDE = new Set(['Singleplayer', 'Multiplayer']); // etiquetas demasiado generales para elegir ánimo
 const STOP = Symbol('stop');
@@ -25,7 +26,7 @@ export const TIMES: [string, number | null][] = [
  */
 @Component({
   selector: 'app-picker',
-  imports: [OwnLibrary],
+  imports: [OwnLibrary, Roulette],
   templateUrl: './picker.html',
   styleUrl: './picker.css',
 })
@@ -52,6 +53,12 @@ export class Picker implements OnDestroy {
   private stop: ((reason: unknown) => void) | null = null;
 
   protected readonly candidates = this.store.candidates;
+
+  /** Cuántos duelos hay respondidos (de este torneo y de los anteriores). */
+  protected readonly answered = computed(() => Object.keys(this.store.duels()).length);
+  /** Se ha pulsado «Reiniciar duelos» y falta confirmarlo. */
+  protected readonly confirmReset = signal(false);
+  protected readonly resetMessage = signal('');
 
   /** Juegos de tu biblioteca que aún esperan etiquetas del servidor (0 si ya no queda ninguno). */
   protected readonly pendingTags = computed(() => this.watcher.enrichment()?.pending ?? 0);
@@ -151,6 +158,17 @@ export class Picker implements OnDestroy {
       this.progress.set(`Sin afinidad (${(err as Error).message}): entran todos los juegos.`);
       return null;
     }
+  }
+
+  /** Olvida los duelos anteriores (tras confirmarlo): la próxima vez se vuelve a preguntar todo. */
+  protected async resetDuels() {
+    this.confirmReset.set(false);
+    const n = this.answered();
+    this.resetMessage.set(
+      (await this.sync.resetDuels())
+        ? `Olvidados ${n} ${n === 1 ? 'duelo' : 'duelos'}: el próximo torneo empieza de cero.`
+        : 'No se han podido reiniciar los duelos. Inténtalo otra vez.',
+    );
   }
 
   protected hours(g: Game) {
