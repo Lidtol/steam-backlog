@@ -53,6 +53,8 @@ Recomendación por contenido sobre tu propio backlog (`GET /api/recommendations/
 
 Con la sesión iniciada, la portada enseña directamente el primero de esa lista, con su porqué y lo que dura. «Otro» pasa al siguiente, «Hoy no me apetece» lo quita hasta mañana (se guarda en el navegador) y «Elegir con duelos» lleva al torneo.
 
+Si no te apetecen los duelos, la **ruleta** del selector elige al azar entre los 5 primeros de esa lista. Con `prefers-reduced-motion` va directa al resultado, sin animación.
+
 ### «¿Qué juegos me recomiendas?»
 Un recomendador **híbrido** (`GET /api/recommendations/similar`): junta el filtrado colaborativo con uno por contenido. El colaborativo acierta más cuando tiene con quién compararte, pero sin amigos públicos ni perfiles parecidos no devuelve nada (el *arranque en frío*); el de contenido siempre tiene algo que decir.
 
