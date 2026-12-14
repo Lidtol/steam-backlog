@@ -49,7 +49,7 @@ Recomendación por contenido sobre tu propio backlog (`GET /api/recommendations/
 2. Tu perfil es la suma de lo que has jugado, ponderada por `log(1 + horas)`: más si lo has pasado y en negativo si lo abandonaste. Lo que no abres desde hace tiempo pesa menos (la mitad cada 6 meses, hasta un mínimo de la mitad): tus gustos cambian.
 3. Puntuación = afinidad (coseno con tu perfil) + preferencias aprendidas de tus duelos (regresión logística tipo **Bradley-Terry**) + calidad (límite inferior de **Wilson** de las reseñas) + empujón a lo que estás jugando y a lo que has abierto hace poco + un poco de azar. Si marcas «Prioriza los que te quedan poco por acabar», también cuenta lo que te falta según la duración estimada.
 4. **MMR** para que los primeros no sean todos casi iguales.
-5. Los 16 mejores se ordenan con duelos de dos en dos.
+5. Los 16 mejores se ordenan con duelos de dos en dos. Las respuestas se guardan, y el botón «Reiniciar duelos» (`DELETE /api/duels`) las olvida cuando lo que elegiste hace tiempo ya no es lo que te apetece ahora.
 
 Con la sesión iniciada, la portada enseña directamente el primero de esa lista, con su porqué y lo que dura. «Otro» pasa al siguiente, «Hoy no me apetece» lo quita hasta mañana (se guarda en el navegador) y «Elegir con duelos» lleva al torneo.
 

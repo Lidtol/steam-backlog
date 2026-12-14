@@ -160,6 +160,17 @@ public class StateService {
     }
 
     /**
+     * Olvida todas sus respuestas a duelos: los próximos torneos vuelven a preguntarlo todo y la afinidad deja de
+     * tenerlas en cuenta. Se puede siempre, tenga o no biblioteca guardada (sin duelos no borra nada).
+     *
+     * @return cuántos duelos se han borrado
+     */
+    @Transactional
+    public int resetDuels(String steamid) {
+        return duels.deleteAllOf(steamid);
+    }
+
+    /**
      * Appids de su biblioteca guardada. Si no hay ninguna no se puede saber qué juegos son suyos: 409, y el frontend
      * conserva el cambio en el navegador hasta que la descargue.
      */

@@ -5,7 +5,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -169,9 +169,10 @@ class ErrorHandlingTests {
     /** 405 con la cabecera Allow, que la RFC 9110 exige: dice qué métodos sí acepta la ruta. */
     @Test
     void unMetodoNoPermitidoDaUn405ConAllow() throws Exception {
-        mvc.perform(delete("/api/duels").with(authentication(as(COOP))).with(csrf()))
+        mvc.perform(patch("/api/duels").with(authentication(as(COOP))).with(csrf()))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(header().string("Allow", containsString("POST")))
+                .andExpect(header().string("Allow", containsString("DELETE")))
                 .andExpect(jsonPath("$.error").value("Petición no válida (código 405)."));
     }
 
