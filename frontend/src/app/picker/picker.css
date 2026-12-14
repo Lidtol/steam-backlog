@@ -22,6 +22,18 @@
   font-size: 0.85rem;
 }
 
+/* Reiniciar duelos: discreto, debajo de las etiquetas; no es lo que se viene a hacer aquí. */
+#pk-reset p,
+#pk-reset-msg {
+  margin: 0.5rem 0 1rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+#pk-reset button {
+  margin-left: 0.4rem;
+}
+
 #pk-chips {
   display: flex;
   flex-wrap: wrap;
