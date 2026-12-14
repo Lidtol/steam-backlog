@@ -47,7 +47,7 @@ Recomendación por contenido sobre tu propio backlog (`GET /api/recommendations/
 
 1. Cada juego es un vector **TF-IDF** de sus etiquetas de Steam. Las etiquetas que tiene casi todo (Indie, Singleplayer) valen casi 0.
 2. Tu perfil es la suma de lo que has jugado, ponderada por `log(1 + horas)`: más si lo has pasado y en negativo si lo abandonaste. Lo que no abres desde hace tiempo pesa menos (la mitad cada 6 meses, hasta un mínimo de la mitad): tus gustos cambian.
-3. Puntuación = afinidad (coseno con tu perfil) + preferencias aprendidas de tus duelos (regresión logística tipo **Bradley-Terry**) + calidad (límite inferior de **Wilson** de las reseñas) + empujón a lo que estás jugando y a lo que has abierto hace poco + un poco de azar. Si marcas «Prioriza los que te quedan poco por acabar», también cuenta lo que te falta según la duración estimada.
+3. Puntuación = afinidad (coseno con tu perfil) + preferencias aprendidas de tus duelos (regresión logística tipo **Bradley-Terry**) + calidad (límite inferior de **Wilson** de las reseñas) + empujón a lo que estás jugando y a lo que has abierto hace poco + un poco de azar. Si marcas «Prioriza los que te quedan poco por acabar», también cuenta lo que te falta según la duración estimada. Y si eliges cuánto tiempo tienes (una tarde, un fin de semana o una semana; parámetro `hours`), solo entran los juegos a los que les queda como mucho eso. Los de duración desconocida entran siempre.
 4. **MMR** para que los primeros no sean todos casi iguales.
 5. Los 16 mejores se ordenan con duelos de dos en dos. Las respuestas se guardan, y el botón «Reiniciar duelos» (`DELETE /api/duels`) las olvida cuando lo que elegiste hace tiempo ya no es lo que te apetece ahora.
 

@@ -19,6 +19,15 @@
         }
       </p>
       @if (candidates().length) {
+        <label class="pk-time">
+          Tiempo que tienes
+          <select (change)="available.set(times[+$any($event.target).value][1])">
+            @for (t of times; track t[0]; let i = $index) {
+              <option [value]="i" [selected]="t[1] === available()">{{ t[0] }}</option>
+            }
+          </select>
+          <small>(cuenta lo que le queda a cada juego; los de duración desconocida entran siempre)</small>
+        </label>
         <label class="pk-short">
           <input
             type="checkbox"

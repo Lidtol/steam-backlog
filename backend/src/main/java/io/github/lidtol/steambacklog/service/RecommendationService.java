@@ -81,6 +81,14 @@ public class RecommendationService {
      * @param preferShort favorecer los juegos a los que les queda poco para acabar
      */
     public List<Scored> backlog(String steamid, double explore, boolean preferShort) {
+        return backlog(steamid, explore, preferShort, null);
+    }
+
+    /**
+     * Como {@link #backlog(String, double, boolean)}, pero solo con lo que cabe en {@code hours} horas de juego
+     * (ver {@link BacklogScorer#fits}). Con {@code hours} null no se filtra nada.
+     */
+    public List<Scored> backlog(String steamid, double explore, boolean preferShort, Double hours) {
         List<OwnedGame> library = libraries.library(steamid);
         Map<Long, Status> status = statuses.statuses(steamid, library);
         List<Long> appids = library.stream().map(OwnedGame::getAppid).toList();
@@ -101,7 +109,10 @@ public class RecommendationService {
         List<DuelResult> results = duels.findBySteamid(steamid).stream()
                 .map(d -> new DuelResult(d.getWinner(), d.getLoser()))
                 .toList();
-        return BacklogScorer.score(items, results, explore, preferShort, Instant.now(), new Random());
+        List<Scored> scored = BacklogScorer.score(items, results, explore, preferShort, Instant.now(), new Random());
+        if (hours == null) return scored;
+        Map<Long, Item> byId = items.stream().collect(Collectors.toMap(Item::appid, Function.identity(), (a, b) -> a));
+        return scored.stream().filter(s -> BacklogScorer.fits(byId.get(s.appid()), hours)).toList();
     }
 
     /**
