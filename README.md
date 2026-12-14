@@ -47,9 +47,13 @@ Recomendación por contenido sobre tu propio backlog (`GET /api/recommendations/
 
 1. Cada juego es un vector **TF-IDF** de sus etiquetas de Steam. Las etiquetas que tiene casi todo (Indie, Singleplayer) valen casi 0.
 2. Tu perfil es la suma de lo que has jugado, ponderada por `log(1 + horas)`: más si lo has pasado y en negativo si lo abandonaste. Lo que no abres desde hace tiempo pesa menos (la mitad cada 6 meses, hasta un mínimo de la mitad): tus gustos cambian.
-3. Puntuación = afinidad (coseno con tu perfil) + preferencias aprendidas de tus duelos (regresión logística tipo **Bradley-Terry**) + calidad (límite inferior de **Wilson** de las reseñas) + empujón a lo que estás jugando y a lo que has abierto hace poco + un poco de azar. Si marcas «Prioriza los que te quedan poco por acabar», también cuenta lo que te falta según la duración estimada.
+3. Puntuación = afinidad (coseno con tu perfil) + preferencias aprendidas de tus duelos (regresión logística tipo **Bradley-Terry**) + calidad (límite inferior de **Wilson** de las reseñas) + empujón a lo que estás jugando y a lo que has abierto hace poco + un poco de azar. Si marcas «Prioriza los que te quedan poco por acabar», también cuenta lo que te falta según la duración estimada. Y si eliges cuánto tiempo tienes (una tarde, un fin de semana o una semana; parámetro `hours`), solo entran los juegos a los que les queda como mucho eso. Los de duración desconocida entran siempre.
 4. **MMR** para que los primeros no sean todos casi iguales.
-5. Los 16 mejores se ordenan con duelos de dos en dos.
+5. Los 16 mejores se ordenan con duelos de dos en dos. Las respuestas se guardan, y el botón «Reiniciar duelos» (`DELETE /api/duels`) las olvida cuando lo que elegiste hace tiempo ya no es lo que te apetece ahora.
+
+Con la sesión iniciada, la portada enseña directamente el primero de esa lista, con su porqué y lo que dura. «Otro» pasa al siguiente, «Hoy no me apetece» lo quita hasta mañana (se guarda en el navegador) y «Elegir con duelos» lleva al torneo.
+
+Si no te apetecen los duelos, la **ruleta** del selector elige al azar entre los 5 primeros de esa lista. Con `prefers-reduced-motion` va directa al resultado, sin animación.
 
 ### «¿Qué juegos me recomiendas?»
 Un recomendador **híbrido** (`GET /api/recommendations/similar`): junta el filtrado colaborativo con uno por contenido. El colaborativo acierta más cuando tiene con quién compararte, pero sin amigos públicos ni perfiles parecidos no devuelve nada (el *arranque en frío*); el de contenido siempre tiene algo que decir.
@@ -73,6 +77,9 @@ Un recomendador **híbrido** (`GET /api/recommendations/similar`): junta el filt
 2. Peso del colaborativo = `vecinos / (vecinos + 5)` (`app.hybrid.k`); el resto, para el contenido. Es la misma idea que la penalización del parecido entre perfiles: con pocos datos no te fías del todo. Sin vecinos manda solo el contenido; con 5, mitad y mitad; con 20, 0,8 para el colaborativo. Un juego que sale en las dos listas suma las dos partes.
 3. **MMR** sobre la mezcla para que la lista sea variada.
 4. Cada recomendación dice **de dónde sale** («Perfiles parecidos» o «Por lo que juegas», según la parte que más aporta), a qué juegos tuyos se parece («Porque se parece a Hades y Dead Cells»: los dos con más `log(1 + horas) × parecido de etiquetas`) y, si sale por contenido, qué etiquetas tuyas encajan.
+
+### «Parecidos a este»
+En tu biblioteca, cada fila tiene un botón «Parecidos» (`GET /api/recommendations/like?appid=…`). Busca en tu backlog (sin tocar, pendientes y en curso) los juegos con el vector **TF-IDF** de etiquetas más cercano al del juego elegido, con los mismos vectores que el recomendador del backlog. Enseña cuánto se parecen (coseno) y las etiquetas en común que más pesan. Lo normal es partir de uno que te has pasado y te gustó.
 
 ### Duración estimada
 Steam no dice cuánto dura un juego y HowLongToBeat no tiene API pública, así que se estima con los perfiles guardados (`GET /api/durations`):

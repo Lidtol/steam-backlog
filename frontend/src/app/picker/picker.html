@@ -19,6 +19,15 @@
         }
       </p>
       @if (candidates().length) {
+        <label class="pk-time">
+          Tiempo que tienes
+          <select (change)="available.set(times[+$any($event.target).value][1])">
+            @for (t of times; track t[0]; let i = $index) {
+              <option [value]="i" [selected]="t[1] === available()">{{ t[0] }}</option>
+            }
+          </select>
+          <small>(cuenta lo que le queda a cada juego; los de duración desconocida entran siempre)</small>
+        </label>
         <label class="pk-short">
           <input
             type="checkbox"
@@ -36,6 +45,29 @@
         </div>
       }
       <span id="pk-progress">{{ progress() }}</span>
+      @if (answered()) {
+        <div id="pk-reset">
+          @if (!confirmReset()) {
+            <p>
+              Hay {{ answered() }} {{ answered() === 1 ? 'duelo respondido' : 'duelos respondidos' }}:
+              los torneos no vuelven a preguntarlos y cuentan para la afinidad.
+              <button type="button" class="ghost" (click)="confirmReset.set(true)">
+                Reiniciar duelos
+              </button>
+            </p>
+          } @else {
+            <p role="alert">
+              ¿Olvidar {{ answered() === 1 ? 'la respuesta' : 'las ' + answered() + ' respuestas' }}? Lo que te apetecía entonces dejará de contar,
+              y la cola se vacía.
+              <button type="button" class="danger" (click)="resetDuels()">Sí, reiniciar</button>
+              <button type="button" class="ghost" (click)="confirmReset.set(false)">Cancelar</button>
+            </p>
+          }
+        </div>
+      }
+      @if (resetMessage()) {
+        <p id="pk-reset-msg" role="status">{{ resetMessage() }}</p>
+      }
     </section>
   } @else if (duel(); as d) {
     <section id="pk-duel">
@@ -72,6 +104,10 @@
       </div>
       <p><button type="button" (click)="stopRun()">Parar y ver mi cola</button></p>
     </section>
+  }
+
+  @if (view() === 'setup' && candidates().length > 1) {
+    <app-roulette />
   }
 
   @if (queue().length) {
