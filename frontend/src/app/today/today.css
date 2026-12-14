@@ -1,0 +1,57 @@
+/* «¿Qué juego hoy?» en la portada: una sola sugerencia, grande, con su porqué y tres salidas. */
+
+.today {
+  margin: 0 0 2rem;
+  max-width: 40rem;
+}
+
+.today h2 {
+  margin: 0 0 0.75rem;
+  font: 800 var(--step-2) / 1.15 var(--display);
+}
+
+.pick {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) 1fr;
+  gap: 1rem;
+  align-items: center;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.pick img {
+  width: 100%;
+  border-radius: calc(var(--radius) / 2);
+}
+
+.pick-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.pick-name {
+  font: 800 var(--step-1) / 1.2 var(--display);
+}
+
+.pick-meta,
+.pick-why {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.today-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 30rem) {
+  .pick {
+    grid-template-columns: 1fr;
+  }
+}

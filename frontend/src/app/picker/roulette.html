@@ -1,0 +1,28 @@
+<section class="roulette" aria-labelledby="rl-title">
+  <h2 id="rl-title">¿No te decides?</h2>
+  <p class="rl-info">
+    Una ruleta entre los {{ slots().length || 5 }} juegos que más te encajan.
+    <button type="button" (click)="spin()" [disabled]="!canSpin()">
+      {{ winner() ? 'Girar otra vez' : 'Girar la ruleta' }}
+    </button>
+  </p>
+  @if (slots().length) {
+    <ol class="rl-slots">
+      @for (g of slots(); track g.appid; let i = $index) {
+        <li [class.lit]="i === lit()" [attr.aria-current]="winner() && i === lit() ? 'true' : null">
+          {{ g.name }}
+        </li>
+      }
+    </ol>
+  }
+  <p class="rl-result" role="status">
+    @if (winner(); as w) {
+      Te toca: <strong>{{ w.name }}</strong>
+    } @else if (spinning()) {
+      Girando…
+    }
+  </p>
+  @if (error()) {
+    <p class="sim-status error" role="alert">{{ error() }}</p>
+  }
+</section>

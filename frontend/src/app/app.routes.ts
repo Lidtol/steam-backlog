@@ -33,6 +33,12 @@ export const routes: Routes = [
     loadComponent: () => import('./similar/similar').then((m) => m.Similar),
   },
   {
+    path: 'comparar',
+    title: 'Comparar · Steam Backlog',
+    canActivate: [authGuard],
+    loadComponent: () => import('./compare/compare').then((m) => m.Compare),
+  },
+  {
     path: 'estadisticas',
     title: 'Estadísticas · Steam Backlog',
     canActivate: [authGuard],

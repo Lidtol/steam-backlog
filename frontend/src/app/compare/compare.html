@@ -1,0 +1,99 @@
+<h1 tabindex="-1">Comparar con un amigo</h1>
+
+@if (!store.editable()) {
+  <app-own-library />
+} @else {
+  <p class="cmp-info">
+    Escribe el perfil de otra persona (tiene que ser público en Steam) para ver cuánto os parecéis,
+    qué tenéis en común y qué juegos suyos te encajarían.
+  </p>
+  <form class="cmp-form" (submit)="$event.preventDefault(); compare(q.value)">
+    <input
+      #q
+      aria-label="Perfil de Steam de la otra persona"
+      placeholder="SteamID64, URL de perfil o nombre de usuario"
+      required
+    />
+    <button class="primary" [disabled]="loading()" [attr.aria-busy]="loading()">
+      @if (loading()) {
+        <span class="spinner" aria-hidden="true"></span>Comparando…
+      } @else {
+        Comparar
+      }
+    </button>
+  </form>
+
+  @if (error()) {
+    <p class="sim-status error" role="alert">{{ error() }}</p>
+  }
+
+  @if (result(); as r) {
+    <section class="cmp-score" aria-labelledby="cmp-title">
+      <h2 id="cmp-title">Tú y {{ who() }}</h2>
+      <p class="cmp-pct">{{ r.compatibility }} % compatibles</p>
+      <div
+        class="cmp-meter"
+        role="meter"
+        aria-label="Compatibilidad"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        [attr.aria-valuenow]="r.compatibility"
+      >
+        <span [style.width.%]="r.compatibility"></span>
+      </div>
+      <p class="cmp-verdict">{{ verdict(r.compatibility) }}</p>
+    </section>
+
+    <section class="cmp-block" aria-labelledby="cmp-common">
+      <h2 id="cmp-common">Juegos en común ({{ r.commonCount }})</h2>
+      @if (r.common.length) {
+        <table>
+          <thead>
+            <tr>
+              <th>Juego</th>
+              <th class="num">Tus horas</th>
+              <th class="num">Sus horas</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (g of r.common; track g.appid) {
+              <tr>
+                <td>{{ g.name }}</td>
+                <td class="num">{{ g.myHours }}</td>
+                <td class="num">{{ g.theirHours }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (r.commonCount > r.common.length) {
+          <p class="cmp-note">Solo los {{ r.common.length }} a los que más horas le habéis echado.</p>
+        }
+      } @else {
+        <p class="cmp-note">No tenéis ningún juego en común.</p>
+      }
+    </section>
+
+    <section class="cmp-block" aria-labelledby="cmp-for-you">
+      <h2 id="cmp-for-you">Suyos que te encajarían</h2>
+      @if (r.forYou.length) {
+        <ol class="cmp-picks">
+          @for (g of r.forYou; track g.appid) {
+            <li>
+              <strong>{{ g.name }}</strong>
+              <span class="cmp-hours">{{ g.theirHours }} h jugadas</span>
+              @if (g.reasons.length) {
+                <span class="cmp-why">Encaja por: {{ g.reasons.join(', ') }}</span>
+              }
+            </li>
+          }
+        </ol>
+        <p class="cmp-note">
+          Los que aún no tienen etiquetas salen por las horas que les ha echado; la próxima vez sabré
+          si encajan contigo.
+        </p>
+      } @else {
+        <p class="cmp-note">No ha jugado a nada que no tengas ya.</p>
+      }
+    </section>
+  }
+}

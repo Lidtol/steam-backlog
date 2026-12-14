@@ -8,8 +8,10 @@ import io.github.lidtol.steambacklog.controller.RecommendationController;
 import io.github.lidtol.steambacklog.controller.StateController;
 import io.github.lidtol.steambacklog.controller.SteamController;
 import io.github.lidtol.steambacklog.dto.BacklogGameDto;
+import io.github.lidtol.steambacklog.dto.CompareDto;
 import io.github.lidtol.steambacklog.dto.DuelBody;
 import io.github.lidtol.steambacklog.dto.GameDto;
+import io.github.lidtol.steambacklog.dto.LikeThisDto;
 import io.github.lidtol.steambacklog.dto.SimilarDto;
 import io.github.lidtol.steambacklog.dto.StateDto;
 import io.github.lidtol.steambacklog.dto.StatusBody;
@@ -106,12 +108,72 @@ class RecommendationTests {
     void ordenaElBacklogPorAfinidad() {
         api.games(MEOW, MEOW);
         EnrichmentWait.untilDone(enrichment, MEOW); // las etiquetas llegan en segundo plano
-        List<BacklogGameDto> out = recommendations.backlog(MEOW, 0, false);
+        List<BacklogGameDto> out = recommendations.backlog(MEOW, 0, false, null);
         List<Long> ids = out.stream().map(BacklogGameDto::appid).toList();
         // Hades II se parece a Hades (120 h) y Monster Train a Slay the Spire y Balatro; Portal 2 no se parece a nada
         assertThat(ids.indexOf(1145350L)).isLessThan(ids.indexOf(620L));
         assertThat(ids.indexOf(1102190L)).isLessThan(ids.indexOf(620L));
         assertThat(out.get(ids.indexOf(1145350L)).reasons()).contains("Roguelike");
+    }
+
+    /**
+     * Con PIXEL (roguelikes, como MEOW) la compatibilidad es mayor que con un perfil de soulslikes. Los comunes
+     * incluyen Hades; lo que te propone de PIXEL no lo tienes ya. Comparar contigo mismo no tiene sentido.
+     */
+    @Test
+    void compararConOtroPerfil() {
+        api.games(MEOW, MEOW);
+        CompareDto pixel = recommendations.compare(MEOW, PIXEL);
+        CompareDto souls = recommendations.compare(MEOW, "76561198000000002");
+        assertThat(pixel.steamid()).isEqualTo(PIXEL);
+        assertThat(pixel.compatibility()).isBetween(1, 100).isGreaterThan(souls.compatibility());
+        assertThat(pixel.commonCount()).isEqualTo(pixel.common().size()).isGreaterThanOrEqualTo(4);
+        assertThat(pixel.common()).extracting(CompareDto.CommonGame::appid).contains(1145360L);
+        CompareDto.CommonGame hades = pixel.common().stream().filter(c -> c.appid() == 1145360L).findFirst().orElseThrow();
+        assertThat(hades.myHours()).isEqualTo(120.0);
+        assertThat(hades.theirHours()).isEqualTo(140.0);
+        List<Long> mine = owned.findBySteamid(MEOW).stream().map(OwnedGame::getAppid).toList();
+        assertThat(pixel.forYou()).isNotEmpty().extracting(CompareDto.Pick::appid).doesNotContainAnyElementsOf(mine);
+
+        assertThatThrownBy(() -> recommendations.compare(MEOW, MEOW)).isInstanceOf(InvalidDataException.class);
+        assertThatThrownBy(() -> recommendations.compare(MEOW, PRIVADO)).isInstanceOf(PrivateProfileException.class);
+    }
+
+    /** Parecidos a Slay the Spire en tu backlog: primero Monster Train, por las cartas; nunca el propio juego. */
+    @Test
+    void parecidosAUnJuegoDeTuBiblioteca() {
+        api.games(MEOW, MEOW);
+        EnrichmentWait.untilDone(enrichment, MEOW);
+        List<LikeThisDto> out = recommendations.like(MEOW, "646570");
+        assertThat(out).isNotEmpty();
+        assertThat(out.get(0).appid()).isEqualTo(1102190L); // Monster Train
+        assertThat(out.get(0).shared()).contains("Deckbuilding");
+        assertThat(out).extracting(LikeThisDto::appid).doesNotContain(646570L, 1145360L); // ni él ni Hades (jugado)
+        assertThat(recommendations.like(MEOW, "1145360").get(0).appid()).isEqualTo(1145350L); // Hades → Hades II
+    }
+
+    /**
+     * Con poco tiempo solo salen los juegos a los que les queda como mucho ese tiempo (o de duración desconocida); con
+     * tiempo de sobra, los mismos que sin límite.
+     */
+    @Test
+    void conPocoTiempoSoloSalenLosQueCaben() {
+        api.games(MEOW, MEOW);
+        EnrichmentWait.untilDone(enrichment, MEOW);
+        Map<Long, Long> minutes = owned.findBySteamid(MEOW).stream()
+                .collect(java.util.stream.Collectors.toMap(OwnedGame::getAppid, OwnedGame::getMinutes));
+        List<BacklogGameDto> all = recommendations.backlog(MEOW, 0, false, null);
+        List<BacklogGameDto> evening = recommendations.backlog(MEOW, 0, false, 4.0);
+
+        assertThat(evening).allSatisfy(g -> {
+            if (g.duration() != null) assertThat(g.duration() - minutes.get(g.appid()) / 60.0).isLessThanOrEqualTo(4.0);
+        });
+        List<Long> kept = evening.stream().map(BacklogGameDto::appid).toList();
+        assertThat(all).filteredOn(g -> !kept.contains(g.appid()))
+                .isNotEmpty() // alguno no cabe en una tarde
+                .allSatisfy(g -> assertThat(g.duration() - minutes.get(g.appid()) / 60.0).isGreaterThan(4.0));
+        assertThat(recommendations.backlog(MEOW, 0, false, 1000.0)).extracting(BacklogGameDto::appid)
+                .containsExactlyInAnyOrderElementsOf(all.stream().map(BacklogGameDto::appid).toList());
     }
 
     @Test

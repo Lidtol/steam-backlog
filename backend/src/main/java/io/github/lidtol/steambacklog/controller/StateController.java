@@ -22,6 +22,7 @@ import java.util.Map;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -167,6 +168,20 @@ public class StateController {
             default -> 0;
         };
         feedback.set(steamid, Long.parseLong(appid), opinion);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/duels")
+    @Operation(summary = "Olvida todas tus respuestas a duelos",
+            description = "Para volver a empezar cuando lo que elegiste hace tiempo ya no es lo que te apetece ahora. "
+                    + "Los próximos torneos vuelven a preguntarlo todo y la afinidad deja de tener en cuenta los duelos.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Duelos borrados (también si no había ninguno)"),
+            @ApiResponse(responseCode = "401", description = "Sin sesión iniciada", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "403", description = "Falta el token CSRF o ha caducado", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public ResponseEntity<Void> resetDuels(@Parameter(hidden = true) @AuthenticationPrincipal String steamid) {
+        state.resetDuels(steamid);
         return ResponseEntity.noContent().build();
     }
 }
