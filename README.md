@@ -11,7 +11,7 @@ Carga tu biblioteca de Steam y mira de un vistazo cuántos juegos tienes, cuánt
 - En las recomendaciones puedes decir **«Me gusta»** o **«No me interesa»** (`PUT /api/feedback`). Las dos opiniones entran en tu perfil de gustos con el peso de unas 10 h jugadas (suman o restan las etiquetas del juego), así que suben o bajan los juegos parecidos en los dos recomendadores. Lo que no te interesa deja de recomendarse.
 - Cada juego tiene un estado: **sin tocar**, **pendiente**, **jugando**, **pasado**, **abandonado** o **sin final**. Si no eliges ninguno, se deduce: 0 horas → sin tocar; 100 % de logros → pasado; el resto → pendiente.
 - Cada juego muestra **cuándo lo jugaste por última vez** (`rtime_last_played`) y su **duración estimada**. Si un juego lleva más de 6 meses en «jugando» sin abrirlo, la app te pregunta si lo has abandonado.
-- **Estadísticas:** cómo evoluciona tu backlog (se guarda una foto al día), tu **perfil de gustos** (las 8 etiquetas que más pesan para el recomendador), horas por etiqueta y juegos por año de última partida.
+- **Estadísticas:** cómo evoluciona tu backlog (se guarda una foto al día), tu **perfil de gustos** (las 8 etiquetas que más pesan para el recomendador), horas por etiqueta y juegos por año de última partida. También **retos del mes** («pasar 3 juegos», «jugar 20 horas», «reducir el backlog en 5»): el progreso se calcula comparando la foto de hoy con la de antes de empezar el mes.
 - Los estados, las respuestas a los duelos, las bibliotecas cargadas y el historial se guardan en MySQL. El navegador guarda una copia en `localStorage` para arrancar al instante y no perder cambios si el servidor no responde (se suben en la siguiente sincronización).
 - Los datos de la tienda (etiquetas, reseñas, tipo) y los logros se van rellenando **en segundo plano** después de cargar una biblioteca, empezando por tus juegos. Se guardan en un catálogo compartido en la base de datos, así que cada juego se pide a Steam una sola vez.
 
@@ -185,7 +185,7 @@ Ojo con lo que el híbrido tiene a favor aquí: el catálogo falso solo tiene 57
 
 ## Privacidad
 
-- Desde la app puedes **borrar todos tus datos** (`DELETE /api/me`): se borra tu perfil y la base de datos borra en cascada tu biblioteca, estados, duelos, historial y logros. Al cerrar sesión también se limpia la copia del navegador.
+- Desde la app puedes **borrar todos tus datos** (`DELETE /api/me`): se borra tu perfil y la base de datos borra en cascada tu biblioteca, estados, duelos, historial, retos y logros. Al cerrar sesión también se limpia la copia del navegador.
 - Los perfiles de terceros (tus amigos o bibliotecas que alguien consultó) no han dado permiso, así que **caducan**: si nunca han iniciado sesión y nadie los consulta en 30 días (`app.retention.days`), se borran solos cada noche.
 
 ## Estructura del backend

@@ -79,6 +79,15 @@ public class LibrarySnapshot {
                 Status.SIN_FINAL.value(), sinFinal);
     }
 
+    public int getPasado() {
+        return pasado;
+    }
+
+    /** Lo que queda por jugar: sin tocar, pendientes y en curso. */
+    public int backlog() {
+        return sinTocar + pendiente + jugando;
+    }
+
     public LocalDate getTakenOn() {
         return takenOn;
     }

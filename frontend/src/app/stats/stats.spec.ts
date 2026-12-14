@@ -70,6 +70,10 @@ describe('Stats', () => {
     else req.flush(stats, { status, statusText: 'Error' });
     await flush();
     fixture.detectChanges();
+    // con las estadísticas aparecen los retos del mes, que piden los suyos (aquí, ninguno)
+    for (const r of http.match('/api/challenges')) r.flush([]);
+    await flush();
+    fixture.detectChanges();
   }
 
   afterEach(() => http.verify());
@@ -170,5 +174,13 @@ describe('Stats', () => {
     await answer(data);
     expect(el.querySelector('[role="alert"]')).toBeNull();
     expect(el.querySelector('.st-tiles')).not.toBeNull();
+  });
+
+  it('debajo de la evolución están los retos del mes', async () => {
+    await open();
+    await answer(data);
+    expect(el.querySelector('#st-challenges')?.textContent).toContain(
+      'Aún no tienes ningún reto este mes',
+    );
   });
 });

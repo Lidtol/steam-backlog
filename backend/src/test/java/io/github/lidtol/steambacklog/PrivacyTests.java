@@ -102,6 +102,7 @@ class PrivacyTests {
         state.dismissEndless(ME, 620);
         jdbc.update("insert into game_feedback (steamid, appid, opinion) values (?, 1145350, -1)", ME);
         stats.saveToday(ME);
+        jdbc.update("insert into challenge (steamid, challenge_month, kind, target) values (?, '2026-03', 'pasar', 3)", ME);
         for (String table : tablesWithSteamid()) {
             assertThat(jdbc.queryForObject("select count(*) from " + table + " where steamid = ?", Integer.class, ME))
                     .as(table).isPositive();

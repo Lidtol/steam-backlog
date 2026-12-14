@@ -13,6 +13,7 @@ import { Api, Stats as StatsData } from '../api';
 import { LibraryStore } from '../library-store';
 import { Snapshots } from '../snapshots';
 import { OwnLibrary } from '../own-library/own-library';
+import { Challenges } from './challenges';
 
 /**
  * Medidas del gráfico de historial en píxeles. El ancho es el del contenedor (se mide), para que el texto no se
@@ -33,7 +34,7 @@ interface Series {
  */
 @Component({
   selector: 'app-stats',
-  imports: [OwnLibrary],
+  imports: [OwnLibrary, Challenges],
   templateUrl: './stats.html',
   styleUrl: './stats.css',
 })
