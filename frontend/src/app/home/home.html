@@ -5,9 +5,13 @@
   elegir el siguiente.
 </p>
 
+@if (store.editable()) {
+  <app-today />
+}
+
 <div class="doors">
   <a class="door primary" routerLink="/que-jugar">
-    <strong>¿Qué juego hoy?</strong>
+    <strong>Elegir con duelos</strong>
     <span>Duelos de dos en dos entre los juegos de tu biblioteca que más encajan contigo.</span>
   </a>
   <a class="door" routerLink="/descubrir">
