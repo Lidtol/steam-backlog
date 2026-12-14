@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class RecommendationController {
 
     private static final String EXPLORE = "explore debe estar entre 0 y 1.";
+    private static final String HOURS = "hours debe estar entre 0,5 y 1000.";
 
     private final RecommendationService recommendations;
 
@@ -35,15 +36,20 @@ public class RecommendationController {
 
     @GetMapping("/backlog")
     @Operation(summary = "¿Qué juego me apetece pasarme ahora?",
-            description = "Juegos candidatos de tu biblioteca, de más a menos recomendado.")
+            description = "Juegos candidatos de tu biblioteca, de más a menos recomendado. Con hours, solo los que "
+                    + "caben en ese tiempo.")
     public List<BacklogGameDto> backlog(
             @Parameter(hidden = true) @AuthenticationPrincipal String steamid,
             @Parameter(description = "Cuánto azar se mezcla (0 a 1) para que la lista no sea siempre la misma")
             @RequestParam(defaultValue = "0.05")
             @DecimalMin(value = "0", message = EXPLORE) @DecimalMax(value = "1", message = EXPLORE) double explore,
             @Parameter(description = "Favorecer los juegos a los que les queda poco para acabar")
-            @RequestParam(name = "short", defaultValue = "false") boolean preferShort) {
-        return recommendations.backlog(steamid, explore, preferShort).stream().map(BacklogGameDto::from).toList();
+            @RequestParam(name = "short", defaultValue = "false") boolean preferShort,
+            @Parameter(description = "Horas que tienes para jugar: solo salen los juegos a los que les quedan como mucho "
+                    + "esas horas (duración estimada menos lo jugado). Los de duración desconocida salen siempre.")
+            @RequestParam(required = false)
+            @DecimalMin(value = "0.5", message = HOURS) @DecimalMax(value = "1000", message = HOURS) Double hours) {
+        return recommendations.backlog(steamid, explore, preferShort, hours).stream().map(BacklogGameDto::from).toList();
     }
 
     @GetMapping("/like")

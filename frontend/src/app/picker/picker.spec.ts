@@ -76,6 +76,88 @@ describe('Picker', () => {
     expect(picker.queue().map((g: { appid: number }) => g.appid)).toEqual([b.appid, a.appid]);
   });
 
+  it('con el tiempo elegido solo entran los juegos que el servidor dice que caben', async () => {
+    await mine({ status: { 2: 'pasado' } });
+    const fixture = TestBed.createComponent(Picker);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const select = el.querySelector<HTMLSelectElement>('.pk-time select')!;
+    select.value = '1'; // una tarde
+    select.dispatchEvent(new Event('change'));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const picker = fixture.componentInstance as any;
+    expect(picker.available()).toBe(4);
+
+    const run: Promise<void> = picker.startRun('');
+    const req = http.expectOne('/api/recommendations/backlog?short=false&hours=4');
+    req.flush([{ appid: 3, score: 1, affinity: 1, reasons: [], duration: 2 }]); // el 1 no cabe
+    await run;
+    expect(picker.pool()).toEqual({ size: 1, of: 2, scored: true });
+    expect(picker.queue().map((g: { appid: number }) => g.appid)).toEqual([3]);
+  });
+
+  it('si no cabe ninguno lo dice y no empieza el torneo', async () => {
+    await mine({ status: { 2: 'pasado' } });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const picker = TestBed.createComponent(Picker).componentInstance as any;
+    picker.available.set(4);
+    const run: Promise<void> = picker.startRun('');
+    http.expectOne('/api/recommendations/backlog?short=false&hours=4').flush([]);
+    await run;
+    expect(picker.view()).toBe('setup');
+    expect(picker.progress()).toContain('Ninguno de esos juegos cabe');
+  });
+
+  it('reiniciar los duelos pide confirmación, los borra en el servidor y vacía la cola', async () => {
+    await mine({ status: { 2: 'pasado' }, queue: [3, 1], queueTag: 'Roguelike' });
+    const fixture = TestBed.createComponent(Picker);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const store = (fixture.componentInstance as any).store;
+    store.duels.set({ '1|3': 3, '1|2': 1 });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const button = (text: string) =>
+      [...el.querySelectorAll<HTMLButtonElement>('#pk-reset button')].find((b) =>
+        b.textContent?.includes(text),
+      )!;
+
+    expect(el.querySelector('#pk-reset')?.textContent).toContain('Hay 2 duelos respondidos');
+    button('Reiniciar duelos').click();
+    await fixture.whenStable();
+    button('Cancelar').click();
+    await fixture.whenStable();
+    expect(store.duels()).toEqual({ '1|3': 3, '1|2': 1 }); // cancelar no borra nada
+
+    button('Reiniciar duelos').click();
+    await fixture.whenStable();
+    expect(el.querySelector('#pk-reset')?.textContent).toContain('¿Olvidar las 2 respuestas?');
+    button('Sí, reiniciar').click();
+    const req = http.expectOne('/api/duels');
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    await flush();
+    await fixture.whenStable();
+
+    expect(store.duels()).toEqual({});
+    expect(store.queue()).toEqual([]);
+    expect(el.querySelector('#pk-reset')).toBeNull();
+    expect(el.querySelector('#pk-reset-msg')?.textContent).toContain('Olvidados 2 duelos');
+    expect(el.querySelector('#pk-queue')).toBeNull();
+  });
+
+  it('si el servidor no puede reiniciar los duelos, se quedan como estaban', async () => {
+    await mine({ status: { 2: 'pasado' } });
+    const fixture = TestBed.createComponent(Picker);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const picker = fixture.componentInstance as any;
+    picker.store.duels.set({ '1|3': 3 });
+    const done: Promise<void> = picker.resetDuels();
+    http.expectOne('/api/duels').flush({ error: 'caído' }, { status: 502, statusText: 'Bad Gateway' });
+    await done;
+    expect(picker.store.duels()).toEqual({ '1|3': 3 });
+    expect(picker.resetMessage()).toContain('No se han podido reiniciar');
+  });
+
   it('sin candidatos lo explica y no deja empezar un torneo', async () => {
     const done = { 1: 'pasado', 2: 'pasado', 3: 'abandonado' };
     await mine({ status: done }, done);
